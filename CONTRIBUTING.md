@@ -14,7 +14,7 @@ account. Clone the repository and run from its root:
 node --version
 node scripts/agenthub-cli.mjs --version
 node scripts/agenthub-cli.mjs doctor --help
-node --test "test/doctor/*.test.mjs"
+node --test test/doctor
 ```
 
 The tests use fixture homes. Never include your real configuration, tokens,
