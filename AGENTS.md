@@ -47,7 +47,7 @@ pwsh -NoProfile -File .\scripts\Sync-AgentHub.ps1 -Apply -Validate   # deploy ma
 
 ## Tracker
 
-Work is tracked in the maintainer's private backlog. Open an issue in this repository for anything that concerns the public code, and claim it with `agent:<host>` before editing. Git holds code, configuration and docs. Drift detection and validation remain the correctness authority. Complex multi-session work may add `docs/plans/active/` that references issue IDs.
+Project scope is tracked in the maintainer's private Linear workspace; anything that concerns the public code goes to **GitHub Issues** on this repository, which is the only tracker a contributor can see. Claim work with `agent:<host>` before editing. Git holds code, configuration and docs. Drift detection and validation remain the correctness authority. Complex multi-session work may add `docs/plans/active/` that references issue IDs.
 
 ## Definition of done
 
