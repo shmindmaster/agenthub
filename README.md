@@ -1,15 +1,16 @@
 # AgentHub
 
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 [![CI](https://github.com/shmindmaster/agenthub/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/shmindmaster/agenthub/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/@shmindmaster/agenthub.svg)](https://www.npmjs.com/package/@shmindmaster/agenthub)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 
-**Works in Claude Code but not in Codex? `npx @shmindmaster/agenthub doctor` inspects your coding agents' MCP configuration, installed skill files and instructions, and identifies common problems. Read-only. No account. No PowerShell.**
+**Works in Claude Code but not in Codex?** Every coding agent on your machine keeps its own copy of your MCP servers, skills and instruction files, and they quietly stop matching. `agenthub doctor` reads all of them and reports what is unsafe, unpinned or out of sync.
 
 ```bash
 npx @shmindmaster/agenthub doctor
 ```
 
-Or install it globally to get an `agenthub` command: `npm install -g @shmindmaster/agenthub`, then `agenthub doctor`.
+Read-only, no account, no PowerShell, nothing to configure. Node 20+ on Windows, macOS and Linux. Or install it for a shorter command: `npm install -g @shmindmaster/agenthub`, then `agenthub doctor`.
 
 ```text
 AgentHub doctor 0.1.0 · read-only · no network
@@ -28,22 +29,17 @@ HIGH  MCP server 'docs' talks to a remote host over plain http://, so requests a
       agents: cursor, cursor-agent · ~/.cursor/mcp.json
 WARN  MCP server 'postgres' is configured differently across agents: claude -> stdio:node pg-mcp.js --readonly; codex -> stdio:node pg-mcp.js.
       agents: claude, codex
-WARN  Two different copies of skill 'review-pr' are visible (~/.codex/skills and ~/.agents/skills); one shadows the other.
-      agents: codex
-INFO  MCP server 'filesystem' runs '@modelcontextprotocol/server-filesystem' through npx without a version, so every start can fetch and run a different release.
-      agents: claude · ~/.claude.json
-
-Summary: 5 of 21 agents found, 8 MCP server entries, 2 skills. 2 high, 3 warn, 8 info. Nothing was written.
+Summary: 5 of 29 agents found, 8 MCP server entries, 2 skills. 2 high, 3 warn, 8 info. Nothing was written.
 ```
 
 That output is from a test fixture home, trimmed. Run it against your own machine to see yours.
 
 ## What doctor checks
 
-- **Which agents are set up**, from their config files: Claude Code, Claude Desktop, OpenAI Codex, Cursor and the Cursor CLI, GitHub Copilot CLI, OpenCode, Cline, Amp, Devin, Factory Droid, Grok CLI, Google Antigravity, Kilo CLI, Warp, Windsurf, VS Code and VS Code Insiders. Paths come from [`registry/agents.json`](./registry/agents.json) and resolve per OS.
-- **What each host's files declare**: MCP servers (JSON, JSONC and TOML configs in each agent's own dialect), skills including the shared `~/.agents/skills` library, and global instruction files with a rough token count.
-- **Risky MCP configs**: API keys and tokens written into a config (the value is never printed), remote servers over plain `http://`, remote servers with no credentials configured, commands that are not on `PATH` so the server cannot start, and `npx`/`uvx` packages with no pinned version.
-- **Drift**: the same server defined differently in two agents, servers set up in some agents but not others, two different copies of one skill, skills without `name`/`description` frontmatter, and instruction files that differ between agents. Inside an AgentHub checkout, or with `--registry <dir>`, it also compares each agent with the registry.
+- **Which agents are set up**, from their own config files: Claude Code, Claude Desktop, OpenAI Codex, Cursor and the Cursor CLI, GitHub Copilot CLI, OpenCode, Cline, Amp, Devin, Factory Droid, Grok CLI, Google Antigravity, Kilo CLI, VS Code and VS Code Insiders, plus the retired hosts it still detects. Hosts come from [`registry/agents.json`](./registry/agents.json), and paths resolve per OS.
+- **What each host declares**: MCP servers (JSON, JSONC and TOML, in each agent's own dialect), skills including the shared `~/.agents/skills` library, and global instruction files with a rough token count.
+- **Risky MCP configs**: keys and tokens written into a config (the value is never printed), remote servers over plain `http://`, remote servers with no credentials, commands not on `PATH` so the server cannot start, and `npx`/`uvx` packages with no pinned version.
+- **Drift**: the same server defined differently in two agents, servers present in some agents but not others, two copies of one skill, skills without `name`/`description` frontmatter, and instruction files that differ between agents. Inside an AgentHub checkout, or with `--registry <dir>`, it also compares each agent with the registry.
 
 By default Doctor reads files without starting a subprocess or connecting to the network. `--probe-remote` sends an unauthenticated MCP `initialize` request to remote servers without configured credentials. `--native` reports Devin CLI's MCP and skill discovery, including entries supplied by plugins. On Windows it also reports plugin status, declared plugin MCPs, and skills from AutoClaw's bundled runtime when one initialized account profile is available. Native inventory does not verify credentials or exercise MCP tools. Use `--native-health --host grok` to check Grok's effective MCP connections, including plugin imports, using the installed client. Grok can contact remote servers or start configured local MCP processes during the check. [Devin CLI plugins](https://docs.devin.ai/cli/extensibility/plugins/overview) · [AutoClaw setup](docs/runbooks/autoclaw.md)
 
@@ -60,7 +56,9 @@ By default Doctor reads files without starting a subprocess or connecting to the
 | `--no-registry` | Compare agents with each other even inside an AgentHub checkout |
 | `--verbose` | List every info finding |
 
-`agenthub doctor --help` lists the rest. It needs Node 20+ and runs on Windows, macOS and Linux.
+`agenthub doctor --help` lists the rest.
+
+Matching your agents up is the other half of the repository: a sync engine that writes one canonical policy, skill set and MCP list into every host, so they stop disagreeing in the first place. It runs from a clone and needs PowerShell 7 — [jump to it](#keeping-them-in-sync).
 
 ## Keeping them in sync
 
@@ -200,6 +198,10 @@ npm run typecheck
 - [docs/README.md](./docs/README.md) is the map.
 - [docs/product/vision.md](./docs/product/vision.md) covers what AgentHub is for and what must never enter this repository.
 - [docs/runbooks/sync-and-validate.md](./docs/runbooks/sync-and-validate.md) covers drift audits, deploys and validation.
-- [CONTRIBUTING.md](./CONTRIBUTING.md) covers layout and rules for changes.
-- [SECURITY.md](./SECURITY.md) covers reporting a vulnerability.
-- [LICENSE](./LICENSE) is Apache-2.0.
+
+## Project
+
+- [CONTRIBUTING.md](./CONTRIBUTING.md) — layout, rules and the checks to run before a pull request.
+- [SECURITY.md](./SECURITY.md) — report a vulnerability privately.
+- [ROADMAP.md](./ROADMAP.md) — scope, known gaps, and what is deliberately not planned.
+- [LICENSE](./LICENSE) — Apache-2.0.

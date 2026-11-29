@@ -108,12 +108,26 @@ Report 'tracked policy files carry no owner identity, personal paths, or owner-v
 # --- layer 2: overlay-held denylist ---------------------------------------
 $overlay = Resolve-AgentHubTestOverlay -RepositoryRoot $repoRoot
 $denylistPath = if ($overlay.Root) { Join-Path $overlay.Root 'privacy-denylist.txt' } else { $null }
+$denylistSource = $null
 if ($denylistPath -and (Test-Path -LiteralPath $denylistPath -PathType Leaf)) {
     $patterns = @([IO.File]::ReadAllLines($denylistPath) | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') })
+    $denylistSource = 'overlay denylist'
+} elseif (-not [string]::IsNullOrWhiteSpace($env:AGENTHUB_PRIVACY_DENYLIST)) {
+    # CI never has the overlay (it is gitignored), so the same patterns arrive as
+    # a repository secret: newline or semicolon separated. The names stay out of
+    # git, and the layer is still enforced where a leak would actually ship from.
+    $patterns = @($env:AGENTHUB_PRIVACY_DENYLIST -split "(?:`r?`n|;)" | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') })
+    $denylistSource = 'AGENTHUB_PRIVACY_DENYLIST secret'
+}
+if ($denylistSource -and $patterns.Count -eq 0) {
+    # A comment-only or blank secret yields no patterns. Passing here reports
+    # green from a layer that asserted nothing, so say what happened and fail.
+    Report "tracked files: the $denylistSource is set but yields no patterns" $false "empty denylist: a comment-only or blank value cannot enforce anything"
+} elseif ($denylistSource) {
     $bad = foreach ($p in $patterns) { Find-Hits -Pattern $p | ForEach-Object { "$_ [denylist entry $([array]::IndexOf($patterns, $p) + 1)]" } }
-    Report "tracked files: none of the $($patterns.Count) overlay denylist patterns match" (@($bad).Count -eq 0) "found in: $(@($bad) -join ', ')"
+    Report "tracked files: none of the $($patterns.Count) $denylistSource patterns match" (@($bad).Count -eq 0) "found in: $(@($bad) -join ', ')"
 } else {
-    Write-Host "SKIP: overlay denylist layer -- no privacy-denylist.txt ($(if ($overlay.Root) { $overlay.Root } else { $overlay.Reason }))"
+    Write-Host "SKIP: overlay denylist layer -- no privacy-denylist.txt and no AGENTHUB_PRIVACY_DENYLIST ($(if ($overlay.Root) { $overlay.Root } else { $overlay.Reason }))"
 }
 
 Write-Host "SCOPE: $($files.Count) tracked text files scanned"

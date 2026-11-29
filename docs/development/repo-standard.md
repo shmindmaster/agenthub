@@ -90,7 +90,7 @@ The existing flat-doc `docsExemptions` are unchanged.
 Each repo names one tracker: `linear` (ABACARE team issue IDs),
 `github-issues` (OSS repos), or `none` (small sites and tools can use
 `docs/plans/` for complex work). AgentHub uses the
-[AgentHub project in ABACARE](https://linear.app/abacare/project/agenthub-portfolio-engineering-and-knowledge-a780cf63463d).
+AgentHub project in ABACARE (the tracker named in that repository's AGENTS.md).
 Plans reference tracker IDs and keep status in the tracker.
 
 ## Fleet exceptions and deferred items (2026-08-30)

@@ -47,3 +47,5 @@ packages/media-studio/logs/
 scripts/daytona-inference/secrets/
 scripts/daytona-inference/logs/
 scripts/daytona-inference/state.json
+error.log
+.repowiseIgnore
