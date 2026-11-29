@@ -119,7 +119,11 @@ if ($denylistPath -and (Test-Path -LiteralPath $denylistPath -PathType Leaf)) {
     $patterns = @($env:AGENTHUB_PRIVACY_DENYLIST -split "(?:`r?`n|;)" | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') })
     $denylistSource = 'AGENTHUB_PRIVACY_DENYLIST secret'
 }
-if ($denylistSource) {
+if ($denylistSource -and $patterns.Count -eq 0) {
+    # A comment-only or blank secret yields no patterns. Passing here reports
+    # green from a layer that asserted nothing, so say what happened and fail.
+    Report "tracked files: the $denylistSource is set but yields no patterns" $false "empty denylist: a comment-only or blank value cannot enforce anything"
+} elseif ($denylistSource) {
     $bad = foreach ($p in $patterns) { Find-Hits -Pattern $p | ForEach-Object { "$_ [denylist entry $([array]::IndexOf($patterns, $p) + 1)]" } }
     Report "tracked files: none of the $($patterns.Count) $denylistSource patterns match" (@($bad).Count -eq 0) "found in: $(@($bad) -join ', ')"
 } else {

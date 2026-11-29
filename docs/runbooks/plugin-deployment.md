@@ -186,7 +186,7 @@ the resulting session by reading a Linear issue from the client that signed in.
 Heavy work (test suites, builds, renders) runs on Daytona, not on a client
 session here: `node scripts/daytona-run.mjs --owner <project> -- <command>`.
 Use the
-[AgentHub project in ABACARE](https://linear.app/abacare/project/agenthub-portfolio-engineering-and-knowledge-a780cf63463d)
+AgentHub project in ABACARE
 for Linux tool isolation and code review acceptance work.
 
 ## Provider removal and presentation
