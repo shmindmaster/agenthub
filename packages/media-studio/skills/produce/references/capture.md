@@ -20,8 +20,8 @@ Deterministic takes are Playwright CLI or Test from the external workspace. Expl
 ## References
 
 - `references/recording.md`: Read when writing `scenes.mjs`, recording multiple ratios or a native mobile app, or hitting Recast limits (`autoZoom`, `.recast-tmp`), uploads, selects or filled inputs.
-- A product-specific capture note supplied by the project workspace: read it when capturing that product. Product names, deployed routes and demo sign-in details belong in the capture plan, not in this package.
-- A product pronunciation lexicon supplied by the project workspace: read it when checking how that product's terms are spoken. Keep client lexicons out of this package.
+- `references/abacare-local.md`: Read when capturing ABACare.
+- `references/abacare-lexicon.json`: Read when checking ABACare pronunciation.
 
 Read when executing this skill for its detailed commands and gates. [Workflow detail](capture-detail.md)
 
