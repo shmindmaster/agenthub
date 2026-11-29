@@ -1,16 +1,16 @@
 # AgentHub
 
 [![CI](https://github.com/shmindmaster/agenthub/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/shmindmaster/agenthub/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/@shmindmaster/agenthub.svg)](https://www.npmjs.com/package/@shmindmaster/agenthub)
+[![npm](https://img.shields.io/npm/v/agenthub.svg)](https://www.npmjs.com/package/agenthub)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 
 **Works in Claude Code but not in Codex?** Every coding agent on your machine keeps its own copy of your MCP servers, skills and instruction files, and they quietly stop matching. `agenthub doctor` reads all of them and reports what is unsafe, unpinned or out of sync.
 
 ```bash
-npx @shmindmaster/agenthub doctor
+npx agenthub doctor
 ```
 
-Read-only, no account, no PowerShell, nothing to configure. Node 20+ on Windows, macOS and Linux. Or install it for a shorter command: `npm install -g @shmindmaster/agenthub`, then `agenthub doctor`.
+Read-only, no account, no PowerShell, nothing to configure. Node 20+ on Windows, macOS and Linux. Or install it for a shorter command: `npm install -g agenthub`, then `agenthub doctor`.
 
 ```text
 AgentHub doctor 0.1.0 · read-only · no network
@@ -98,7 +98,7 @@ AgentHub was built by Sarosh Hussain as the control plane for his own machine. T
 
 ## Sync engine quickstart
 
-You need [PowerShell 7+](https://aka.ms/powershell) (`pwsh`), Git, [ripgrep](https://github.com/BurntSushi/ripgrep#installation) (`rg`, used by `validate`) and Python 3.11+ (`python3`, or `py`/`python` on Windows; `sync --apply` parses the TOML it writes for Codex and Grok with `tomllib`). Node 20+ is optional and provides the `agenthub` wrapper. The sync engine runs from a clone; the npm package `@shmindmaster/agenthub` carries only `doctor`, so in a clone run the wrapper through the repository's npm scripts (or `npm install -g .` for an `agenthub` command that points at the clone).
+You need [PowerShell 7+](https://aka.ms/powershell) (`pwsh`), Git, [ripgrep](https://github.com/BurntSushi/ripgrep#installation) (`rg`, used by `validate`) and Python 3.11+ (`python3`, or `py`/`python` on Windows; `sync --apply` parses the TOML it writes for Codex and Grok with `tomllib`). Node 20+ is optional and provides the `agenthub` wrapper. The sync engine runs from a clone; the npm package `agenthub` carries only `doctor`, so in a clone run the wrapper through the repository's npm scripts (or `npm install -g .` for an `agenthub` command that points at the clone).
 
 ```bash
 git clone https://github.com/shmindmaster/agenthub
