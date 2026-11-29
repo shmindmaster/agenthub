@@ -1,5 +1,55 @@
 # Contributing
 
+Thanks for helping improve AgentHub. You can contribute a host configuration
+fixture, a bug fix, clearer instructions, or a documentation correction.
+For a vulnerability, use [SECURITY.md](SECURITY.md), not a public issue.
+
+## Start with doctor
+
+The read-only doctor is the easiest place to begin. It needs Node.js 20 or
+newer; the tests below do not require PowerShell, credentials, or an agent
+account. Clone the repository and run from its root:
+
+```bash
+node --version
+node scripts/agenthub-cli.mjs --version
+node scripts/agenthub-cli.mjs doctor --help
+node --test "test/doctor/*.test.mjs"
+```
+
+The tests use fixture homes. Never include your real configuration, tokens,
+customer material, or private paths in a fixture or issue. Describe host,
+operating system, expected and observed behavior with a minimal synthetic
+example. [Open an issue](https://github.com/shmindmaster/agenthub/issues/new/choose)
+before a substantial change so its scope can be discussed.
+
+For TypeScript checking, run `npm ci` and `npm run typecheck`. The published
+npm package contains doctor only; the sync engine requires a clone and
+PowerShell 7. See [public quickstart](docs/development/quickstart.md) for that
+separate workflow.
+
+## Changing sync or registry content
+
+The portable registry, path binder and optional personal overlay are separate
+from doctor. Keep machine identity out of Git and never make the private
+overlay a default dependency. Use documented host formats and preserve each
+host's operating-system-specific paths.
+
+Start with [quickstart](docs/development/quickstart.md), then run:
+
+```powershell
+pwsh -NoProfile -File ./scripts/Validate-AgentHub.ps1
+pwsh -NoProfile -File ./tests/Test-PathBinding.ps1
+pwsh -NoProfile -File ./tests/Test-CapabilityOverlay.ps1
+```
+
+Use synthetic `-UserProfile` fixtures for sync tests; never point tests at a
+real user profile. See [the change contract](docs/development/agent-change-contract.md)
+for registry hashes, package versions, and additional checks. In your pull
+request, explain the change, commands run, and any skipped checks.
+
+## Additional repository rules
+
 AgentHub is a host-neutral control plane: portable registry data, one path
 binder, and an optional personal overlay. Do not add a second rebase, and
 do not put machine identity in git.
