@@ -368,14 +368,33 @@ function Invoke-RepoCheck {
     # wrong offset ("iant\AGENTS.md"). Get-Item expands 8.3; Resolve-Path does not.
     $rootFull = (Get-Item -LiteralPath $path).FullName.TrimEnd('\', '/')
     $agentsFull = if (Test-Path -LiteralPath $agentsPath) { (Get-Item -LiteralPath $agentsPath).FullName } else { $agentsPath }
-    $nested = Get-ChildItem -LiteralPath $path -Recurse -File -Filter 'AGENTS.md' |
-        Where-Object { $_.FullName -ne $agentsFull } |
-        Where-Object { $_.FullName -notmatch '[\\/](node_modules|\.git|\.repowise)[\\/]' } |
-        Where-Object {
-            $relative = $_.FullName.Substring($rootFull.Length + 1)
-            & git -C $path check-ignore --quiet -- $relative 2>$null
-            $LASTEXITCODE -ne 0
+    # Explicit walk instead of -Recurse: a directory this process cannot read (a
+    # container-owned cache with a broken ACL is the real case that was aborting
+    # the whole repository check) is skipped, not fatal. Skipping one directory
+    # still checks every other one, so the nested checks cannot pass vacuously.
+    $nested = @()
+    $skipDirs = '^(node_modules|\.git|\.repowise|__pycache__|\.pytest_cache|\.venv|\.mypy_cache|\.ruff_cache)$'
+    $walk = [System.Collections.Generic.Stack[string]]::new()
+    $walk.Push($path)
+    while ($walk.Count -gt 0) {
+        $dir = $walk.Pop()
+        try { $entries = @(Get-ChildItem -LiteralPath $dir -Force -ErrorAction Stop) }
+        catch { Write-Host "SKIP: unreadable directory $dir ($($_.Exception.GetType().Name))" -ForegroundColor Yellow; continue }
+        foreach ($entry in $entries) {
+            if ($entry.PSIsContainer) {
+                if ($entry.Name -match $skipDirs) { continue }
+                $walk.Push($entry.FullName)
+            }
+            elseif ($entry.Name -eq 'AGENTS.md' -and $entry.FullName -ne $agentsFull) {
+                $nested += $entry
+            }
         }
+    }
+    $nested = @($nested | Where-Object {
+        $relative = $_.FullName.Substring($rootFull.Length + 1)
+        & git -C $path check-ignore --quiet -- $relative 2>$null
+        $LASTEXITCODE -ne 0
+    })
     $exemptions = @($Entry.agentsExemptions | ForEach-Object { [string]$_ -replace '/', '\' })
     foreach ($n in $nested) {
         $rel = $n.FullName.Substring($rootFull.Length + 1)
