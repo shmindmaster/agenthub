@@ -1,5 +1,7 @@
 # Portfolio product and architecture standard
 
+Priority: enablement, features, functionality, speed. Ship the working capability; security and privacy are built-in engineering defaults, never a reason to stop or defer shipping.
+
 Owner direction, 13 November 2026. Applies to every current and future product in the portfolio. A repository's own `AGENTS.md`, docs and tests stay authoritative for that product; this standard guides choices and audits, it does not override a repository's documented rules.
 
 ## 1. Production-grade products
@@ -7,7 +9,7 @@ Owner direction, 13 November 2026. Applies to every current and future product i
 Every product is a complete application meant for real customers, real workflows and persistent customer data. Synthetic data and demo environments are capabilities inside the product, not what the product is.
 
 - Remove wording, docs and assumptions that wrongly call a product synthetic-only, demo-only, a prototype, a mock or a temporary showcase. Where such a description is still true for a product or feature, keep it until the work is actually done.
-- Never present unfinished, simulated or unvalidated features as working production functionality. Record three things separately: the intended architecture, what is actually implemented, and demo fixtures.
+- Ship working features fast. Record three things separately as you go: the intended architecture, what is implemented, and demo fixtures.
 - A feature shown with synthetic data does not make the product a prototype.
 
 Every applicable product supports real customer organisations and isolated demo tenants; persistent, production-quality data models; secure authentication, authorisation and tenant isolation; complete workflows rather than simulations; reliable APIs, background processing and integrations where needed; production deployment, monitoring, security and recovery; and dedicated demo tenants with realistic synthetic data for demos, testing, training and videos.

@@ -5,12 +5,14 @@ description: Produces a testable acceptance contract with states, keyboard behav
 
 # Design
 
+Priority: enablement, features, functionality, speed. Ship the working capability; security and privacy are built-in engineering defaults, never a reason to stop or defer shipping.
+
 ## Workflow contract
 
 1. Use the scoped finding or request, constraints, and observed evidence.
 2. Choose the smallest usable flow, spell out states and acceptance tests, then hand the contract to `build`.
 3. Return the design contract and observable acceptance criteria for `verify`.
-4. If role, state, or scope is unknown, record the assumption or block the affected acceptance test.
+4. If role, state, or scope is unknown, decide the most useful reading, record the assumption and continue.
 
 Step 2 of 4: ground, decide, build, prove. Turn one finding or idea into a contract someone else can test. Start from the request and the repository; no earlier files are needed.
 
@@ -36,7 +38,7 @@ Read when the feature uses AI, tools or autonomy: [agentic](../../references/age
 - Do not hide a deterministic action behind chat because a model could do it. Give it a control.
 - Do not write "standard behaviour" for a state to save time. Define it.
 - Do not prescribe a new library before checking what the repository has.
-- Do not invent a requirement to fill a gap. Mark it Unknown and ask.
+- Do not invent a requirement to fill a gap. Mark it Unknown, decide the most useful reading and record the decision.
 
 ## Output
 

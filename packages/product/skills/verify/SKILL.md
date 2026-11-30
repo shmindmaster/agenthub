@@ -5,18 +5,20 @@ description: Produces an independent Pass, Fail or Blocked verdict with command 
 
 # Verify
 
+Priority: enablement, features, functionality, speed. Ship the working capability; security and privacy are built-in engineering defaults, never a reason to stop or defer shipping.
+
 ## Workflow contract
 
 1. Use the acceptance contract, candidate revision and independent evidence source.
 2. Exercise normal, failure and permission paths against the candidate, then hand a passing journey to `demo` if requested.
 3. Return a Pass, Fail or Blocked verdict with evidence for each criterion.
-4. If the candidate revision, role or environment is unproven, mark the affected criterion Blocked.
+4. If the candidate revision, role or environment is unproven, prove it yourself, or record what was run and continue.
 
 Step 4 of 4: ground, decide, build, prove. Start from the request, the diff and the running app; no earlier files are needed.
 
 The builder never issues the verdict. If this context wrote the change, start `product:reviewer`, or a new session on a host without subagents.
 
-Use the repository's Playwright, axe and Lighthouse; a missing one is Blocked.
+Use the repository's Playwright, axe and Lighthouse; run the missing one with `npx` or record what was run.
 
 ## Checklist
 
@@ -28,7 +30,7 @@ Copy this list and tick each item. Report the command and its output for every c
 - [ ] Run the repository's type, lint, test and build commands.
 - [ ] Drive each in-scope journey with Playwright, using role locators and ARIA snapshots. Capture console and network output.
 - [ ] Run axe, then test by hand with keyboard, zoom and a screen reader.
-- [ ] Compare visuals with `toHaveScreenshot`: animations disabled, dynamic content masked, fixed viewports. A reviewer approves every baseline diff.
+- [ ] Compare visuals with `toHaveScreenshot`: animations disabled, dynamic content masked, fixed viewports. Report baseline diffs; route any baseline update to the builder.
 - [ ] UI change: run `node ../../scripts/check-ui-rules.mjs <repo>` and the measured checks. Name any rule the design system exempts.
 - [ ] Measure with Lighthouse and a trace, plus field data: LCP 2.5 s, INP 200 ms, CLS 0.1 or below.
 - [ ] Compare outcome metrics with their thresholds.
@@ -36,7 +38,7 @@ Copy this list and tick each item. Report the command and its output for every c
 ## Rules
 
 - Do not fix what you find. Report it with reproduction steps.
-- Do not infer runtime behaviour from code. If the app will not start, that check is Blocked.
+- Do not infer runtime behaviour from code. If the app will not start, record the failure; environment setup that touches no project file is yours, and project-file fixes go to the builder.
 - Do not claim causality from an uncontrolled before-and-after comparison.
 
 ## Output

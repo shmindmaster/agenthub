@@ -87,6 +87,24 @@ try {
     $remediableFailClosed.Document | Add-Member -NotePropertyName shortestPathToReady -NotePropertyValue 'Apply the layout fix and rerun all eleven criteria.'
     Save-Fixture $remediableFailClosed
     Assert-ExitCode 'Remediable fail-closed handoff' 0 @($remediableFailClosed.Path)
+
+    $deferredProceed = Copy-Fixture
+    $deferredProceed.Document.beforeVerdict = 'DEFERRED'
+    $deferredProceed.Document.afterVerdict = 'DEFERRED'
+    Save-Fixture $deferredProceed
+    Assert-ExitCode 'Deferred mapped to video proceed' 1 @($deferredProceed.Path)
+
+    $deferredFailClosed = Copy-Fixture
+    $deferredFailClosed.Document.beforeVerdict = 'DEFERRED'
+    $deferredFailClosed.Document.afterVerdict = 'DEFERRED'
+    $deferredFailClosed.Document.criteria[0].passed = $false
+    $deferredFailClosed.Document.criteria[0] | Add-Member -NotePropertyName classification -NotePropertyValue 'product-fix-required'
+    $deferredFailClosed.Document.verdict = 'FAIL'
+    $deferredFailClosed.Document.handoffDecision = 'DO-NOT-RECORD'
+    $deferredFailClosed.Document.productFixes = @('Deferred: needs a product decision before the workflow can run.')
+    $deferredFailClosed.Document | Add-Member -NotePropertyName shortestPathToReady -NotePropertyValue 'Take the product decision, rebuild, and rerun all eleven criteria.'
+    Save-Fixture $deferredFailClosed
+    Assert-ExitCode 'Deferred fail-closed handoff' 0 @($deferredFailClosed.Path)
 }
 finally {
     foreach ($path in $temporaryFiles) {
