@@ -1,13 +1,12 @@
 // The story gate across products and film types, the recorded waiver, the
-// product profile, and the routes a spec could once use to leave the truth rules.
+// and the product profile.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { checkStory } from '../scripts/check-story.mjs';
-import { lintSpec, CLAIM_POLICIES, DEFAULT_BANNED } from '../kit/marketing/lib/lint.mjs';
+import { lintSpec } from '../kit/marketing/lib/lint.mjs';
 import { validate } from '../kit/marketing/lib/schema.mjs';
 import { FILM_TYPES, rolesOf } from '../kit/marketing/lib/story-profiles.mjs';
-import { beatIsFactual, inspectRepresentation } from '../kit/marketing/lib/creative-modes.mjs';
 import { withProductProfile, productProfile } from '../kit/marketing/lib/product-profile.mjs';
 import { evaluate } from '../kit/marketing/vision-qa.mjs';
 
@@ -170,7 +169,7 @@ test('the seven-role wording of a planning document is accepted, and the product
 
 // ---- a recorded exception is a decision, not a blocked job ---------------------------------------------------
 
-test('a story rule can be waived with a reason; the waiver is logged, and truth rules cannot be waived', () => {
+test('a story rule can be waived with a reason; the waiver is logged, and only story rules can be waived', () => {
   const brief = revolvaMarketing();
   brief.beats.pop(); // no call to action
   assert.ok(rules(checkStory(brief)).includes('story.cta-last'));
@@ -180,7 +179,7 @@ test('a story rule can be waived with a reason; the waiver is logged, and truth 
   assert.equal(waived.cuts[0].waived[0].rule, 'story.cta-last');
   brief.storyOverrides = [{ rule: 'story.cta-last', reason: 'because' }];
   assert.ok(rules(checkStory(brief)).includes('override.reason'));
-  brief.storyOverrides = [{ rule: 'truth.representation', reason: 'Owner said it is fine to show this as current.' }];
+  brief.storyOverrides = [{ rule: 'communication.duration', reason: 'Owner said it is fine to run long.' }];
   assert.ok(rules(checkStory(brief)).includes('override.scope'));
   // In the full lint a waiver becomes a warning that names the rule and the reason.
   assert.deepEqual(validate(adSchema, { ...fullSpec(), storyOverrides: [{ rule: 'story.cta-single', reason: 'Owner 2026-11-10: two asks tested on purpose.' }] }), []);
@@ -189,11 +188,11 @@ test('a story rule can be waived with a reason; the waiver is logged, and truth 
 // ---- declaring another mode is not a way out -------------------------------------------------------------------
 
 const io = { specDir: '/t', exists: () => true, readJson: () => ({ clips: { C1: { valid: true, clipSeconds: 60, events: { clicks: 0 } } } }) };
-const voice = { provider: 'openai', voiceId: 'alloy', model: 'gpt-realtime-2.1-mini', disclosure: 'end card' };
+const voice = { provider: 'openai', voiceId: 'alloy', model: 'gpt-realtime-2.1-mini' };
 function fullSpec() {
   return {
     id: 'explainer-dodge', title: 'How claims get paid', product: 'ABACare', creativeMode: 'explainer',
-    audience: 'Clinic owners', objective: 'Explain claim submission', voice, claims: [], labels: 'SYNTHETIC · NO PHI',
+    audience: 'Clinic owners', objective: 'Explain claim submission', voice, labels: 'SYNTHETIC · NO PHI',
     cta: { text: 'Explore the demo', url: 'https://example.com/demo' },
     narrative: { question: 'How does a claim get paid?', viewerValue: 'know the steps a claim goes through' },
     cuts: [{ id: 'main', ratios: ['16x9'], targetSeconds: 40, beats: [
@@ -206,38 +205,9 @@ function fullSpec() {
 const lint = (spec, brand = {}) => lintSpec(spec, brand, { io, adSchema });
 const codes = (result) => result.errors.map((e) => e.code);
 
-test('a general explainer passes, but a product claim inside it still needs evidence and obeys the claim policy', () => {
+test('a general explainer passes the lint', () => {
   const clean = lint(fullSpec());
   assert.equal(clean.ok, true, JSON.stringify(clean.errors));
-  const dodge = fullSpec();
-  dodge.cuts[0].beats[1].narration = 'ABACare submits every claim to the payer and guarantees approval.';
-  const result = lint(dodge);
-  assert.equal(result.ok, false);
-  assert.ok(codes(result).includes('claim-unmapped'), 'a line that names the product is a product claim in any mode');
-  assert.ok(result.errors.some((e) => e.code === 'banned-phrase' && /sent-to-payer/.test(e.message)), 'the product profile applies the payer policy with no brand file');
-  assert.ok(result.errors.some((e) => e.code === 'banned-phrase' && /guarantee/.test(e.message)), 'the generic bans apply to every product');
-});
-
-test('a captured interface cannot be relabelled as fiction to skip its evidence', () => {
-  const spec = fullSpec();
-  spec.creativeMode = 'verified-demo';
-  spec.filmType = 'explainer';
-  spec.cuts[0].beats[1] = { id: 'B2', kind: 'ui', storyRole: 'explanation', truthStatus: 'illustrative', narration: 'Claims are approved here automatically.', ui: { sourceJob: '/t/job', clipId: 'C1' } };
-  const result = lint(spec);
-  assert.ok(result.errors.some((e) => e.code === 'representation' && /captured product interface/.test(e.message)));
-  assert.ok(codes(result).includes('claim-unmapped'));
-  assert.equal(beatIsFactual({ kind: 'ui', truthStatus: 'fictional' }, 'fictional-story'), true);
-  assert.equal(beatIsFactual({ kind: 'broll', truthStatus: 'fictional' }, 'verified-demo'), false);
-});
-
-test('a concept disclosure has to say the thing is not current fact', () => {
-  const cut = { id: 'main', beats: [{ id: 'B1', kind: 'broll', truthStatus: 'proposed', narration: 'Imagine planning a week in one glance.' }] };
-  const vague = inspectRepresentation({ creativeMode: 'future-vision', labels: 'ABACare Vision', conceptDisclosure: 'The future of scheduling' }, cut);
-  assert.ok(vague.some((e) => e.code === 'concept-disclosure'), 'a product name or a slogan is not a disclosure');
-  const clear = inspectRepresentation({ creativeMode: 'future-vision', labels: 'Concept: not a current feature' }, cut);
-  assert.equal(clear.some((e) => e.code === 'concept-disclosure'), false);
-  // Proposed capability needs the disclosure in any mode, not only the vision ones.
-  assert.ok(inspectRepresentation({ creativeMode: 'explainer', labels: 'Brand film' }, cut).some((e) => e.code === 'concept-disclosure'));
 });
 
 // ---- the product profile ----------------------------------------------------------------------------------------
@@ -245,29 +215,17 @@ test('a concept disclosure has to say the thing is not current fact', () => {
 test('product policy comes from the profile and the brand file, not from shared code', () => {
   assert.equal(productProfile('ABACare AI').id, 'abacare');
   assert.equal(productProfile('Rexa'), null);
-  const merged = withProductProfile({ product: 'ABACare', claimPolicies: [], disclosure: { required: false } }, { product: 'ABACare' });
-  assert.equal(merged.disclosure.required, false, 'no product profile forces an end-card disclaimer');
-  assert.deepEqual(merged.disclosure.mustInclude, []);
-  assert.ok(merged.claimPolicies.includes('healthcare-payer'));
-  assert.deepEqual(validate(brandSchema, { id: 'rexa', product: 'Rexa', colors: { primary: '#101c3d', foreground: '#ffffff', background: '#101c3d', accent: '#ffd166' }, fonts: { display: 'Inter', body: 'Inter' }, safeZones: {}, forbiddenNames: [], budgets: { elevenlabsCredits: 0, openaiUsd: 1 }, deliver: { dir: '/t/deliver' }, loudness: { social: -14, web: -16 }, productNames: ['Rexa'], disclosure: { required: false }, generatedPeople: 'adults-only' }), []);
+  const merged = withProductProfile({ product: 'ABACare' }, { product: 'ABACare' });
+  assert.ok(merged.productNames.includes('ABACare AI'));
+  assert.deepEqual(validate(brandSchema, { id: 'rexa', product: 'Rexa', colors: { primary: '#101c3d', foreground: '#ffffff', background: '#101c3d', accent: '#ffd166' }, fonts: { display: 'Inter', body: 'Inter' }, safeZones: {}, forbiddenNames: [], budgets: { elevenlabsCredits: 0, openaiUsd: 1 }, deliver: { dir: '/t/deliver' }, loudness: { social: -14, web: -16 }, productNames: ['Rexa'], generatedPeople: 'adults-only' }), []);
 
-  // ABACare: no end-card label is forced, and disclaimer language on the end card fails.
+  // No end-card label is forced.
   const unlabelled = fullSpec();
   unlabelled.labels = '';
   assert.equal(lint(unlabelled).errors.some((e) => e.code === 'label'), false);
-  unlabelled.labels = 'This is not legal advice';
-  assert.ok(lint(unlabelled).errors.some((e) => e.code === 'disclaimer'));
-  // Another product is not asked for a health disclosure, and not held to payer wording.
-  const rexa = fullSpec();
-  rexa.product = 'Rexa'; rexa.labels = '';
-  rexa.cuts[0].beats[1].narration = 'Insurers reimburse a claim after review.';
-  const other = lint(rexa);
-  assert.equal(other.ok, true, JSON.stringify(other.errors));
-  assert.ok(DEFAULT_BANNED.every((b) => !/payer|hipaa/i.test(b.id)), 'shared defaults name no industry');
-  assert.ok(CLAIM_POLICIES['healthcare-payer'].length >= 3);
 });
 
-test('generated people follow the product policy and are always classified in a film about the current product', () => {
+test('generated people follow the product policy', () => {
   const withPerson = (extra = {}) => {
     const s = fullSpec();
     s.product = 'Revolva'; s.labels = 'Brand film';
@@ -279,20 +237,10 @@ test('generated people follow the product policy and are always classified in a 
   const child = withPerson();
   child.cuts[0].beats[1].broll.prompt = 'A child at a kitchen table doing homework with a parent.';
   assert.ok(codes(lint(child, { generatedPeople: 'adults-only', product: 'Revolva' })).includes('broll-people'));
-  const demo = withPerson();
-  demo.creativeMode = 'verified-demo'; demo.filmType = 'explainer';
-  assert.ok(lint(demo).errors.some((e) => e.code === 'representation' && /generated person/i.test(e.message)));
-  demo.cuts[0].beats[1].truthStatus = 'illustrative';
-  assert.equal(lint(demo).errors.some((e) => e.code === 'representation'), false);
-
   // The frame reviewer keeps the people finding when the product restricts people, and drops it otherwise.
-  const verdict = { frames: [{ label: 'F1', issues: [{ category: 'people-or-children', severity: 'high', detail: 'a child', evidence: 'child' }] }], overall: { labelPresentWhereRequired: true } };
+  const verdict = { frames: [{ label: 'F1', issues: [{ category: 'people-or-children', severity: 'high', detail: 'a child', evidence: 'child' }] }], overall: { summary: 'x' } };
   assert.equal(evaluate(verdict, { spec: { creativeMode: 'verified-demo' }, brand: { generatedPeople: 'adults-only' } }).ok, false);
   assert.equal(evaluate(verdict, { spec: { creativeMode: 'verified-demo' }, brand: {} }).ok, true);
-  // An invented interface is still a defect in a factual form.
-  const fake = { frames: [{ label: 'F1', issues: [{ category: 'fabricated-ui', severity: 'high', detail: 'not captured', evidence: 'chart' }] }], overall: { labelPresentWhereRequired: true } };
-  assert.equal(evaluate(fake, { spec: { creativeMode: 'explainer' }, brand: {} }).ok, false);
-  assert.equal(evaluate(fake, { spec: { creativeMode: 'future-vision', conceptDisclosure: 'concept' }, brand: {} }).ok, true);
 });
 
 // ---- thresholds follow the real length ---------------------------------------------------------------------------
@@ -309,42 +257,9 @@ test('a cut is judged by how long it runs, and long films are allowed', () => {
 
 // ---- gaps found by an independent review of this gate ---------------------------------------------------------
 
-test('a label does not turn a product claim into fiction, in any mode', () => {
-  // "illustrative" on a card that says what the product does: still a claim, still checked.
-  const spec = fullSpec();
-  spec.cuts[0].beats[1] = { id: 'B2', kind: 'card', storyRole: 'explanation', truthStatus: 'illustrative', narration: 'ABACare submits every claim to the payer, guarantees approval, and is HIPAA certified.' };
-  for (const mode of ['explainer', 'verified-demo']) {
-    spec.creativeMode = mode; spec.filmType = 'explainer';
-    const result = lint(spec);
-    assert.equal(result.ok, false, mode);
-    assert.ok(codes(result).includes('claim-unmapped'), `${mode}: evidence is still required`);
-    for (const id of ['sent-to-payer', 'guarantee', 'hipaa-status']) assert.ok(result.errors.some((e) => e.code === 'banned-phrase' && e.message.includes(id)), `${mode}: ${id}`);
-  }
-  // An invented film that names the product is held to the claim wording too.
-  const story = fullSpec();
-  story.creativeMode = 'fictional-story'; story.labels = 'SYNTHETIC · NO PHI · a fictional story';
-  story.narrative = { persona: 'a clinic owner', situation: 'a late evening at the desk', emotionalBefore: 'tired and behind', emotionalAfter: 'relieved and caught up' };
-  story.cuts[0].beats = [{ id: 'B1', kind: 'card', narration: 'ABACare is HIPAA certified and guarantees approval by the payer.' }];
-  const fiction = lint(story);
-  assert.ok(fiction.errors.some((e) => e.code === 'banned-phrase' && e.message.includes('guarantee')));
-  assert.ok(fiction.errors.some((e) => e.code === 'banned-phrase' && e.message.includes('hipaa-status')));
-  // A scene that does not speak about the product stays free.
-  assert.equal(beatIsFactual({ kind: 'broll', truthStatus: 'illustrative', narration: 'A family arrives at the clinic.' }, 'verified-demo', ['abacare']), false);
-  assert.equal(beatIsFactual({ kind: 'card', truthStatus: 'illustrative', narration: 'ABACare files it for you.' }, 'explainer', ['abacare']), true);
-});
-
-test('a product named with an ordinary word is matched as a name, not as the word', () => {
-  const spec = fullSpec();
-  spec.product = 'Linear'; spec.labels = 'Brand film'; spec.creativeMode = 'documentary';
-  spec.cuts[0].beats[1].narration = 'Growth in a young company is rarely linear.';
-  assert.equal(lint(spec).ok, true, JSON.stringify(lint(spec).errors));
-  spec.cuts[0].beats[1].narration = 'Teams plan the week in Linear.';
-  assert.ok(codes(lint(spec)).includes('claim-unmapped'));
-});
-
 test('the product profile is found however the name is spaced, and a broken profile file stops the run', () => {
   for (const name of ['ABA Care', 'abacareai', 'Abacare, Inc.', 'ABACare AI']) assert.equal(productProfile(name)?.id, 'abacare', name);
-  assert.ok(withProductProfile({ id: 'abacare-channel', product: 'ABACare AI' }, { product: 'Our platform' }).claimPolicies.includes('healthcare-payer'), 'found from the brand file when the spec uses another name');
+  assert.ok(withProductProfile({ id: 'abacare-channel', product: 'ABACare AI' }, { product: 'Our platform' }).productNames.includes('ABACare AI'), 'found from the brand file when the spec uses another name');
   assert.equal(productProfile('Abacus'), null);
 });
 
@@ -387,7 +302,7 @@ test('a muted opening is planned by its on-screen text, and a planned concept sh
   muted.beats[0] = { role: 'hook', onScreen: 'One revision. Which commitments broke?' };
   const report = checkStory(muted);
   assert.equal(report.ok, true, JSON.stringify(report.cuts[0].failures));
-  const vision = checkStory({ product: 'Revolva', creativeMode: 'future-vision', conceptDisclosure: 'Concept: not a current feature', targetSeconds: 40,
+  const vision = checkStory({ product: 'Revolva', creativeMode: 'future-vision', targetSeconds: 40,
     narrative: { persona: 'an operations lead', situation: 'a planning morning next year', emotionalBefore: 'guarded about the week', emotionalAfter: 'curious and hopeful' },
     beats: [{ role: 'demonstration', truthStatus: 'proposed', line: 'Imagine the plan repairing itself.' }] });
   assert.equal(vision.ok, true, JSON.stringify(vision.cuts[0].failures));
@@ -406,7 +321,4 @@ test('capture gates follow the cut being judged', async () => {
   assert.ok(requiredGates(spec, '16x9').includes('pointer'), 'the cut with captured interface keeps its capture gates');
   assert.equal(requiredGates(spec, '9x16').includes('pointer'), false, 'a generated-only cut is not asked for a pointer trace it cannot have');
   assert.equal(requiredGates(spec, '9x16').includes('integrity'), false);
-  const brandWithMode = (mode) => ({ id: 'x1', product: 'X', colors: { primary: '#000000', foreground: '#ffffff', background: '#000000', accent: '#ffffff' }, fonts: { display: 'Inter', body: 'Inter' }, safeZones: {}, forbiddenNames: [], budgets: { elevenlabsCredits: 0, openaiUsd: 1 }, deliver: { dir: '/t' }, loudness: { social: -14, web: -16 }, disclosure: { required: true, mode } });
-  assert.deepEqual(validate(brandSchema, brandWithMode('end-card')), []);
-  assert.ok(validate(brandSchema, brandWithMode('film-level')).length > 0, 'only disclosure modes the narration gate accepts');
 });

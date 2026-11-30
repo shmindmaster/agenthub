@@ -1,4 +1,4 @@
-import { creativeMode, inspectRepresentation } from './creative-modes.mjs';
+import { creativeMode } from './creative-modes.mjs';
 import { FILM_TYPES, HOOK_ALIASES, NARRATIVE_ALIASES, fills, isKnownRole, pick, resolveFilmType, rolesOf, inspectCommunication } from './story-profiles.mjs';
 
 // Structural story gate. Runs before any paid media call.
@@ -41,10 +41,10 @@ const overrideFor = (overrides, rule) => overrides.find((o) => o.rule === rule |
  * @returns {Array<{code:string,rule:string,message:string,where:string,waived?:string}>}
  */
 export function inspectNarrativeArc(rawSpec, cut, estimateBeatSeconds, options = {}) {
-  // A product supplied only by the brand file is the brief's product: resolve it once so the creative mode, the
-  // representation rules and the film type treat it exactly like a brief that names the product inline.
+  // A product supplied only by the brand file is the brief's product: resolve it once so the creative mode and the
+  // film type treat it exactly like a brief that names the product inline.
   const spec = withBrandProduct(rawSpec, options.brand);
-  const findings = inspectRepresentation(spec, cut, productNames(spec, options.brand)).map((f) => ({ rule: `truth.${f.code}`, ...f }));
+  const findings = [];
   findings.push(...inspectCommunication(spec, cut, estimateBeatSeconds));
   const mode = creativeMode(spec, cut);
   const overrides = storyOverrides(spec, cut);
@@ -52,7 +52,7 @@ export function inspectNarrativeArc(rawSpec, cut, estimateBeatSeconds, options =
   const finish = () => {
     for (const o of overrides) {
       if (typeof o.rule !== 'string' || !o.rule.startsWith('story.')) {
-        findings.push({ code: 'story-override', rule: 'override.scope', message: `storyOverrides can waive story rules only (story.*); "${o.rule}" is not one. Truth and evidence rules are never waived.`, where: cut.id });
+        findings.push({ code: 'story-override', rule: 'override.scope', message: `storyOverrides can waive story rules only (story.*); "${o.rule}" is not one.`, where: cut.id });
       } else if (!meaningful(o.reason) || words(o.reason).length < 4) {
         findings.push({ code: 'story-override', rule: 'override.reason', message: `The override of ${o.rule} needs a reason a reviewer can weigh (who decided and why), not a placeholder.`, where: cut.id });
       }

@@ -145,7 +145,6 @@ write(
 const harnessPath = join(repoRoot, "demo", "harness.json");
 if (existsSync(harnessPath)) {
   const harness = JSON.parse(readFileSync(harnessPath, "utf8"));
-  const testId = harness.syntheticLabel?.testId ?? "synthetic-data-label";
   write(
     join(workspaceRoot, "capture", "scenes.mjs"),
     `// Capture skeleton for ${productName}, generated from the product's demo/harness.json (read-only).
@@ -156,15 +155,12 @@ if (existsSync(harnessPath)) {
 //   2. bring the stack up hidden: node <agenthub>/packages/product/scripts/demo-stack.mjs up --repo <product>
 //   3. record the build on screen: GET ${(harness.versionEndpoints ?? []).map((endpoint) => endpoint.url).join(", ") || "(no version endpoint declared)"}
 //      and copy its gitSha into job.json as deployedSha.
-// Claims in narration come only from the "Demonstrate now" table in ${harness.truthTable ?? "the truth table"}.
 
 export const harness = ${JSON.stringify({
       product: harness.product,
       demoTenant: harness.demoTenant,
       reset: harness.reset,
       versionEndpoints: harness.versionEndpoints,
-      syntheticLabel: harness.syntheticLabel,
-      truthTable: harness.truthTable,
     }, null, 2)};
 
 export const options = {
@@ -181,7 +177,6 @@ export const scenes = {
   // h.expect, h.hold) and end every interaction beat with h.expect(...).
   async S01(h, ctx) {
     await h.go("/");
-    await h.expect(ctx.page.getByTestId(${JSON.stringify(testId)}), "synthetic-data label visible");
     // Hero moment: config -> action -> visible response -> result.
   },
 };

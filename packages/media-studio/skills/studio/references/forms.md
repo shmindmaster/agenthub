@@ -93,7 +93,7 @@ The series repository holds bible, casts and media, never AgentHub. Same crew: s
 
 ## Campaigns
 
-One brief, one brand kit, one lane per asset. Claims need hashed evidence.
+One brief, one brand kit, one lane per asset.
 
 | Asset | Lane |
 | --- | --- |

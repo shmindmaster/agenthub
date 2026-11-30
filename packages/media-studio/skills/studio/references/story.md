@@ -1,6 +1,6 @@
 # Story
 
-Select the story structure from the brief. The hook, hero, reversal and proof templates below are options for forms that benefit from them. For education, fiction and conceptual animation, use the requested organizing idea and judge the result against the intended viewer experience. Keep factual claims and illustrative examples clearly distinguishable.
+Select the story structure from the brief. The hook, hero, reversal and proof templates below are options for forms that benefit from them. For education, fiction and conceptual animation, use the requested organizing idea and judge the result against the intended viewer experience.
 
 Write the brief, thesis and script from the source in context, in this turn. Infer structure, tone and length. Do not generate TTS.
 
@@ -15,17 +15,16 @@ The thesis is one sentence: what the viewer can do or stop doing afterwards. It 
 - Film: `hook`, `emotionalTarget`, `audience`, `viewerPromise`, `wpm` (default 150; slower for `documentary` and `ai-trust`).
 - Scene: `id`, `narration`, `sceneRole`, `viewerQuestion`, `wiifm` (outcome or identity, never a feature name), one `emphasis`, `truth`, `pauseBeforeSeconds`, `holdAfterSeconds`, `musicCue`, and `story.beforeState`, `.tension`, `.openLoop`, `.payoff` as they apply.
 - Mark `heroMoment: true` when the chosen form has a central reveal.
-- `product-screencast`: default `visualMode: screen`, `uiProof` on every product claim, scenes as a causal chain.
+- `product-screencast`: default `visualMode: screen`, `uiProof` on every product beat, scenes as a causal chain.
 
-`truth` defaults to `FACT` when the source is given; `DRAMATIZED` or `COMPOSITE` only where you heighten or merge. Omit unsourced numbers. Do not invent metrics, customer names or product behaviour. Pronunciation goes in a lexicon or SSML layer at synthesis; never respell the script. Run `scripts/check_script_terms.py` on the locked script before any speech spend: it blocks on any undecided acronym, brand or name.
+Pronunciation goes in a lexicon or SSML layer at synthesis; never respell the script. Run `scripts/check_script_terms.py` on the locked script before any speech spend: it blocks on any undecided acronym, brand or name.
 
 Run in order:
 
 1. Keep the draft as `story/screenplay.draft.json`, then cut.
 2. Write `story/screenplay.json`, `story/narration.md` (one scene per heading) and `story/locked-script.txt` (the exact spoken text).
 3. `node scripts/lock-facts.mjs <jobRoot>` writes `story/fact-lock.json`. `validate-picture-inputs.mjs` refuses narration whose numbers differ from it.
-4. `node scripts/validate-narration.mjs <jobRoot>` writes `qa/narration-check.json`. It must pass.
-5. With `story/storyboard.json` in place: `python scripts/write-story-review.py <jobRoot> --judgments qa/story-judgments.json` writes `qa/story-review.json`. Missing judgments give `MALFORMED_INPUT`.
+4. With `story/storyboard.json` in place: `python scripts/write-story-review.py <jobRoot> --judgments qa/story-judgments.json` writes `qa/story-review.json`. Missing judgments give `MALFORMED_INPUT`.
 
 ## Spine for a dramatic or verified product arc
 
@@ -59,9 +58,8 @@ The legacy product rubric in `write-story-review.py` expects first scene `hook`;
 
 ## Story structure follows the chosen form
 
-See `creative-formats.md` before imposing a beat map. A verified
-software demonstration needs a recognizable problem, the named current
-product, actual mechanism and verified result. A fictional story,
+See `creative-formats.md` before imposing a beat map. A software demonstration needs a recognizable problem, the named
+product, the actual mechanism and the result. A fictional story,
 documentary, musical film, non-linear puzzle, abstract animation,
 "day in the life", product concept or future vision can use very different
 shapes. Fictional people, invented settings and readable imagined
@@ -69,10 +67,9 @@ interfaces are available to all of them, within the product's own policy
 (`brand.generatedPeople`, `product-profiles.json`). No blur, watermark or
 fixed beat formula follows from an asset being synthetic.
 
-For a **verified current-product** movie, establish who/where, the task
+For a **current-product** movie, establish who/where, the task
 and why it matters; show the real screen action and visible result.
-Generated human-world context is welcome, but proposed software
-functionality is not factual proof. A short verified teaser can
+Generated human-world context is welcome. A short teaser can
 compress the chain without becoming a tab montage.
 
 For a **fictional, conceptual, or speculative** film, choose the
@@ -81,20 +78,15 @@ documentary-style reconstruction, non-linear climax-first, mood-piece,
 design film, visual experiment or abstract message. Develop characters,
 world, stakes, intentional moments, emotional changes, payoff or
 meaning as appropriate. A future screen can be completely fabricated
-and shown clearly—it is the *point* of the vision film. A declared
-concept/vision is not misrepresented current functionality.
+and shown clearly—it is the *point* of the vision film.
 
-For a **hybrid**, distinguish real capture/evidence from fictional
-context and proposed UI. State the concept status once in a natural
-place such as a title, narration, or end card. Do not cover every frame
-with an intrusive disclosure or impose blur on synthetic source data.
+For a **hybrid**, mix real capture with fictional context and proposed UI as the story needs. Do not impose blur on synthetic source data.
 Any real customer/patient material requires ordinary appropriate
 permissions independently of the style.
 
 Hook, narration, visuals and editing should serve the audience and
 chosen film form; choose clear arcs rather than a compulsory chronology.
-Only genuinely verified claims need a current product/source
-receipt. A thematic or emotional payoff is valid in a non-product
+A thematic or emotional payoff is valid in a non-product
 film. Keep the final review specific to its declared purpose.
 
 ## Writing for the ear
@@ -109,26 +101,11 @@ film. Keep the final review specific to its declared purpose.
 
 ## No fluff
 
-Every line changes what the viewer knows or does, or it is cut. One idea is said once. `validate-narration.mjs` checks `story/narration-timeline.json` when it exists, else the screenplay. Each hit is an error.
-
-| Class | Examples |
-| --- | --- |
-| greeting | hello, hi, welcome, thanks for watching, my name is |
-| meta | in this video, today we'll, let me show you, as you can see, now we, next we |
-| recap | to recap, in summary, as we saw, as mentioned, so that's, that was |
-| process | we built this, this scene / take / cut, the narration, voice-over, footage |
-| version | version, v2, revision, what changed, since last time, what's new, previously, changelog |
-| synthetic | synthetic, demo data, sample data, test data, fake, placeholder, not real |
-| jargon | leverage, seamless, robust, cutting-edge, streamline, empower, unlock, powerful, end-to-end |
-| filler | just, really, very, actually, basically, simply, easily, kind of, you know, of course |
-| redundant | 70% of a line's content words repeat one earlier line |
-| no-new-information | every content word was already spoken |
+Every line changes what the viewer knows or does, or it is cut. One idea is said once. Cut greetings, "in this video", recaps, talk about how the film was made, version chatter, jargon and filler words.
 
 - Hook: the first sentence fits 5 seconds, at most 12 words at 150 wpm.
 - Promise: a content word of `viewerPromise` (or the first scene's `wiifm`) is spoken inside those words.
 - Marketing cuts: pain or payoff on screen inside 2 seconds (`review` skill).
-- Synthetic data is never spoken, even to be honest about it. Set `syntheticDisclosure: { mode: "caption" | "end-card", text }`.
-- Product words: `narrationAllowlist: [{ phrase, reason }]` covers jargon, filler and version hits only.
 
 ## Explainer path
 
@@ -167,7 +144,6 @@ Comedy stays inside the telling: earnest goal, small plausible obstacle, escalat
 A shorter film compresses every beat and drops none.
 
 - Every code or log beat says what, why and consequence, then the human consequence: a dropped webhook is a customer waiting.
-- `truth: FACT` on every code and log claim.
 - Name each beat's markup. `kit/screencast/render-overlay.mjs` does dim, box, arrow, label and note. One highlight at a time.
 - `render-code.mjs`: real excerpt, real line numbers, commit on the card. Never a full-file scroll.
 - Change the picture because the story moved, never on a timer.

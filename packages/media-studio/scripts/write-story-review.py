@@ -38,7 +38,7 @@ Two kinds of check, and the tool never blurs them:
     no-fluff           qa/narration-check.json (validate-narration.mjs) exists, is bound by sha256 to the current
                        screenplay (or narration timeline) and job.json, and has ok=true: no greeting, meta, recap,
                        process, version, synthetic-in-narration, jargon, filler or repeated line, a hook that fits
-                       five seconds and names the promise, and a caption or end-card disclosure on synthetic data.
+                       five seconds and names the promise.
                        Missing, stale or failed = structural miss (-15), owner media-writer
     platform           deliveryProfile declared (job.json or storyboard); frame/mute/vertical checks wait for the encode
     mix / ai-control   n/a before audio; ai-control becomes a judgment when programForm is ai-in-action / ai-trust
@@ -157,7 +157,7 @@ MARKETING_FORMS = {
     "marketing-cutdown", "social-clip", "hero",
 }
 FLEXIBLE_JUDGMENTS = ("audience", "form-fit", "visual-story", "representation")
-COMMUNICATION_JUDGMENTS = FLEXIBLE_JUDGMENTS + ("ghost-storyboard", "proof-scope", "answer-first")
+COMMUNICATION_JUDGMENTS = FLEXIBLE_JUDGMENTS + ("ghost-storyboard", "answer-first")
 
 
 def communication_evidence(root, job, screenplay):
@@ -216,9 +216,6 @@ def flexible_form_review(root, job, screenplay, storyboard, judgments_path, out_
                 missing.append("reviewer judgments bound to current " + key)
     if not scenes and not beats:
         missing.append("a screenplay scene or a storyboard visual beat")
-    if mode in {"hybrid", "future-vision", "concept-film"} and not (
-        job.get("conceptDisclosure") or screenplay.get("conceptDisclosure")):
-        missing.append("film-level conceptDisclosure to distinguish envisioned from current functionality")
     for name in judgment_names:
         item = judged.get(name) or {}
         if item.get("verdict") not in ("pass", "fail", "n/a") or not str(item.get("evidence") or "").strip():

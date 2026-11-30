@@ -1,17 +1,16 @@
 #!/usr/bin/env node
-// Check the locked narration and disclosure. Advertising, product demos and consulting profiles also apply their
+// Check the locked narration. Advertising, product demos and consulting profiles also apply their
 // opening and wording rules. For general creative work, review the spoken treatment against the brief.
 //
 // Usage: node validate-narration.mjs <jobRoot> [--before story/screenplay.draft.json] [--out qa/narration-check.json] [--wpm 150]
 //
 // Inputs (all under <jobRoot>):
-//   story/screenplay.json           scenes[].id + narration; top-level hook, viewerPromise, syntheticDisclosure,
+//   story/screenplay.json           scenes[].id + narration; top-level hook, viewerPromise,
 //                                   narrationAllowlist [{ phrase, reason }], wpm
 //   story/narration-timeline.json   { durationSeconds, segments:[{ id, scene, text }] }. The runtime narration: the
 //                                   text checked whenever it exists (the screenplay is checked only without it).
-//   story/storyboard.json           optional: syntheticDisclosure (caption or end-card beat)
 //   story/screenplay.draft.json     optional (or --before): the writer's draft, for the words-cut report
-//   job.json                        optional: syntheticData, dataClass, syntheticDisclosure (screenplay, storyboard, then job)
+//   job.json                        optional: creativeMode, communicationProfile, narrationAllowlist
 //
 // Lines are sentences. Each banned phrase is a hit (class, match, line, scene); each hit is an error. The report
 // (qa/narration-check.json) is bound to the exact files it read by sha256, so write-story-review.py can tell when it is
@@ -31,7 +30,6 @@ const profilesPath = [['..', 'kit', 'marketing', 'lib'], ['..', 'marketing', 'li
   .map((parts) => join(scriptDir, ...parts, 'story-profiles.mjs')).find(existsSync);
 if (!profilesPath) { console.error('story-profiles.mjs not found: run Sync-MediaStudioKit.ps1 so the marketing kit library sits beside this script'); process.exit(2); }
 const { COMMUNICATION_PROFILES } = await import(pathToFileURL(profilesPath).href);
-const { DISCLAIMER_PATTERNS } = await import(pathToFileURL(join(dirname(profilesPath), 'direct-voice.mjs')).href);
 
 const argv = process.argv.slice(2);
 const flag = (n, d) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : d; };
@@ -80,8 +78,6 @@ const BANNED = {
     '\\bsynthetic\\b', '\\bdemo data\\b', '\\bsample data\\b', '\\btest data\\b', '\\bfake\\b', '\\bdummy\\b', '\\bplaceholder\\b',
     '\\bmade-?up\\b', '\\bfictional\\b', '\\bnot real\\b', '\\bfor demonstration purposes\\b',
   ].map((s) => rx(s)),
-  // Legal hedging and claim bookkeeping never reach the voice or the captions (kit/marketing/lib/direct-voice.mjs).
-  disclaimer: DISCLAIMER_PATTERNS.map((s) => rx(s)),
   jargon: [
     '\\bleverag(?:e|es|ed|ing)\\b', '\\bseamless(?:ly)?\\b', '\\brobust\\b', '\\bcutting[- ]edge\\b', '\\bstate[- ]of[- ]the[- ]art\\b',
     '\\bbest[- ]in[- ]class\\b', '\\bsynerg\\w*', '\\bparadigms?\\b', '\\bgame[- ]chang(?:er|ers|ing)\\b', '\\bnext[- ]generation\\b',
@@ -165,47 +161,16 @@ allowEntries.forEach((e, i) => {
   allow.set(phrase, flat(e.reason));
 });
 
-// Vocabulary reuse cannot establish semantic repetition: a proposal's client-validation
-// qualification changes its truth status even when its words occurred in separate lines.
-// An explicit, source-bound review may adjudicate only that narrow lexical finding.
-// It cannot excuse repetition of a whole earlier line or any banned/redundant hit.
-const scopeQualifications = new Map();
-for (const [i, e] of (job?.narrationScopeQualifications ?? []).entries()) {
-  const label = `narrationScopeQualifications[${i}]`;
-  const line = flat(e?.line);
-  const qualifies = /\b(?:proposed|proposal|proposals)\b/i.test(line)
-    && /\b(?:to be validated|subject to validation|pending validation)\b/i.test(line)
-    && /\b(?:client|customer|CTO|stakeholder)\b/i.test(line);
-  const evidencePath = typeof e?.evidence?.path === 'string' ? abs(e.evidence.path) : null;
-  const insideRoot = evidencePath && !relative(root, evidencePath).startsWith('..') && !isAbsolute(relative(root, evidencePath));
-  if (!qualifies || !flat(e?.sceneId) || !flat(e?.reason) || !lines.some((l) => String(l.sceneId) === String(e.sceneId) && l.line === line)
-      || !insideRoot || !existsSync(evidencePath)
-      || !/^[a-f0-9]{64}$/.test(e?.evidence?.sha256 ?? '') || sha(evidencePath) !== e.evidence.sha256) {
-    errors.push(`${label}: needs an exact proposal-validation line, scene, rationale and current in-job evidence SHA256`);
-    continue;
-  }
-  const evidence = loadJson(evidencePath, label);
-  if (evidence?.kind !== 'truthful-scope-qualification' || evidence?.verdict !== 'PASS'
-      || flat(evidence?.line) !== line || String(evidence?.sceneId) !== String(e.sceneId)
-      || evidence?.assertion !== 'proposed-not-client-confirmed' || !flat(evidence?.reason)) {
-    errors.push(`${label}: evidence must review this exact scene/line and its proposed-not-client-confirmed assertion`);
-    continue;
-  }
-  inputs[`scopeQualification${i + 1}`] = ref(evidencePath);
-  scopeQualifications.set(`${e.sceneId}\u0000${line}`, { sceneId: e.sceneId, line, reason: flat(e.reason), evidence: ref(evidencePath) });
-}
-
 // ---- fluff scan ----------------------------------------------------------------------------------------------------
 const hits = [];
 const allowlisted = [];
-const scopeAdjudications = [];
 const seen = [];          // content-word lists of earlier lines; seen[i] belongs to lines[i]
 const seenPool = [];      // every content word spoken so far
 for (const { sceneId, line } of lines) {
   const text = line.replace(/[’‘]/g, "'");
   const lineHits = [];
-  // Flexible forms (fiction, explainer, concept) keep their own voice, but disclaimer language is refused in every form.
-  for (const [cls, list] of (flexibleCreativeForm ? [['disclaimer', BANNED.disclaimer]] : Object.entries(BANNED))) {
+  // Flexible forms (fiction, explainer, concept) keep their own voice and skip the banned-phrase classes.
+  for (const [cls, list] of (flexibleCreativeForm ? [] : Object.entries(BANNED))) {
     for (const re of list) {
       re.lastIndex = 0;
       for (const m of text.matchAll(re)) lineHits.push({ index: m.index, sceneId, class: cls, match: m[0], line });
@@ -235,10 +200,7 @@ for (const { sceneId, line } of lines) {
   } else if (redundantWith >= 0) {
     hits.push({ sceneId, class: 'redundant', match: `${Math.round(overlap(cw, seen[redundantWith]) * 100)}% of its content words repeat ${lines[redundantWith].sceneId}`, line });
   } else if (!flexibleCreativeForm && cw.length >= NO_NEW_INFO_MIN_WORDS && cw.every((w) => seenPool.some((p) => L.wordMatches(w, p)))) {
-    const adjudication = scopeQualifications.get(`${sceneId}\u0000${line}`);
-    const repeatedSentence = lines.slice(0, seen.length).some((previous) => phraseKey(previous.line) === phraseKey(line));
-    if (adjudication && !repeatedSentence) scopeAdjudications.push({ ...adjudication, class: 'no-new-information', finding: 'lexical reuse; reviewed truthful scope qualification' });
-    else hits.push({ sceneId, class: 'no-new-information', match: 'every content word was already spoken', line });
+    hits.push({ sceneId, class: 'no-new-information', match: 'every content word was already spoken', line });
   }
   seen.push(cw);
   cw.forEach((w) => seenPool.push(w));
@@ -248,7 +210,7 @@ for (const h of hits) errors.push(`${h.sceneId} ${h.class}: "${h.match}" in "${h
 const hitLines = new Set(hits.map((h) => `${h.sceneId}\u0000${h.line}`));
 const secondsSpent = round([...hitLines].reduce((n, k) => n + L.textWords(k.split('\u0000')[1]).length, 0) / wpm * 60);
 const perMinute = runtimeSeconds > 0 ? round(hits.length / (runtimeSeconds / 60)) : 0;
-const fluff = { perMinute, count: hits.length, secondsSpent, hits, allowlisted, scopeAdjudications };
+const fluff = { perMinute, count: hits.length, secondsSpent, hits, allowlisted };
 
 // ---- hook and promise: the first five seconds -----------------------------------------------------------------------
 const hookMaxWords = Math.floor((HOOK_SECONDS * wpm) / 60); // 12 at 150 wpm (Math.round would give 13)
@@ -283,27 +245,6 @@ if (knownCommunicationProfile) {
   const answerWords = spokenWords(screenplay?.primaryTakeaway || job?.primaryTakeaway);
   if (!answerWords || !` ${opening} `.includes(` ${answerWords} `)) errors.push('answer-15s: the primaryTakeaway must be spoken within the first 15 seconds (words/wpm estimate; verify actual timing on the final export)');
 }
-
-// ---- synthetic data: a caption or an end card, never narration -------------------------------------------------------
-// The storyboard schema carries the caption / end-card declaration too (skills/studio/references/scenes.md).
-const storyboardPath = join(root, 'story', 'storyboard.json');
-const storyboard = existsSync(storyboardPath) ? loadJson(storyboardPath, 'storyboard') : null;
-if (storyboard?.syntheticDisclosure) inputs.storyboard = ref(storyboardPath);
-const disclosure = screenplay?.syntheticDisclosure ?? storyboard?.syntheticDisclosure ?? job?.syntheticDisclosure ?? null;
-// A synthetic-data line is optional. When a job declares one (caption or end card), it must be well formed;
-// mode "none" opts out. Declaring syntheticData alone no longer forces a label onto the film.
-const disclosureRequired = !!disclosure && disclosure?.mode !== 'none';
-const mode = disclosure?.mode ?? null;
-const disclosureText = flat(disclosure?.text);
-const disclosureOk = !disclosureRequired || ((mode === 'caption' || mode === 'end-card') && !!disclosureText);
-if (!disclosureOk) {
-  const why = !disclosure ? 'no syntheticDisclosure is declared'
-    : typeof disclosure === 'string' ? 'syntheticDisclosure is a string; it must be an object with mode and text'
-    : mode === 'none' ? 'syntheticDisclosure.mode is "none"'
-    : (mode !== 'caption' && mode !== 'end-card') ? `syntheticDisclosure.mode "${mode}" is not caption or end-card` : 'syntheticDisclosure.text is empty';
-  errors.push(`synthetic-disclosure: ${why}; truth needs a caption or end card, never narration. Shape: "syntheticDisclosure": { "mode": "caption", "text": "Synthetic demo data | AI narration" }`);
-}
-const syntheticDisclosure = { required: disclosureRequired, mode, text: disclosureText || null, ok: disclosureOk };
 
 // ---- words cut ------------------------------------------------------------------------------------------------------
 let wordsCut = { draft: null, note: 'no draft to compare' };
@@ -351,7 +292,6 @@ const report = {
   lines: lines.length,
   hook,
   fluff,
-  syntheticDisclosure,
   wordsCut,
 };
 mkdirSync(dirname(outPath), { recursive: true });

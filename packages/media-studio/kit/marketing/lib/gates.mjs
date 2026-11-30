@@ -98,23 +98,18 @@ export function buildGateWorkspace({ root, spec, brand, cut, ratio, timeline, co
   mkdirSync(join(root, 'qa'), { recursive: true });
   mkdirSync(join(root, 'output'), { recursive: true });
   const isVerified = creativeMode(spec) === 'verified-demo' || (cut.beats || []).some((b) => b.kind === 'ui');
-  // A disclosure line is opt-in: only a brand file that sets disclosure.required
-  // puts one on the end card. Declaring synthetic data alone adds no label.
-  const disclosureRequired = brand?.disclosure?.required === true;
   writeJson(join(root, 'job.json'), {
     jobId: `mvg-${spec.id}-${ratio}`, product: spec.product, title: spec.title,
     kind: isVerified ? 'product-screencast' : 'animation',
     programForm: isVerified ? 'outcome-workflow' : 'social-clip',
-    creativeMode: creativeMode(spec), conceptDisclosure: spec.conceptDisclosure,
+    creativeMode: creativeMode(spec),
     intent: 'viewer-facing',
     craftScoreMin: spec.qa?.storyMin ?? 85, deliveryProfile: frame.profile, repositoryWritePolicy: 'read-only', workspace: root,
     // A paid ad competes in a feed: validate-marketing-readiness and viewer-release apply the marketing floor to marketing: true
     // (programForm stays outcome-workflow, see README deviation 8). Each portrait or square ratio is captured at its own frame.
     marketing: true, syncClock: isVerified ? 'forced-aligner' : undefined,
     captureViewports: isVerified ? captureViewportsFor(ratio, frame) : {},
-    dataClass: disclosureRequired ? 'synthetic only' : undefined,
     label: spec.labels,
-    syntheticDisclosure: disclosureRequired ? { mode: brand?.disclosure?.mode || 'end-card', text: spec.labels } : undefined,
     loudnessTargetLufs: loudnessLufs, recastFallbackAllowed: false, generator: 'media-studio/mvg',
   });
   // A beat with no narration (the opening title card, an end card with only on-screen text) is a silent beat: it has no words and

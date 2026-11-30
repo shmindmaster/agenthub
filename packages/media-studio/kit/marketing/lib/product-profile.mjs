@@ -1,7 +1,6 @@
 // A product's standing policy, merged under its brand file.
 //
-// Rules that belong to one product (an industry claim policy, a required
-// disclosure line, other names the product goes by) live in
+// Rules that belong to one product (other names the product goes by, a people policy) live in
 // product-profiles.json, keyed by product, so they hold for every job folder
 // without each brand file repeating them. A brand file can add to a profile;
 // it cannot loosen it.
@@ -46,15 +45,6 @@ export function withProductProfile(brand, spec, profiles = loadProfiles()) {
   const merged = { ...(brand || {}) };
   const names = union(profile.productNames, brand?.productNames);
   if (names.length) merged.productNames = names;
-  const policies = union(profile.claimPolicies, brand?.claimPolicies);
-  if (policies.length) merged.claimPolicies = policies;
-  if (profile.disclosure || brand?.disclosure) {
-    merged.disclosure = {
-      ...(brand?.disclosure || {}),
-      required: Boolean(profile.disclosure?.required || brand?.disclosure?.required),
-      mustInclude: union(profile.disclosure?.mustInclude, brand?.disclosure?.mustInclude),
-    };
-  }
   // The stricter people policy wins.
   const strictness = { any: 0, 'adults-only': 1, none: 2 };
   const people = [profile.generatedPeople, brand?.generatedPeople].filter(Boolean).sort((a, b) => strictness[b] - strictness[a])[0];

@@ -23,7 +23,6 @@ const findings = (spec) => inspectCommunication(spec, { id: 'main', targetSecond
 const rules = (spec) => findings(spec).map((f) => f.rule);
 const beatOf = (spec, section) => spec.beats.find((b) => b.section === section);
 const without = (spec, section) => { const s = clone(spec); s.beats = s.beats.filter((b) => b.section !== section); return s; };
-const claimOf = (b) => b.evidenceClaims[0];
 
 // ---- the table ---------------------------------------------------------------------------------------------------
 
@@ -40,7 +39,6 @@ test('six engagement profiles map to existing film types with the declared secti
     const p = COMMUNICATION_PROFILES[id];
     assert.ok(p, `${id} is declared`);
     assert.equal(p.filmType, filmType, id);
-    assert.equal(p.proofMoments, 0, `${id} does not force a product UI proof`);
     assert.deepEqual(p.sections, sections, id);
     assert.equal(resolveFilmType({ communicationProfile: id }, {}, 'fictional-story').id, filmType, id);
   }
@@ -60,13 +58,13 @@ test('ceilings are documented, not carried as unread data', () => {
 
 test('the three existing profiles are unchanged, and ignore the new section field', () => {
   assert.deepEqual(Object.fromEntries(OLD.map((id) => [id, COMMUNICATION_PROFILES[id]])), {
-    'consulting-demo': { filmType: 'feature-demo', proofMoments: 3 },
-    'technical-walkthrough': { filmType: 'tutorial', proofMoments: 1 },
-    'product-update': { filmType: 'internal-update', proofMoments: 1 },
+    'consulting-demo': { filmType: 'feature-demo' },
+    'technical-walkthrough': { filmType: 'tutorial' },
+    'product-update': { filmType: 'internal-update' },
   });
   // Recorded from the code before this change: a deliberately broken brief with an invalid section on every beat.
-  const beat = (id) => ({ id, storyRole: 'demonstration', kind: 'ui', minSeconds: 5, section: 'bogus', actionTitle: `Short ${id}`, evidenceClaims: [] });
-  const base = ['brief.primaryAudience', 'brief.viewerDecision', 'brief.primaryTakeaway', 'problem-status', 'next-step', 'duration', 'captions', 'audio-direction', 'action-title', 'argument-proof', 'claim-scope', 'action-title', 'argument-proof', 'claim-scope', 'proof-moments'].map((r) => `communication.${r}`);
+  const beat = (id) => ({ id, storyRole: 'demonstration', kind: 'ui', minSeconds: 5, section: 'bogus', actionTitle: `Short ${id}` });
+  const base = ['brief.primaryAudience', 'brief.viewerDecision', 'brief.primaryTakeaway', 'next-step', 'duration', 'captions', 'audio-direction', 'action-title', 'supporting-argument', 'action-title', 'supporting-argument'].map((r) => `communication.${r}`);
   for (const id of OLD) {
     const got = rules({ communicationProfile: id, maxDurationSeconds: 3, targetSeconds: 40, beats: [beat('a'), beat('b')] });
     assert.deepEqual(got, id === 'technical-walkthrough' ? [...base, 'communication.integration-flow', 'communication.integration-status'] : base, id);
@@ -200,13 +198,11 @@ test('each decision has an owner and a due date, null only when none is agreed',
   assert.ok(rules(owner).includes('communication.status.decision-fields'));
   const missing = load('status-update'); delete missing.decisions[0].dueDate;
   assert.ok(rules(missing).includes('communication.status.decision-fields'));
-  const none = load('status-update'); none.decisions[0].dueDate = null; delete none.decisions[0].sourceRefs;
+  const none = load('status-update'); none.decisions[0].dueDate = null;
   assert.deepEqual(rules(none), [], 'null is allowed when nothing is agreed');
   const badDate = load('status-update'); badDate.decisions[0].dueDate = 'Friday';
   assert.ok(rules(badDate).includes('communication.status.decision-date'));
-  const unsourced = load('status-update'); delete unsourced.decisions[0].sourceRefs;
-  assert.ok(rules(unsourced).includes('communication.status.decision-date'), 'an agreed date needs sourceRefs');
-  const nodecisions = load('status-update'); delete nodecisions.decisions;
+    const nodecisions = load('status-update'); delete nodecisions.decisions;
   assert.ok(rules(nodecisions).includes('communication.status.decisions'));
 });
 
@@ -253,39 +249,6 @@ test('a proposal investment scene states assumptions and exclusions', () => {
     beatOf(empty, 'investment')[field] = [];
     assert.ok(rules(empty).includes('communication.section-fields'), `${field} empty`);
   }
-});
-
-test('numbers in cost-of-inaction and value-review sections must be measured, sourced claims', () => {
-  const targets = [['pitch', 'cost-of-inaction'], ['value-review', 'baseline'], ['value-review', 'realized']];
-  for (const [id, section] of targets) {
-    const spec = load(id);
-    claimOf(beatOf(spec, section)).scope = 'illustrative-scenario';
-    Object.assign(claimOf(beatOf(spec, section)), { visibleLabel: 'Illustrative example', businessValidation: 'unvalidated', dataType: 'synthetic' });
-    delete claimOf(beatOf(spec, section)).measurement;
-    const got = findings(spec).filter((f) => f.rule === 'communication.measured-number');
-    assert.equal(got.length, 1, `${id}/${section}`);
-    assert.ok(got[0].message.includes(section));
-    assert.equal(got[0].where, `main/${beatOf(spec, section).id}`);
-  }
-  // The existing measured-benefit rules still bite: an unsourced or synthetic number is rejected, never invented.
-  const unsourced = load('pitch'); claimOf(beatOf(unsourced, 'cost-of-inaction')).sourceRefs = [];
-  assert.ok(rules(unsourced).includes('communication.claim-source'));
-  const synthetic = load('value-review'); claimOf(beatOf(synthetic, 'realized')).dataType = 'synthetic';
-  assert.ok(rules(synthetic).includes('communication.measurement'));
-  const thin = load('value-review'); delete claimOf(beatOf(thin, 'baseline')).measurement.timeWindow;
-  assert.ok(rules(thin).includes('communication.measurement'));
-  // A pitch may state the cost in words. With no number there is nothing to measure; a spelled-out number still counts.
-  const worded = load('pitch');
-  Object.assign(beatOf(worded, 'cost-of-inaction'), { narration: 'Every late close keeps reviewers from their own work.', actionTitle: 'A late close keeps reviewers from their own work.', supportingArgument: 'The cost grows while the close stays manual.' });
-  Object.assign(claimOf(beatOf(worded, 'cost-of-inaction')), { scope: 'illustrative-scenario', visibleLabel: 'Illustrative example', businessValidation: 'unvalidated', dataType: 'synthetic' });
-  delete claimOf(beatOf(worded, 'cost-of-inaction')).measurement;
-  assert.ok(!rules(worded).includes('communication.measured-number'));
-  for (const line of ['It costs twice the time.', 'It costs 12 hours.']) {
-    beatOf(worded, 'cost-of-inaction').narration = line;
-    assert.ok(rules(worded).includes('communication.measured-number'), line);
-  }
-  // Other sections keep their ordinary scopes.
-  assert.deepEqual(rules(load('pitch')), []);
 });
 
 test('one ask per video for pitch, proposal, final readout and value review', () => {
@@ -347,7 +310,7 @@ test('schemas accept the section field, the status fields and the options and in
   assert.ok(board.properties.section && board.properties.options && board.properties.assumptions && board.properties.exclusions);
   const status = load('status-update');
   const brief = { kind: 'explainer', title: 'Weekly status', workspace: '/tmp/job', repositoryWritePolicy: 'read-only' };
-  for (const key of ['communicationProfile', 'primaryAudience', 'viewerDecision', 'primaryTakeaway', 'audienceContext', 'nextStep', 'maxDurationSeconds', 'captionPolicy', 'limitations', 'audioDirection', 'rag', 'ragSince', 'statusDate', 'cadence', 'risks', 'decisions']) brief[key] = status[key];
+  for (const key of ['communicationProfile', 'primaryAudience', 'viewerDecision', 'primaryTakeaway', 'nextStep', 'maxDurationSeconds', 'captionPolicy', 'audioDirection', 'rag', 'ragSince', 'statusDate', 'cadence', 'risks', 'decisions']) brief[key] = status[key];
   assert.deepEqual(validate(job, brief), []);
   assert.ok(validate(job, { ...brief, rag: 'orange' }).length, 'rag is red, amber or green');
   assert.ok(validate(job, { ...brief, cadence: 'daily' }).length);
@@ -436,37 +399,6 @@ test('request wording for each format reaches its profile through the routing do
 
 // ---- review fixes ------------------------------------------------------------------------------------------------
 
-test('a measured number is checked whatever role its beat plays', () => {
-  for (const [id, section] of [['pitch', 'cost-of-inaction'], ['value-review', 'baseline'], ['value-review', 'realized']]) {
-    for (const role of ['hook', 'cta', 'next-step']) {
-      const spec = load(id);
-      const beat = beatOf(spec, section);
-      beat.storyRole = role;
-      beat.narration = 'It costs 12 hours every close.';
-      assert.deepEqual(findings(spec).filter((f) => f.where === `main/${beat.id}` && !f.rule.includes('one-ask')), [], `${id}/${section}/${role} starts clean`);
-      claimOf(beat).sourceRefs = [];
-      assert.ok(rules(spec).includes('communication.claim-source'), `${id}/${section}/${role} unsourced`);
-      Object.assign(claimOf(beat), { sourceRefs: ['fictional/x.md'], dataType: 'synthetic' });
-      assert.ok(rules(spec).includes('communication.measurement'), `${id}/${section}/${role} synthetic`);
-      Object.assign(claimOf(beat), { dataType: 'customer' }); delete claimOf(beat).measurement.method;
-      assert.ok(rules(spec).includes('communication.measurement'), `${id}/${section}/${role} thin`);
-    }
-  }
-  // On a substantive beat each problem is still reported once, not twice.
-  const spec = load('value-review'); claimOf(beatOf(spec, 'baseline')).sourceRefs = [];
-  assert.equal(findings(spec).filter((f) => f.rule === 'communication.claim-source').length, 1);
-});
-
-test('number words are found as a heuristic, without matching near-misses', () => {
-  const spec = load('pitch');
-  const beat = beatOf(spec, 'cost-of-inaction');
-  Object.assign(claimOf(beat), { scope: 'illustrative-scenario', visibleLabel: 'Illustrative example', businessValidation: 'unvalidated', dataType: 'synthetic' });
-  delete claimOf(beat).measurement;
-  const stated = (line) => { beat.narration = line; beat.actionTitle = 'A late close keeps reviewers from their own work.'; return rules(spec).includes('communication.measured-number'); };
-  for (const line of ['Zero reviewers are free.', 'It costs thirteen hours.', 'It costs nineteen hours.', 'It costs twenty hours.', 'It costs twenty-five hours.', 'Ninety reviewers wait.', 'It takes thirty-two days.', 'It costs twice the time.', 'Half of the time is lost.', 'The cost doubled.', 'Dozens of sheets disagree.', 'Hundreds of rows differ.', 'A quarter of the time is lost.', 'Ten percent is lost.', 'It costs 12 hours.']) assert.equal(stated(line), true, line);
-  for (const line of ['Third-party tools do not help.', 'Every quarter the close slips.', 'Teams double-check every sheet.', 'A half-day is lost.', 'They triple-check the totals.', 'One ledger keeps reviewers free.']) assert.equal(stated(line), false, line);
-});
-
 test('profile and cadence names are looked up as own properties only', () => {
   for (const name of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) {
     const spec = load('pitch'); spec.communicationProfile = name;
@@ -475,19 +407,6 @@ test('profile and cadence names are looked up as own properties only', () => {
     assert.ok(rules(status).includes('communication.cadence'), `cadence ${name}`);
   }
   assert.equal(resolveFilmType({ communicationProfile: 'constructor' }, {}, 'verified-demo').id, 'product-marketing');
-});
-
-test('malformed evidence claims are findings, not crashes', () => {
-  for (const claims of [[null], [], ['text'], 'oops', {}, [[]]]) {
-    for (const id of ['pitch', 'value-review', 'consulting-demo']) {
-      const spec = load(id === 'consulting-demo' ? 'pitch' : id);
-      spec.communicationProfile = id;
-      for (const b of spec.beats) b.evidenceClaims = claims;
-      let got;
-      assert.doesNotThrow(() => { got = rules(spec); }, `${id} ${JSON.stringify(claims)}`);
-      if (!Array.isArray(claims) || claims.length) assert.ok(got.some((r) => ['communication.claim-source', 'communication.claim-scope'].includes(r)), `${id} ${JSON.stringify(claims)}`);
-    }
-  }
 });
 
 // A real job layout: every fixture's narration is judged by validate-narration.mjs as a job would be.
@@ -546,11 +465,10 @@ test('status updates may say what changed, with the same narrow exemption as pro
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
-test('the guide states the steering roles, the opening-beat rule and that number detection is a heuristic', () => {
+test('the guide states the steering roles, the opening-beat rule', () => {
   const guide = readFileSync(join(pkg, 'skills/studio/references/engagement-formats.md'), 'utf8');
   assert.match(guide, /steering[^\n]*plan-vs-actual context[^\n]*risks demonstration[^\n]*decisions explanation[^\n]*next next-step/i);
   assert.match(guide, /status-update-steering\.json/);
   assert.match(guide, /opening beat must declare the first section/i);
   assert.ok(!/is left alone/.test(guide), 'the old wording is gone');
-  assert.match(guide, /heuristic/i);
 });

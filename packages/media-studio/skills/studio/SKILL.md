@@ -12,9 +12,9 @@ description: Takes a video, screencast, lesson, explainer, fiction, ad or audio 
 
 Use the user's brief as the creative direction. Preserve its format, audience, tone, structure and deliverables. A request for narrated answer slides, a sample lesson, a storyboard, a visual treatment or a fictional scene should produce that artifact. A source is material to work from. Follow the user's requested level of research and citations. Keep open questions in production notes, never as caveats in the narration or captions.
 
-Follow the requested form, storyline, picture, pace and production method. Use evidence-led treatment for a documentary or verified product proof when the brief calls for it. Education can use code, diagrams, simulations and synthetic math pictures. Fiction can use generated scenes and invented worlds. A conceptual explanation can hold a frame for reading or thinking. Use text or synthetic UI where it serves the experience and disclose its status where it might be taken for real product behavior.
+Follow the requested form, storyline, picture, pace and production method. Use an evidence-led treatment for a documentary or product film when the brief calls for it. Education can use code, diagrams, simulations and synthetic math pictures. Fiction can use generated scenes and invented worlds. A conceptual explanation can hold a frame for reading or thinking. Use text or synthetic UI where it serves the experience.
 
-Make routine creative choices and start useful work in the same turn. Use a template, brainstorming pass, research phase or specialist plugin when the brief calls for it or it directly advances the requested artifact. Apply checks for an actual published-product claim or a requested verified demonstration to the affected claim and scene.
+Make routine creative choices and start useful work in the same turn. Use a template, brainstorming pass, research phase or specialist plugin when the brief calls for it or it directly advances the requested artifact.
 
 ## Choose the viewing route
 

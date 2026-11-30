@@ -1,6 +1,6 @@
 // demo-harness/v1 smoke spec template. Copy into the product's e2e folder
 // (the path named by `smokeSpec` in demo/harness.json), then add one test per
-// "Demonstrate now" fact the film depends on. Run it after every reset.
+// feature the film shows. Run it after every reset.
 //
 // This is an engineering test owned by the product. Media capture code
 // (scenes, Recast) lives in the media-studio job workspace, not here.
@@ -24,13 +24,5 @@ test.describe("demo harness", () => {
     });
   }
 
-  test("synthetic-data label is visible on the first screen", async ({ page }) => {
-    // Sign in as the demo tenant's first role here (product-specific).
-    await page.goto(harness.baseUrl);
-    const label = page.getByTestId(harness.syntheticLabel.testId);
-    await expect(label).toBeVisible();
-    await expect(label).toContainText("Synthetic");
-  });
-
-  // test("<Demonstrate-now fact>", async ({ page }) => { ... });
+  // test("<feature the film shows>", async ({ page }) => { ... });
 });

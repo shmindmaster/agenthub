@@ -25,7 +25,6 @@ export function piecewiseCaptureClock(group, { sourceSha256, receiptSha256 } = {
       }
       return null;
     },
-    evidence: { kind:'receipt-to-piecewise-picture', actualCaptureWindow:w, framesPerSecond:fps,
-      limitations:['Renderer-declared picture transform, not new forced alignment or encoded correspondence proof','Capture receipt clock and source hash must match; speech uncertainty is unchanged'] },
+    evidence: { kind:'receipt-to-piecewise-picture', actualCaptureWindow:w, framesPerSecond:fps },
   };
 }

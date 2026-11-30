@@ -2,7 +2,7 @@
 
 Score 0 to 100. **Below 85 is a fail** (job `craftScoreMin`, default 85). Revise the named scenes and rerun. Marketing cuts also need a passing marketing-readiness check.
 
-Before capture: `validate-narration.mjs <jobRoot>`, then `python write-story-review.py <jobRoot>`. It writes `qa/story-review.json`, a lint, never a craft pass. A screenplay lint from `write-story-review.py` authorizes nothing after capture. On the encoded file the critic writes `qa/story-experience-review.json` (`schemas/story-experience-review.schema.json`), the only craft pass: `status: COMPLETE`, score at the minimum, no `block` finding. A check without evidence is `MALFORMED_INPUT`, never a pass.
+Before capture: `python write-story-review.py <jobRoot>`. It writes `qa/story-review.json`, a lint, never a craft pass. A screenplay lint from `write-story-review.py` authorizes nothing after capture. On the encoded file the critic writes `qa/story-experience-review.json` (`schemas/story-experience-review.schema.json`), the only craft pass: `status: COMPLETE`, score at the minimum, no `block` finding. A check without evidence is `MALFORMED_INPUT`, never a pass.
 
 ## Checks
 
@@ -17,8 +17,6 @@ requires separately evidenced reviewer judgments `audience`,
 not reject imaginary characters, patients, clear future interfaces,
 long dramatic openings, slow montage, or absence of captured UI.
 The exact encoded film still needs a form-appropriate critic pass.
-Failure to disclose *proposed technology presented as current*
-remains a defect; the visual subjects themselves are not.
 
 `L`: the lint computes it. `J`: verdict and scene-cited evidence in `qa/story-judgments.json` (schema `media-studio/story-judgments/1`: `reviewer`, `judgments`, `deliberateRepeats`, `findings`). `E`: encoded file only. The critic judges every row on the picture.
 
@@ -42,7 +40,6 @@ remains a defect; the visual subjects themselves are not.
 | filler | L | `sceneRole`: hook before bridge tension reveal proof trust hero payoff mechanism explain problem close cta |
 | narration-vs-type | L | Voice does not read the card |
 | type-density | L | Cards under 8 rows and 60 words |
-| no-fluff | L | `qa/narration-check.json` ok, bound to the script |
 | platform | L | `deliveryProfile` set |
 | mix | E | Voice on top, bed ducked |
 | cursor-flow | E | `qa/pointer-path.json` PASS |
@@ -53,14 +50,14 @@ remains a defect; the visual subjects themselves are not.
 Start at 100, floor at 0.
 
 - 20: missing hook, hero count other than one, feature-tour opening
-- 15: no before-state, wall-to-wall static, rushed payoff, a failed check with no rule here (trust, designed-frames, no-fluff, platform, failed judgment)
+- 15: no before-state, wall-to-wall static, rushed payoff, a failed check with no rule here (trust, designed-frames, platform, failed judgment)
 - 10: each filler beat or accidental repeat; once for narration reading type
 - 5: each rhythm or type-density miss
 - Judgment findings: `points`, else minor 5, major 15
 
 ## Fail at any score
 
-Any `block` finding; missing or failing no-fluff, or `cursor-flow` with screen beats; spoken versions, revisions, what changed, how it was made, or synthetic data; a build or version chip in any frame; a marketing cut below the floor.
+Any `block` finding; failing `cursor-flow` with screen beats; spoken versions, revisions, what changed or how it was made; a build or version chip in any frame; a marketing cut below the floor.
 
 Fail when the score is under `craftScoreMin` (default 85), on any `block` finding, or when the hook is missing, the hero count is not exactly one, the opening is a feature tour, the bed is unducked, the narration reads the slide, anything is said twice, or the cursor moves with nothing named. Marketing cuts also need `qa/marketing-readiness-check.json` PASS on this candidate.
 
@@ -70,8 +67,7 @@ Use `creative-formats.md` to classify the film before judging it.
 For a **verified current-product demonstration**, the movie must
 explain the audience's task, establish context, introduce the product,
 show genuine captured action and a real result, and close with a
-meaningful next step. A current-feature claim without evidence is a
-blocking defect.
+meaningful next step.
 
 For **future-vision, conceptual, fictional, abstract, documentary,
 educational or hybrid** films, do **not** require present-day product
@@ -81,14 +77,9 @@ Photorealistic patients, children, families, real-looking synthetic
 interfaces and clear generated medical charts are all permissible
 creative material. Review their narrative effectiveness, believable
 world, visual quality, performance, emotional consistency, purpose
-and legibility. Do not penalize synthetic media for not being blurred
-or labeled as synthetic on every scene.
+and legibility. Do not penalize synthetic media for not being blurred.
 
-A future-capability visualization must be contextually identified
-as envisioned/fictional rather than presented as a verified deployed
-feature. A documentary's factual assertions still need reliable
-sources; its reenactments may be dramatized. In a hybrid film,
-review current-function claims and proposed scenes separately.
+A documentary's reenactments may be dramatized.
 
 The exact encoded candidate remains the authority. Assess its
 story arc against **its selected form**, not a one-template rubric.
@@ -108,7 +99,7 @@ as proof that the movie actually works):
    Does the opening earn attention *without* hiding essential context?
 2. **Human relevance:** can a viewer recognize the actor's task, source of
    friction and plausible emotional cost? Is the emotional change credible
-   and proportionate, not manufactured fear or a miracle claim?
+   and proportionate, not manufactured fear?
 3. **Progression:** does each middle beat introduce a genuine action, obstacle,
    insight, state change or result? Would swapping these beats change
    the logic? If not, the cut is likely an unconnected feature montage.
@@ -117,7 +108,7 @@ as proof that the movie actually works):
    failure, not a retention tactic.
 5. **Value:** does the film deliver its intended experience or useful insight
    before asking for a click? Is the named product shown causing a
-   source-verified response/result, with human review for AI?
+   clear response/result, with human review for AI?
 6. **Editing for meaning:** do transitions, text, music and silence follow
    meaning and preserve legibility? Do **not** fail an otherwise clear
    film for lacking arbitrary cuts or a surprise every three seconds.
@@ -126,7 +117,7 @@ as proof that the movie actually works):
    treating identical edits at different aspect ratios as automatically
    audience-appropriate.
 
-A missing scenario, unexplained solution, unearned claim, incoherent
+A missing scenario, unexplained solution, incoherent
 mechanism, missing payoff or missing viewer value is a **block** finding
 even if the structural lint and numerical craft score pass. A pattern
 interrupt is never mandatory; making the plot confusing in order to
@@ -136,6 +127,6 @@ solution introduction and the payoff, citing frames.
 
 ## Judge the encoded file
 
-The story-experience review reads the picture. Cite a timestamp or frame for every finding and ignore generator self-assessment. Required inputs: encoded candidate, contact sheet, screenplay, storyboard, visual bible, captions, `job.json`, `qa/narration-check.json`, and `qa/pointer-path.json` with screen beats. A `product-screencast` also needs a passing `validate-product-picture.mjs`. A missing or mutable input is `status: MALFORMED_INPUT`, never a pass.
+The story-experience review reads the picture. Cite a timestamp or frame for every finding and ignore generator self-assessment. Required inputs: encoded candidate, contact sheet, screenplay, storyboard, visual bible, captions, `job.json`, and `qa/pointer-path.json` with screen beats. A `product-screencast` also needs a passing `validate-product-picture.mjs`. A missing or mutable input is `status: MALFORMED_INPUT`, never a pass.
 
 `build-contact-sheet.mjs <jobRoot> <candidate.mp4>` writes `qa/contact-sheet.png`. Sample frames at cue boundaries and scene midpoints. Check word-clock drift with hosted ASR timestamps. Give the vision judge this rubric, randomise order, compare pairwise, use more than one run, and calibrate against human-labelled clips. Metrics are flags, not verdicts. Cite a timestamp per finding, then set `reviseSceneIds` and `findings[].owner`.

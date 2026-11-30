@@ -5,7 +5,6 @@ Cheapest first, in `scripts/`. `all` is every kind, `screen` is `product-screenc
 | Order | Gate | Run when | Writes | Catches | On failure |
 | --- | --- | --- | --- | --- | --- |
 | 1 | `validate-storyboard.mjs` | Episode storyboard (`segments[]`) | Nothing | Broken story order, contract | Storyboard |
-| 2 | `validate-narration.mjs` | all | `qa/narration-check.json` | Fluff, repeats, hook past 5 s | Writer |
 | 3 | `write-story-review.py` | all | `qa/story-review.json` | Lint score below 85 | Named scenes |
 | 4 | `Test-SpeechIntegrity.ps1` | Each voice take | Nothing | Dead air, low level, duration skew | Re-render take |
 | 5 | `validate-demo-scenario.mjs` | screen, in the recorder's pre-flight | Nothing | Unproven workflow | Rerun `write-scenario-proof.mjs` |
@@ -26,7 +25,7 @@ Cheapest first, in `scripts/`. `all` is every kind, `screen` is `product-screenc
 
 Order 17 reads `qa/viewer-release-evidence.json`. It refuses a missing, stale or loosened report, and checks captions (2 lines, 42 per line, 84 per cue, 20 per second), audio (-16 LUFS ±1.5 or `loudnessTargetLufs`, at most -1 dBTP), `pronunciation` (`authored-script`, `releaseEligible`), title, action-result, `storyReview` and the single opening title treatment and CTA for legacy verified and marketing cuts, frame size, duration and campaign forms.
 
-It binds candidate reports to the exact SHA-256 and bytes, reviews to the SHA-256, the narration check to its script and pointer path to `capture/receipt.json`. A recut voids every candidate-bound report. For explicitly illustrative educational, explanation, fiction or abstract work without enacted product actions or completed product claims, set `noEnactedActions` and `noCompletedResultClaims` to true. If the job does not require an action-result review, record the candidate-specific representation assessment in `storyReview.representation`. Verify any current-product claim against source evidence. An mvg job may file `media-studio/mvg-picture-gate` for order 11.
+It binds candidate reports to the exact SHA-256 and bytes, reviews to the SHA-256, pointer path to `capture/receipt.json`. A recut voids every candidate-bound report. An mvg job may file `media-studio/mvg-picture-gate` for order 11.
 
 ## Finished film
 

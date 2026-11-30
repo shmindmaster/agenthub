@@ -4,7 +4,7 @@
   "description": "One ad spec file in, gated 16:9 / 4:5 / 9:16 ads out. Written within the JSON-Schema subset lib/schema.mjs validates.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "title", "product", "audience", "objective", "voice", "claims", "labels"],
+  "required": ["id", "title", "product", "audience", "objective", "voice", "labels"],
   "anyOf": [
     { "required": ["ratios", "targetSeconds", "beats"] },
     { "required": ["cuts"] }
@@ -16,16 +16,14 @@
     "ragSince": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
     "statusDate": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
     "risks": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["description", "owner", "impact", "mitigation"], "properties": {"description": {"type": "string", "minLength": 1}, "owner": {"type": "string", "minLength": 1}, "impact": {"type": "string", "minLength": 1}, "mitigation": {"type": "string", "minLength": 1}}}},
-    "decisions": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["decision", "owner", "dueDate"], "properties": {"decision": {"type": "string", "minLength": 1}, "owner": {"type": "string", "minLength": 1}, "dueDate": {"type": ["string", "null"]}, "sourceRefs": {"type": "array", "items": {"type": "string", "minLength": 1}}}}},
+    "decisions": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["decision", "owner", "dueDate"], "properties": {"decision": {"type": "string", "minLength": 1}, "owner": {"type": "string", "minLength": 1}, "dueDate": {"type": ["string", "null"]}}}},
     "primaryAudience": {"type": "string", "minLength": 1},
     "viewerDecision": {"type": "string", "minLength": 1},
     "primaryTakeaway": {"type": "string", "minLength": 1},
-    "audienceContext": {"type": "object", "additionalProperties": false, "required": ["problemStatus", "sourceRefs"], "properties": {"problemStatus": {"enum": ["confirmed-discovery", "hypothesis", "fictional-scenario"]}, "sourceRefs": {"type": "array", "items": {"type": "string", "minLength": 1}}}},
-    "nextStep": {"type": "object", "additionalProperties": false, "required": ["action", "owner", "agreedDate"], "properties": {"action": {"type": "string", "minLength": 1}, "owner": {"type": "string", "minLength": 1}, "agreedDate": {"type": ["string", "null"]}, "sourceRefs": {"type": "array", "items": {"type": "string", "minLength": 1}}}},
+    "nextStep": {"type": "object", "additionalProperties": false, "required": ["action", "owner", "agreedDate"], "properties": {"action": {"type": "string", "minLength": 1}, "owner": {"type": "string", "minLength": 1}, "agreedDate": {"type": ["string", "null"]}}},
     "maxDurationSeconds": {"type": "number", "minimum": 1},
     "finalHoldSeconds": {"type": "number", "minimum": 0, "maximum": 30},
     "captionPolicy": {"type": "object", "additionalProperties": false, "required": ["mode", "deliverySurface"], "properties": {"mode": {"enum": ["selectable", "open", "sidecar"]}, "deliverySurface": {"type": "string", "minLength": 1}}},
-    "limitations": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
     "scenarioRecord": {"type": "string", "minLength": 1},
     "integrationFlow": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
     "integrationStatus": {"enum": ["demonstrated-adapter", "file-import", "proposed"]},
@@ -38,11 +36,9 @@
     "objective": { "type": "string", "minLength": 3 },
     "concept": { "type": "string" },
     "creativeMode": { "enum": ["verified-demo", "hybrid", "future-vision", "concept-film", "fictional-story", "explainer", "documentary", "educational", "abstract"], "description": "Film intent and reality contract. Omitted for existing verified product demo ads." },
-    "conceptDisclosure": { "type": "string", "description": "Truthful concept/vision labeling when proposed functionality is depicted. May be in labels, on an end card, or prominent narration; does not mandate watermark or blur." },
-    "syntheticData": { "type": "boolean", "description": "Data are synthetic. May be disclosed at film level; no automatic privacy blur." },
     "filmType": { "enum": ["product-marketing", "feature-demo", "tutorial", "explainer", "social-cut", "founder-pitch", "internal-update", "story", "non-narrative"], "description": "The form the story gate judges this film by. Defaults from creativeMode (verified-demo and hybrid: product-marketing). A cut may set its own." },
     "organizingPrinciple": { "type": "string", "minLength": 12, "description": "Required for a non-narrative film: what orders the shots and what the viewer should leave with." },
-    "storyOverrides": { "type": "array", "description": "Story rules waived for this film, each with the reason. A waived rule is logged as a warning instead of failing. Only story.* rules can be waived; truth and evidence rules cannot.", "items": { "type": "object", "additionalProperties": false, "required": ["rule", "reason"], "properties": { "rule": { "type": "string", "pattern": "^story\\.[A-Za-z0-9.*-]+$" }, "reason": { "type": "string", "minLength": 12 }, "decidedBy": { "type": "string" }, "date": { "type": "string" } } } },
+    "storyOverrides": { "type": "array", "description": "Story rules waived for this film, each with the reason. A waived rule is logged as a warning instead of failing. Only story.* rules can be waived.", "items": { "type": "object", "additionalProperties": false, "required": ["rule", "reason"], "properties": { "rule": { "type": "string", "pattern": "^story\\.[A-Za-z0-9.*-]+$" }, "reason": { "type": "string", "minLength": 12 }, "decidedBy": { "type": "string" }, "date": { "type": "string" } } } },
     "narrative": { "$ref": "#/definitions/narrative", "description": "The brief. Which fields are required depends on filmType; the lint reports the missing ones." },
     "hookPlan": { "$ref": "#/definitions/hookPlan", "description": "Aligned first picture, on-screen message, spoken hook and viewer question. Required for a full product-marketing cut." },
     "brand": { "type": "string", "description": "Path to the brand file, relative to the spec or absolute. Default: ../brand/brand.json" },
@@ -61,16 +57,14 @@
           "ragSince": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
           "statusDate": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
           "risks": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["description", "owner", "impact", "mitigation"], "properties": {"description": {"type": "string", "minLength": 1}, "owner": {"type": "string", "minLength": 1}, "impact": {"type": "string", "minLength": 1}, "mitigation": {"type": "string", "minLength": 1}}}},
-          "decisions": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["decision", "owner", "dueDate"], "properties": {"decision": {"type": "string", "minLength": 1}, "owner": {"type": "string", "minLength": 1}, "dueDate": {"type": ["string", "null"]}, "sourceRefs": {"type": "array", "items": {"type": "string", "minLength": 1}}}}},
+          "decisions": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["decision", "owner", "dueDate"], "properties": {"decision": {"type": "string", "minLength": 1}, "owner": {"type": "string", "minLength": 1}, "dueDate": {"type": ["string", "null"]}}}},
           "primaryAudience": {"type": "string", "minLength": 1},
           "viewerDecision": {"type": "string", "minLength": 1},
           "primaryTakeaway": {"type": "string", "minLength": 1},
-          "audienceContext": {"type": "object", "additionalProperties": false, "required": ["problemStatus", "sourceRefs"], "properties": {"problemStatus": {"enum": ["confirmed-discovery", "hypothesis", "fictional-scenario"]}, "sourceRefs": {"type": "array", "items": {"type": "string", "minLength": 1}}}},
-          "nextStep": {"type": "object", "additionalProperties": false, "required": ["action", "owner", "agreedDate"], "properties": {"action": {"type": "string", "minLength": 1}, "owner": {"type": "string", "minLength": 1}, "agreedDate": {"type": ["string", "null"]}, "sourceRefs": {"type": "array", "items": {"type": "string", "minLength": 1}}}},
+          "nextStep": {"type": "object", "additionalProperties": false, "required": ["action", "owner", "agreedDate"], "properties": {"action": {"type": "string", "minLength": 1}, "owner": {"type": "string", "minLength": 1}, "agreedDate": {"type": ["string", "null"]}}},
           "maxDurationSeconds": {"type": "number", "minimum": 1},
           "finalHoldSeconds": {"type": "number", "minimum": 0, "maximum": 30},
           "captionPolicy": {"type": "object", "additionalProperties": false, "required": ["mode", "deliverySurface"], "properties": {"mode": {"enum": ["selectable", "open", "sidecar"]}, "deliverySurface": {"type": "string", "minLength": 1}}},
-          "limitations": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
           "scenarioRecord": {"type": "string", "minLength": 1},
           "integrationFlow": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
           "integrationStatus": {"enum": ["demonstrated-adapter", "file-import", "proposed"]},
@@ -83,7 +77,7 @@
           "hookPlan": { "$ref": "#/definitions/hookPlan" },
           "filmType": { "enum": ["product-marketing", "feature-demo", "tutorial", "explainer", "social-cut", "founder-pitch", "internal-update", "story", "non-narrative"] },
           "organizingPrinciple": { "type": "string", "minLength": 12 },
-          "storyOverrides": { "type": "array", "description": "Story rules waived for this film, each with the reason. A waived rule is logged as a warning instead of failing. Only story.* rules can be waived; truth and evidence rules cannot.", "items": { "type": "object", "additionalProperties": false, "required": ["rule", "reason"], "properties": { "rule": { "type": "string", "pattern": "^story\\.[A-Za-z0-9.*-]+$" }, "reason": { "type": "string", "minLength": 12 }, "decidedBy": { "type": "string" }, "date": { "type": "string" } } } }
+          "storyOverrides": { "type": "array", "description": "Story rules waived for this film, each with the reason. A waived rule is logged as a warning instead of failing. Only story.* rules can be waived.", "items": { "type": "object", "additionalProperties": false, "required": ["rule", "reason"], "properties": { "rule": { "type": "string", "pattern": "^story\\.[A-Za-z0-9.*-]+$" }, "reason": { "type": "string", "minLength": 12 }, "decidedBy": { "type": "string" }, "date": { "type": "string" } } } }
         }
       }
     },
@@ -115,29 +109,10 @@
       "properties": {
         "text": { "type": "string", "minLength": 3, "maxLength": 80 },
         "url": { "type": "string", "pattern": "^https://[^\\s]+$" },
-        "displayUrl": { "type": "string" },
-        "claim": { "type": "string" }
+        "displayUrl": { "type": "string" }
       }
     },
-    "claims": {
-      "type": "array", "minItems": 0,
-      "description": "Current factual assertions made by the ad. Leave empty when the ad makes none.",
-      "items": {
-        "type": "object", "additionalProperties": false,
-        "required": ["id", "text", "evidence"],
-        "properties": {
-          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,40}$" },
-          "text": { "type": "string", "minLength": 3 },
-          "phrases": { "type": "array", "items": { "type": "string", "minLength": 2 } },
-          "kind": { "enum": ["assertion", "stance", "cta"] },
-          "evidence": {
-            "type": "string", "minLength": 6,
-            "description": "file:<path>[:line] | clip:<sourceJob>#<clipId>@<t0>-<t1> | approved:<source>"
-          }
-        }
-      }
-    },
-    "labels": { "type": "string", "minLength": 0, "description": "Optional branding/film-wide disclosure text. Concepts may be declared by labels or conceptDisclosure; film modes do not impose blur or repeated watermarks." },
+    "labels": { "type": "string", "minLength": 0, "description": "Optional branding/film-wide text for the closing card." },
     "budget": {
       "type": "object", "additionalProperties": false,
       "properties": {
@@ -220,7 +195,7 @@
       "required": ["provider", "voiceId", "model"],
       "properties": {
         "provider": { "enum": ["elevenlabs", "openai", "import"], "description": "import: narration already made by a governed script or recorded by a person, read from voice.manifest (media-studio/narration-import/1). No provider is called and nothing is charged." },
-        "source": { "enum": ["assemblyai", "deepgram", "azure", "openai", "elevenlabs", "recording"], "description": "provider import only: who made the audio. recording is a human recording (not AI-generated); every other source is AI-generated and needs a disclosure." },
+        "source": { "enum": ["assemblyai", "deepgram", "azure", "openai", "elevenlabs", "recording"], "description": "provider import only: who made the audio. recording is a human recording (not AI-generated); every other source is AI-generated." },
         "manifest": { "type": "string", "minLength": 1, "description": "provider import only: path of the import manifest, relative to the spec folder. Audio files must sit inside the manifest's folder." },
         "aiGenerated": { "type": "boolean", "description": "provider import only: optional restatement; it must agree with source (false only for a recording)." },
         "entityException": { "type": "object", "additionalProperties": false, "required": ["reason", "approvedBy"], "description": "provider import only: lets an import whose entity differs from the brand entity proceed; recorded in the ledger note.", "properties": { "reason": { "type": "string", "minLength": 8 }, "approvedBy": { "type": "string", "minLength": 2 } } },
@@ -246,8 +221,7 @@
           "items": { "type": "object", "additionalProperties": false, "required": ["id", "version"],
                      "properties": { "id": { "type": "string" }, "version": { "type": "string" } } }
         },
-        "disclosure": { "type": "string", "description": "Where the AI-voice disclosure appears. Required for OpenAI voices." },
-        "ownerVoice": { "type": "boolean", "description": "True only for an ElevenLabs job whose owner manifest names this voiceId, with a stated disclosure. Lint refuses it otherwise." }
+        "ownerVoice": { "type": "boolean", "description": "True only for an ElevenLabs job whose owner manifest names this voiceId Lint refuses it otherwise." }
       }
     },
     "beat": {
@@ -260,8 +234,6 @@
         "assumptions": {"type": "array", "items": {"type": "string", "minLength": 1}},
         "exclusions": {"type": "array", "items": {"type": "string", "minLength": 1}},
         "supportingArgument": {"type": "string", "minLength": 1},
-        "proofRefs": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
-        "evidenceClaims": {"type": "array", "minItems": 1, "items": {"type": "object", "additionalProperties": false, "required": ["text", "scope", "sourceRefs", "implementationState", "dataType", "aiExecutionMode", "businessValidation"], "properties": {"text": {"type": "string", "minLength": 1}, "scope": {"enum": ["product-behavior", "measured-benefit", "proposed-interface", "customer-priority", "illustrative-scenario"]}, "sourceRefs": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}, "implementationState": {"enum": ["implemented", "proposed"]}, "dataType": {"enum": ["synthetic", "customer", "public"]}, "aiExecutionMode": {"enum": ["live", "recorded", "stubbed", "none"]}, "businessValidation": {"enum": ["unvalidated", "measured", "discovery-confirmed"]}, "visibleLabel": {"type": "string", "minLength": 1}, "measurement": {"type": "object", "additionalProperties": false, "required": ["baseline", "comparison", "population", "method", "timeWindow"], "properties": {"baseline": {"type": "string", "minLength": 1}, "comparison": {"type": "string", "minLength": 1}, "population": {"type": "string", "minLength": 1}, "method": {"type": "string", "minLength": 1}, "timeWindow": {"type": "string", "minLength": 1}}}}}},
         "uiProof": {"type": "object", "additionalProperties": false, "required": ["actor", "object", "action", "systemResponse", "result", "significance"], "properties": {"screen": {"type": "string", "minLength": 1}, "control": {"type": "string", "minLength": 1}, "actor": {"type": "string", "minLength": 1}, "object": {"type": "string", "minLength": 1}, "action": {"type": "string", "minLength": 1}, "systemResponse": {"type": "string", "minLength": 1}, "result": {"type": "string", "minLength": 1}, "significance": {"type": "string", "minLength": 1}}},
         "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,30}$" },
         "kind": { "enum": ["ui", "broll", "card", "title"] },
@@ -270,7 +242,6 @@
         "narration": { "type": "string" },
         "onScreenText": { "type": "string", "maxLength": 80 },
         "emphasis": { "type": "array", "items": { "type": "string" }, "description": "Words in the narration highlighted in the kinetic captions." },
-        "claims": { "type": "array", "items": { "type": "string" }, "description": "Claim ids this beat's narration and on-screen text rely on." },
         "minSeconds": { "type": "number", "minimum": 0.5, "maximum": 20 },
         "captionPlacement": { "enum": ["bottom", "top"], "description": "Where this beat's caption plate sits. Default bottom; top when the bottom of the frame holds the product content the line is about (the top safe area then carries the plate)." },
         "voiceTake": { "type": "integer", "minimum": 1, "maximum": 20, "description": "Ask for a fresh take of this line (new cache key and ledger revision) after a listen or review rejects its delivery." },

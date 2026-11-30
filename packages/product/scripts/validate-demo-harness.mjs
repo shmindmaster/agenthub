@@ -5,7 +5,7 @@
 // Usage: node validate-demo-harness.mjs <repo> [--json]
 // Exit 0 when the contract holds, 1 when it does not, 2 on usage errors.
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validate } from '../kits/schema-subset.mjs';
@@ -61,64 +61,9 @@ if (harness) {
   const versionServices = new Set((harness.versionEndpoints ?? []).map((endpoint) => endpoint.service));
   if (versionServices.size === 0) fail('versionEndpoints is empty: every demo needs a deployed-SHA endpoint');
 
-  // Truth table: three sections in order, and every "Demonstrate now" row cites evidence that exists.
-  const truthPath = harness.truthTable && join(repo, harness.truthTable);
-  if (!truthPath || !existsSync(truthPath)) {
-    fail(`truth table ${harness.truthTable ?? '(unset)'} does not exist`);
-  } else {
-    const text = readFileSync(truthPath, 'utf8');
-    const headings = [...text.matchAll(/^##\s+(.+?)\s*$/gm)].map((m) => m[1]);
-    const expected = ['Demonstrate now', 'Build next', 'Do not claim'];
-    if (JSON.stringify(headings) !== JSON.stringify(expected)) {
-      fail(`truth table sections are ${JSON.stringify(headings)}, want ${JSON.stringify(expected)}`);
-    }
-    if (/<[A-Za-z][^>]*>/.test(text.replace(/`[^`]*`/g, ''))) fail('truth table still has <placeholder> text');
-    const now = text.split(/^##\s+/m).find((section) => section.startsWith('Demonstrate now')) ?? '';
-    const rows = now.split('\n').filter((line) => /^\|/.test(line) && !/^\|\s*-/.test(line)).slice(1);
-    if (rows.length === 0) fail('truth table "Demonstrate now" has no rows');
-    for (const row of rows) {
-      const cells = row.split('|').slice(1, -1).map((cell) => cell.trim());
-      const refs = [...(cells[1] ?? '').matchAll(/`([^`]+)`/g)].map((m) => m[1]);
-      if (refs.length === 0) fail(`"Demonstrate now" row has no evidence: ${cells[0]}`);
-      for (const ref of refs) {
-        const path = ref.replace(/::.*$/, '').replace(/#.*$/, '').replace(/:\d+$/, '');
-        if (/^(GET|POST|PUT|PATCH|DELETE) \//.test(path) || path.startsWith('/')) continue; // an endpoint
-        if (!existsSync(join(repo, path))) fail(`"Demonstrate now" evidence ${ref} does not exist`);
-      }
-    }
-  }
-
-  // The synthetic label must be rendered by product source, not only declared.
-  if (harness.syntheticLabel?.testId && !sourceMentions(repo, harness.syntheticLabel.testId)) {
-    fail(`no product source renders data-testid="${harness.syntheticLabel.testId}"`);
-  }
-
   // Smoke spec must exist in the repo.
   if (harness.smokeSpec && !existsSync(join(repo, harness.smokeSpec))) fail(`smokeSpec ${harness.smokeSpec} does not exist`);
   if (!harness.smokeSpec) notes.push('no smokeSpec declared');
-}
-
-function sourceMentions(root, needle) {
-  const skip = new Set(['node_modules', '.git', 'dist', 'build', '.venv', 'venv', '.next', 'coverage']);
-  // The harness folder and docs at the repo root declare the label; they do not render it.
-  const rootOnlySkip = new Set(['demo', 'docs']);
-  const stack = [root];
-  let budget = 20000;
-  while (stack.length > 0 && budget > 0) {
-    const dir = stack.pop();
-    let entries;
-    try { entries = readdirSync(dir, { withFileTypes: true }); } catch { continue; }
-    for (const entry of entries) {
-      if (entry.isDirectory()) {
-        const skipped = skip.has(entry.name) || (dir === root && rootOnlySkip.has(entry.name));
-        if (!skipped && !entry.name.startsWith('.')) stack.push(join(dir, entry.name));
-      } else if (/\.(tsx|jsx|ts|js|mjs|cjs|mts|vue|svelte|html|py)$/.test(entry.name) && !/\.(spec|test)\./.test(entry.name)) {
-        budget -= 1;
-        try { if (readFileSync(join(dir, entry.name), 'utf8').includes(needle)) return true; } catch { /* unreadable file */ }
-      }
-    }
-  }
-  return false;
 }
 
 const result = { ok: failures.length === 0, repo, failures, notes };

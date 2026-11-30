@@ -20,7 +20,7 @@ import { entrance, plateRgb } from "../marketing/lib/layout.mjs";
  * MarketingAd: one composition for every ratio of an mvg ad (16:9, 4:5, 9:16). All geometry arrives in props from
  * kit/marketing (layout.mjs, crop.mjs, integrity.mjs): each ratio's native recording fills the frame at scale <= 1;
  * kinetic captions sit on their own plate over it; a kinetic title opens and an end card with the logo, the CTA and the
- * synthetic-data disclosure closes. It renders the picture only. Voice, effects and the bed are mixed with FFmpeg
+ * label line closes. It renders the picture only. Voice, effects and the bed are mixed with FFmpeg
  * (mix.mjs), so this file never plays audio.
  */
 
@@ -68,7 +68,6 @@ export type MarketingAdProps = {
     fontFiles: { family: string; src: string; weight: number }[];
   };
   label: string;
-  disclosure?: string;
   logo?: string;
   beats: AdBeat[];
   captions: CaptionChunk[];
@@ -236,7 +235,7 @@ const TitleBeat: FC<{ beat: AdBeat; props: MarketingAdProps; opening: boolean }>
   );
 };
 
-// The end card: logo lockup, the line the film ends on, the call to action, and the synthetic-data disclosure as one
+// The end card: logo lockup, the line the film ends on, the call to action, and the label as one
 // small line at the foot (the only place it appears; it is never a chip over the product picture).
 const CardBeat: FC<{ beat: AdBeat; props: MarketingAdProps; opening: boolean }> = ({ beat, props, opening }) => {
   const frame = useCurrentFrame();
@@ -249,7 +248,7 @@ const CardBeat: FC<{ beat: AdBeat; props: MarketingAdProps; opening: boolean }> 
   const footFont = layout.ctaFootFont ?? Math.round(pillFont * 0.62);
   const closing = !!beat.isClosing;
   const lead = beat.isCta && cta && beat.headline && beat.headline !== cta.text ? beat.headline : null;
-  const foot = [props.label, props.disclosure].filter(Boolean).join(" · ");
+  const foot = [props.label].filter(Boolean).join(" · ");
   return (
     <AbsoluteFill style={{ background: `linear-gradient(160deg, ${brand.colors.primary} 0%, ${brand.colors.foreground} 78%)` }}>
       <div style={{ position: "absolute", left: box.x, top: box.y, width: box.w, height: box.h, display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "flex-start", gap: base * 0.45, opacity: fade, transform: `translateY(${rise}px)` }}>
