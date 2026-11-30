@@ -152,22 +152,15 @@ foreach ($skillName in @('verify', 'demo')) {
 $demoText = Read-WorkflowText (Join-Path $pluginRoot 'skills\demo\SKILL.md')
 Assert-True ($demoText -match 'product-fix-required' -and $demoText -match 'capture-fixable') 'Demo must keep the product-fix and capture-fix split.'
 
-# The reviewer may pass only on full required coverage: a nearest equivalent
-# counts only when it establishes the same acceptance criterion, and mocked or
-# development auth never substitutes for a genuine deployed sign-in.
 Assert-True ($reviewerText -match '(?i)Pass only when every required') 'The reviewer must gate Pass on every required check running and meeting its criterion.'
 Assert-True ($reviewerText -match '(?i)same acceptance criterion') 'The reviewer must count an equivalent check only when it establishes the same criterion.'
 Assert-True ($reviewerText -match '(?i)never substitute') 'The reviewer must keep the rule that mocked auth never substitutes for deployed sign-in.'
 
-# An independent verifier reports; it never edits project files. Baseline
-# updates and start-path fixes route to a separate builder.
 $verifyText = Read-WorkflowText (Join-Path $pluginRoot 'skills\verify\SKILL.md')
 Assert-True ($verifyText -notmatch '(?i)update (them|the baselines?)') 'Verify must not instruct the verifier to update baselines.'
 Assert-True ($verifyText -notmatch '(?i)fix the start path') 'Verify must not instruct the verifier to fix project files.'
 Assert-True ($verifyText -match '(?i)builder') 'Verify must route project-file remediation to the builder.'
 
-# A DEFERRED after-verdict maps to FAIL and DO-NOT-RECORD; nothing deferred
-# enters capture. Demos narrow scope and re-verify, they never demo around it.
 Assert-True ($demoText -match '(?i)DEFERRED[^\r\n]*DO-NOT-RECORD') 'Demo must map a DEFERRED after-verdict to DO-NOT-RECORD.'
 Assert-True ($demoText -notmatch '(?i)demo around') 'Demo must not tell the agent to demo around a deferred feature.'
 
