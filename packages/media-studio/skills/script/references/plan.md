@@ -45,4 +45,4 @@ Repair invalid inputs. Fix findings that conflict with the approved brief, and t
 
 Read when executing this skill for its detailed commands and gates. [Workflow detail](plan-detail.md)
 
-For consulting profiles, load [consulting communication](../../studio/references/consulting-communication.md). Carry the decision brief, actionTitle, claim scope and proofRefs through the picture plan. Pink reviews titles alone and the claim-to-scene map; calculate scene totals against the approved ceiling before voice generation.
+For consulting profiles, load [consulting communication](../../studio/references/consulting-communication.md). Carry the decision brief and actionTitle through the picture plan. Pink reviews titles alone; calculate scene totals against the approved ceiling before voice generation.

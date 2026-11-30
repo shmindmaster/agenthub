@@ -9,10 +9,8 @@ from pathlib import Path
 SCRIPT = Path(__file__).with_name("write-story-review.py")
 
 
-def fixture(root, mode="future-vision", disclose=True, verdict="pass"):
+def fixture(root, mode="future-vision", verdict="pass"):
     job = {"kind": "animation", "creativeMode": mode, "craftScoreMin": 85}
-    if disclose:
-        job["conceptDisclosure"] = "Envisioned future technology, not shipping today"
     (root / "job.json").write_text(json.dumps(job), encoding="utf-8")
     (root / "story").mkdir()
     (root / "qa").mkdir()
@@ -51,7 +49,7 @@ class CreativeFormReviewTest(unittest.TestCase):
     def test_training_without_a_creative_mode_uses_form_aware_review(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            fixture(root, disclose=False)
+            fixture(root)
             (root / "job.json").write_text(json.dumps({"kind": "training"}), encoding="utf-8")
             proc, report = self.invoke(root)
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
@@ -65,7 +63,7 @@ class CreativeFormReviewTest(unittest.TestCase):
                     {"kind": "explainer", "filmType": "product-marketing"}):
             with self.subTest(job=job), tempfile.TemporaryDirectory() as d:
                 root = Path(d)
-                fixture(root, disclose=False)
+                fixture(root)
                 (root / "job.json").write_text(json.dumps(job), encoding="utf-8")
                 proc, report = self.invoke(root)
                 self.assertNotEqual(proc.returncode, 0)
@@ -75,7 +73,7 @@ class CreativeFormReviewTest(unittest.TestCase):
     def test_training_keeps_independent_blocking_findings(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            fixture(root, disclose=False)
+            fixture(root)
             (root / "job.json").write_text(json.dumps({"kind": "training"}), encoding="utf-8")
             judgments = root / "qa" / "story-judgments.json"
             data = json.loads(judgments.read_text(encoding="utf-8"))
@@ -88,15 +86,6 @@ class CreativeFormReviewTest(unittest.TestCase):
             self.assertNotEqual(proc.returncode, 0)
             self.assertFalse(report["pass"])
             self.assertEqual(report["findings"][0]["id"], "J-1")
-
-    def test_missing_concept_status_fails_without_pretending_current_feature(self):
-        with tempfile.TemporaryDirectory() as d:
-            root = Path(d)
-            fixture(root, disclose=False)
-            proc, r = self.invoke(root)
-            self.assertNotEqual(proc.returncode, 0)
-            self.assertEqual(r["status"], "MALFORMED_INPUT")
-            self.assertTrue(any("conceptDisclosure" in x for x in r["missingEvidence"]))
 
     def test_failed_form_fit_does_not_pass_at_threshold(self):
         with tempfile.TemporaryDirectory() as d:

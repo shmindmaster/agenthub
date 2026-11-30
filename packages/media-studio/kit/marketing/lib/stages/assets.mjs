@@ -168,7 +168,7 @@ export async function assetsStage(ctx) {
   const missing = brolls.filter(({ cut, beat }) => !items.some((i) => i.kind === 'broll' && i.beat === `${cut.id}/${beat.id}` && i.path));
   if (missing.length) throw new Error(`assets: b-roll was not produced for ${missing.map(({ cut, beat }) => `${cut.id}/${beat.id}`).join(', ')}`);
   const manifestPath = join(ctx.jobDir, 'assets', 'manifest.json');
-  writeJson(manifestPath, { items, note: 'Every generated asset is AI-generated and asserts nothing; real product UI carries every claim.' });
+  writeJson(manifestPath, { items, note: 'Every generated asset is AI-generated.' });
   const manifest = writeStage(ctx.jobDir, 'assets', 'all', k, { items, outputs: [relative(ctx.jobDir, manifestPath), ...items.filter((i) => i.path && i.provider !== 'stock').map((i) => i.path)] });
   recordStage(ctx, 'assets', 'done', { items: items.length });
   return manifest;

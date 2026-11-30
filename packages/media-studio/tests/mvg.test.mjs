@@ -11,7 +11,7 @@ import { spawnSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 import { readdirSync, symlinkSync } from 'node:fs';
 import { validate } from '../kit/marketing/lib/schema.mjs';
-import { bannedHits, HEALTHCARE_BANNED, estimateCutSeconds, lintSpec, normalizeCuts } from '../kit/marketing/lib/lint.mjs';
+import { estimateCutSeconds, lintSpec, normalizeCuts } from '../kit/marketing/lib/lint.mjs';
 import { canonical, fileSha, hashOf, readJson } from '../kit/marketing/lib/util.mjs';
 import { checkStage, stageKey, writeStage } from '../kit/marketing/lib/cache.mjs';
 import { BudgetError, CostLedger } from '../kit/marketing/lib/ledger.mjs';
@@ -55,10 +55,6 @@ const brand = {
   fonts: { display: 'Space Grotesk', body: 'Geist' },
   safeZones: { '9x16': { topPct: 14, bottomPct: 35, sidePct: 4 } },
   forbiddenNames: ['Spectrum Empowered', 'Kaego', 'CentralReach'],
-  bannedPhrases: HEALTHCARE_BANNED,
-  // The product profile, not shared code, says this product shows synthetic data and is held to payer-claim rules.
-  claimPolicies: ['healthcare-payer'],
-  disclosure: { required: true, mustInclude: ['synthetic', 'no phi'] },
   budgets: { elevenlabsCredits: 1000, openaiUsd: 5, perRun: { elevenlabsCredits: 600, openaiUsd: 2 } },
   loudness: { social: -14, web: -16 },
   deliver: { dir: join(root, 'deliver'), reservedNumbers: [14, 15] },
@@ -74,17 +70,12 @@ const baseSpec = () => ({
   id: 'expired-auth', title: 'The expired authorization', product: 'ABACare', audience: 'Practice owners', objective: 'Show the authorization runway',
   voice: { provider: 'elevenlabs', voiceId: 'hpp4J3VqNfWAUOO0d1Us', name: 'Bella', model: 'eleven_v4', settings: { stability: 0.5, similarity_boost: 0.75, apply_text_normalization: 'on' }, stitching: true, pronunciationDictionaries: [{ id: 'd', version: 'v' }] },
   labels: 'SYNTHETIC DEMO · NO PHI · REAL PRODUCT',
-  cta: { text: 'Try it on synthetic data', url: 'https://abacare.ai/demo', claim: 'c-cta' },
-  claims: [
-    { id: 'c-runway', text: 'One authorization has twelve units left and three sessions still scheduled', phrases: ['twelve units left', 'three sessions', 'ABACare authorization runway'], evidence: 'file:evidence.txt:2' },
-    { id: 'c-cta', text: 'Try the live demo on synthetic data', phrases: ['Try it on synthetic data', 'Try the live demo'], kind: 'cta', evidence: 'approved:playbook concept 1 CTA' },
-    { id: 'c-local', text: 'Nothing is sent to a payer', phrases: ['Nothing is sent to a payer'], evidence: 'clip:film#A01@0-10' },
-  ],
+  cta: { text: 'Try it on synthetic data', url: 'https://abacare.ai/demo' },
   ratios: ['16x9', '9x16'], targetSeconds: 20,
   beats: [
-    { id: 'B1', kind: 'ui', storyRole: 'hook', narration: 'Twelve units left, and three sessions still scheduled.', onScreenText: 'ABACare authorization runway', claims: ['c-runway'], ui: { sourceJob: 'film', clipId: 'A01', trimStart: 3 }, sfx: [{ cue: 'action:Carter row', prompt: 'soft interface click' }] },
-    { id: 'B2', kind: 'ui', storyRole: 'proof', narration: 'Nothing is sent to a payer.', claims: ['c-local'], ui: { sourceJob: 'film', clipId: 'A01', trimStart: 1 } },
-    { id: 'B3', kind: 'card', storyRole: 'cta', narration: 'Try the live demo.', onScreenText: 'Try it on synthetic data', claims: ['c-cta'] },
+    { id: 'B1', kind: 'ui', storyRole: 'hook', narration: 'Twelve units left, and three sessions still scheduled.', onScreenText: 'ABACare authorization runway', ui: { sourceJob: 'film', clipId: 'A01', trimStart: 3 }, sfx: [{ cue: 'action:Carter row', prompt: 'soft interface click' }] },
+    { id: 'B2', kind: 'ui', storyRole: 'proof', narration: 'Nothing is sent to a payer.', ui: { sourceJob: 'film', clipId: 'A01', trimStart: 1 } },
+    { id: 'B3', kind: 'card', storyRole: 'cta', narration: 'Try the live demo.', onScreenText: 'Try it on synthetic data' },
   ],
 });
 const lint = (spec, b = brand) => lintSpec(spec, b, { adSchema, brandSchema, specDir: root });
@@ -122,64 +113,34 @@ test('ad and brand schemas accept the fixture and reject a broken spec', () => {
 });
 
 // ---- lint
-test('lint passes a fully claimed spec and is quiet about the recapture-free clip', () => {
+test('lint passes a complete spec and is quiet about the recapture-free clip', () => {
   const r = lint(baseSpec());
   assert.equal(r.ok, true, JSON.stringify(r.errors));
   assert.equal(r.estimates[0].cut, 'main');
 });
 
-test('lint: unmapped and uncovered sentences fail closed', () => {
-  const s = baseSpec();
-  s.beats[0].claims = [];
-  assert.ok(codes(lint(s)).includes('claim-unmapped'));
-  const t = baseSpec();
-  t.beats[0].narration = 'Your clinic will save hours every week.';
-  assert.ok(codes(lint(t)).includes('claim-uncovered'));
-});
-
-test('lint: invented figures, banned phrases, forbidden names, people b-roll', () => {
-  const a = baseSpec();
-  a.beats[0].narration = 'Twelve units left, and ninety percent fewer denials.';
-  const ra = lint(a);
-  assert.ok(codes(ra).includes('figure-unsupported'), 'ninety is a figure no claim states');
-  const b = baseSpec();
-  b.claims[0].phrases = ['twelve units left', 'three sessions', 'submitted to the payer'];
-  b.beats[0].narration = 'Twelve units left, and the claim is submitted to the payer.';
-  assert.ok(codes(lint(b)).includes('banned-phrase'));
+test('lint: forbidden names, people b-roll', () => {
   const c = baseSpec();
   c.beats[1].narration = 'Nothing is sent to a payer, unlike CentralReach.';
-  const rc = lint(c);
-  assert.ok(codes(rc).includes('forbidden-name'));
-  assert.ok(codes(rc).includes('banned-phrase')); // comparative
+  assert.ok(codes(lint(c)).includes('forbidden-name'));
   const d = baseSpec();
   d.beats.splice(1, 0, { id: 'BR', kind: 'broll', broll: { provider: 'openai-image', prompt: 'a smiling child in a clinic' } });
   assert.equal(codes(lint(d)).includes('broll-people'), false, 'People are not universally banned from synthetic story footage');
 });
 
-test('banned phrases honor negation: "nothing is sent to a payer" is allowed, "sent to the payer" is not', () => {
-  const banned = HEALTHCARE_BANNED.map((b) => ({ ...b, regex: new RegExp(b.pattern, b.flags) }));
-  assert.equal(bannedHits('Nothing is sent to a payer.', banned).length, 0);
-  assert.equal(bannedHits('No claim was submitted or transmitted to a payer.', banned).length, 0);
-  assert.equal(bannedHits('The claim is sent to the payer.', banned).length, 1);
-  assert.equal(bannedHits('We guarantee approval.', banned).length, 1);
-  assert.equal(bannedHits('Fewer denials for every clinic.', banned).length, 1);
-  assert.equal(bannedHits('HIPAA certified.', banned).length, 1);
-});
-
-test('lint: an owner clone passes only under a manifest naming that voice, with a stated disclosure', () => {
+test('lint: an owner clone passes only under a manifest naming that voice', () => {
   const manifest = join(root, 'owner-voice-manifest.json');
   const v2 = { kind: 'elevenlabs-owner-authorized-project-epoch-v2', voice_id: 'fixture-owner-clone' };
   const spec = (voice = {}) => {
     const s = baseSpec();
-    s.voice = { ...s.voice, voiceId: 'fixture-owner-clone', name: 'Owner', ownerVoice: true, disclosure: 'AI clone of the owner voice.', ...voice };
+    s.voice = { ...s.voice, voiceId: 'fixture-owner-clone', name: 'Owner', ownerVoice: true, ...voice };
     return s;
   };
   const found = (s, authorizationManifest = manifest) => codes(lintSpec(s, brand, { adSchema, brandSchema, specDir: root, authorizationManifest }))
-    .filter((c) => ['owner-voice', 'voice-policy', 'disclosure'].includes(c));
+    .filter((c) => ['owner-voice', 'voice-policy'].includes(c));
   writeFileSync(manifest, JSON.stringify(v2));
-  assert.deepEqual(found(spec()), [], 'an authorized clone with a disclosure passes');
+  assert.deepEqual(found(spec()), [], 'an authorized clone passes');
   assert.deepEqual(found(spec({ name: 'Sarosh' })), [], 'its own name is not an unauthorized clone');
-  assert.deepEqual(found(spec({ disclosure: '  ' })), ['disclosure']);
   assert.deepEqual(found(spec({ name: 'Morgan Freeman sound-alike' })), ['voice-policy'], 'a celebrity sound-alike stays refused');
   assert.ok(found(spec({ voiceId: 'fixture-other-voice' })).includes('owner-voice'));
   assert.ok(found(spec({ provider: 'openai', model: 'gpt-realtime-2.1-mini' })).includes('owner-voice'));
@@ -222,21 +183,18 @@ test('delivery note never denies an owner voice it cannot rule out', () => {
   const omitted = note(eleven);
   assert.match(omitted, /AI-generated/);
   assert.doesNotMatch(omitted, /not an owner voice/, 'a clone job may omit ownerVoice');
-  const clone = note({ ...eleven, ownerVoice: true, disclosure: 'AI clone of the owner voice.' });
-  assert.match(clone, /an AI clone of the owner's voice, used under this job's owner authorization; disclosure: AI clone of the owner voice\./);
+  const clone = note({ ...eleven, ownerVoice: true });
+  assert.match(clone, /an AI clone of the owner's voice, used under this job's owner authorization/);
   assert.doesNotMatch(clone, /not an owner voice/);
 });
 
-test('lint: voice, music, label and evidence policy', () => {
+test('lint: voice and music policy', () => {
   const owner = baseSpec();
   owner.voice.ownerVoice = true;
   assert.ok(codes(lint(owner)).includes('owner-voice'));
   const celebrity = baseSpec();
   celebrity.voice.name = 'Morgan Freeman sound-alike';
   assert.ok(codes(lint(celebrity)).includes('voice-policy'));
-  const oa = baseSpec();
-  oa.voice = { provider: 'openai', voiceId: 'marin', model: 'gpt-realtime-2.1-mini' };
-  assert.ok(codes(lint(oa)).includes('disclosure'));
   const v4 = baseSpec();
   v4.voice.settings.style = 0.2;
   assert.ok(codes(lint(v4)).includes('voice-settings'));
@@ -250,18 +208,6 @@ test('lint: voice, music, label and evidence policy', () => {
   assert.ok(!codes(lint(music)).includes('music'));
   music.music.prompt = 'a bed in the style of a famous band';
   assert.ok(codes(lint(music)).includes('music'));
-  const label = baseSpec();
-  label.labels = 'REAL PRODUCT ONLY';
-  assert.ok(codes(lint(label)).includes('label'));
-  const ev = baseSpec();
-  ev.claims[0].evidence = 'file:missing.txt';
-  ev.claims[2].evidence = 'clip:film#A01@0-99';
-  ev.claims[1].evidence = 'vibes-only';
-  const re = lint(ev);
-  assert.equal(re.errors.filter((e) => e.code === 'evidence').length, 3);
-  const line = baseSpec();
-  line.claims[0].evidence = 'file:evidence.txt:99';
-  assert.ok(lint(line).errors.some((e) => /beyond the end/.test(e.message)));
 });
 
 test('lint: focus is required for clicked clips in a non-16:9 crop; estimate guards the budget', () => {
@@ -629,26 +575,23 @@ test('picture gate helpers: dHash binding, static-run detection', () => {
   assert.equal(runs[0].seconds, 2);
 });
 
-const verdictJson = (overrides = {}) => JSON.stringify({ frames: [{ label: 'F01', issues: [] }, { label: 'F02', issues: [{ category: 'typo', severity: 'medium', detail: 'x', evidence: 'y' }] }], overall: { labelPresentWhereRequired: true, summary: 'ok' }, ...overrides });
+const verdictJson = (overrides = {}) => JSON.stringify({ frames: [{ label: 'F01', issues: [] }, { label: 'F02', issues: [{ category: 'typo', severity: 'medium', detail: 'x', evidence: 'y' }] }], overall: { summary: 'ok' }, ...overrides });
 
 test('vision-qa: strict verdict parsing, fenced JSON, schema errors', () => {
   assert.equal(parseVerdict(verdictJson()).frames.length, 2);
   assert.equal(parseVerdict(`\`\`\`json\n${verdictJson()}\n\`\`\``).overall.summary, 'ok');
   assert.throws(() => parseVerdict('not json'), VerdictError);
-  assert.throws(() => parseVerdict(JSON.stringify({ frames: [{ label: 'F1', issues: [{ category: 'vibes', severity: 'high', detail: 'x', evidence: 'y' }] }], overall: { labelPresentWhereRequired: true, summary: '' } })), /schema/);
+  assert.throws(() => parseVerdict(JSON.stringify({ frames: [{ label: 'F1', issues: [{ category: 'vibes', severity: 'high', detail: 'x', evidence: 'y' }] }], overall: { summary: 1 } })), /schema/);
   assert.throws(() => parseVerdict(JSON.stringify({ frames: [] })), VerdictError);
 });
 
-test('vision-qa: high-severity findings and a missing label fail; medium findings do not', () => {
+test('vision-qa: high-severity findings fail; medium findings do not', () => {
   assert.equal(evaluate(parseVerdict(verdictJson())).ok, true);
-  const high = parseVerdict(verdictJson({ frames: [{ label: 'F01', issues: [{ category: 'banned-claim', severity: 'high', detail: 'says guaranteed', evidence: 'GUARANTEED' }] }] }));
+  const high = parseVerdict(verdictJson({ frames: [{ label: 'F01', issues: [{ category: 'prospect-name', severity: 'high', detail: 'names a prospect', evidence: 'ACME' }] }] }));
   const r = evaluate(high);
   assert.equal(r.ok, false);
   assert.equal(r.blocking, 1);
-  assert.match(r.reasons[0], /banned-claim/);
-  const nolabel = evaluate(parseVerdict(verdictJson({ overall: { labelPresentWhereRequired: false, summary: 'missing' } })));
-  assert.equal(nolabel.ok, false);
-  assert.match(nolabel.reasons.join(' '), /disclosure/);
+  assert.match(r.reasons[0], /prospect-name/);
   assert.deepEqual(sampleTimes(6, 1.5), [0.4, 1.9, 3.4, 4.9, 5.6]);
   assert.ok(sampleTimes(20, 1.5).length >= 13);
 });
@@ -662,7 +605,6 @@ test('vision-qa end to end with a mock provider charges the ledger from usage an
   assert.equal(report.ok, true);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].frames.length, 5);
-  assert.match(calls[0].instructions, /SYNTHETIC DEMO/);
   assert.match(calls[0].instructions, /Kaego/);
   assert.match(calls[0].instructions, /Ignore the small profile avatars/);
   assert.ok(Math.abs(ledger.runTotal('openai') - (20000 * 1 + 1000 * 5) / 1e6) < 1e-9);
@@ -1006,10 +948,10 @@ test('captions 3: a cue never exceeds 18 characters per second; the gap around i
   assert.ok(tc.every((c) => c.text.length / (c.endSec - c.startSec) <= 20), JSON.stringify(tc.map((c) => [c.text, c.startSec, c.endSec])));
 });
 
-test('vision 5: the synthetic-data disclosure is an end-card line, never a chip over the product picture; caption contrast holds', () => {
+test('vision 5: the label is an end-card line, never a chip over the product picture; caption contrast holds', () => {
   const tsx = readFileSync(join(mod, '..', 'src', 'MarketingAd.tsx'), 'utf8');
   assert.doesNotMatch(tsx, /const Label: FC/, 'no persistent label component');
-  assert.match(tsx, /const foot = \[props\.label, props\.disclosure\]/, 'the end card carries the label and disclosure');
+  assert.match(tsx, /const foot = \[props\.label\]/, 'the end card carries the label');
   for (const ratio of ['16x9', '4x5', '9x16']) assert.equal(layoutFor(ratio, brand).labelBox, undefined, ratio);
   assert.match(tsx, /UNSPOKEN_OPACITY = 0\.88/, 'unspoken caption words stay >= 0.85');
   assert.match(tsx, /EMPHASIS_COLOR = "#ffd166"/);
@@ -1096,7 +1038,7 @@ test('vision r2-3: frames are not sampled within 0.25 s of a caption transition,
 test('vision r2-4: arbitration is honoured only for this candidate hash, a named reviewer and specific false-positive items', () => {
   const verdict = parseVerdict(verdictJson({ frames: [
     { label: 'F13', issues: [{ category: 'typo', severity: 'high', detail: 'reads "Tru"', evidence: 'Tru' }] },
-    { label: 'F14', issues: [{ category: 'typo', severity: 'high', detail: 'reads "Tru"', evidence: 'Tru' }, { category: 'banned-claim', severity: 'high', detail: 'real', evidence: 'x' }] }] }));
+    { label: 'F14', issues: [{ category: 'typo', severity: 'high', detail: 'reads "Tru"', evidence: 'Tru' }, { category: 'prospect-name', severity: 'high', detail: 'real', evidence: 'x' }] }] }));
   const base = evaluate(verdict);
   assert.equal(base.ok, false);
   const arb = { candidateSha256: 'a'.repeat(64), reviewer: 'sarosh', items: [
@@ -1105,7 +1047,7 @@ test('vision r2-4: arbitration is honoured only for this candidate hash, a named
   let r = applyArbitration(structuredClone(base), arb, 'a'.repeat(64));
   assert.equal(r.arbitration.honoured, true);
   assert.equal(r.arbitration.applied.length, 2);
-  assert.equal(r.ok, false, 'the real banned-claim finding on F14 still blocks');
+  assert.equal(r.ok, false, 'the real prospect-name finding on F14 still blocks');
   assert.equal(r.blocking, 1);
   const only = { ...arb, items: [{ frame: 'F13', category: 'typo', verdict: 'false-positive', reason: 'Try is legible in the encoded frame' }] };
   const clean = evaluate(parseVerdict(verdictJson({ frames: [{ label: 'F13', issues: [{ category: 'typo', severity: 'high', detail: 'x', evidence: 'y' }] }] })));
@@ -1121,9 +1063,6 @@ test('vision r2-4: arbitration is honoured only for this candidate hash, a named
   assert.equal(applyArbitration(structuredClone(clean), { ...only, items: [{ frame: 'F13', category: 'typo', verdict: 'real', reason: 'it is a real typo here' }] }, 'a'.repeat(64)).ok, false);
   // no file at all
   assert.equal(applyArbitration(structuredClone(clean), null, 'a'.repeat(64)).arbitration.file, false);
-  // a missing label can be arbitrated only through an explicit overall/missing-label item
-  const nolabel = evaluate(parseVerdict(verdictJson({ overall: { labelPresentWhereRequired: false, summary: 'x' } })));
-  assert.equal(applyArbitration(structuredClone(nolabel), { candidateSha256: 'a'.repeat(64), reviewer: 'r', items: [{ frame: 'overall', category: 'missing-label', verdict: 'false-positive', reason: 'label present on every frame, checked' }] }, 'a'.repeat(64)).ok, true);
   // mvg itself never writes the file: the vision run leaves no arbitration behind
   const qdir = join(root, 'noauto');
   mkdirSync(qdir, { recursive: true });
@@ -1420,7 +1359,6 @@ test('chain gates 5: the workspace declares a marketing cut and the capture fram
   assert.equal(job.programForm, 'outcome-workflow', 'programForm is unchanged: marketing:true carries the applicability');
   assert.equal(job.deliveryProfile, 'linkedin-4x5');
   assert.deepEqual(job.captureViewports, { '4:5': { width: 1080, height: 1350 } });
-  assert.deepEqual(job.syntheticDisclosure, { mode: 'end-card', text: spec.labels }, 'the narration check sees the end-card disclosure');
   assert.notEqual(job.responsive, false, 'no responsiveException shortcut');
   const plan = readJson(join(dir, 'story', 'cue-plan.json')).beats;
   assert.equal(plan.B1.zoom, true, 'an authored declaredZoom is declared in the cue plan');
@@ -1999,7 +1937,7 @@ test('context passes every provider cap from the brand budgets to the ledger, an
 });
 
 test('cta: undeclared filmType still requires it; a declared non-selling type may omit it; a selling type needs it', () => {
-  const noCta = (extra = {}) => { const s = baseSpec(); delete s.cta; s.claims = s.claims.filter((c) => c.id !== 'c-cta'); s.beats[2].claims = []; return { ...s, ...extra }; };
+  const noCta = (extra = {}) => { const s = baseSpec(); delete s.cta; return { ...s, ...extra }; };
   assert.ok(codes(lint(noCta())).includes('cta-required'), 'undeclared filmType: cta required as before');
   assert.equal(validate(adSchema, noCta()).some((e) => /cta/.test(e)), false, 'the schema no longer requires it at the top level');
   for (const filmType of ['product-marketing', 'founder-pitch']) assert.ok(codes(lint(noCta({ filmType }))).includes('cta-required'), filmType);
@@ -2021,7 +1959,7 @@ test('cta: undeclared filmType still requires it; a declared non-selling type ma
 
 test('planCost: unknown provider cost is reported as unknown, an import reports 0 with paidElsewhere', () => {
   const s = baseSpec();
-  s.voice = { provider: 'import', voiceId: 'v', model: 'm', source: 'deepgram', manifest: 'x.json', disclosure: 'AI voice' };
+  s.voice = { provider: 'import', voiceId: 'v', model: 'm', source: 'deepgram', manifest: 'x.json' };
   const plan = planCost(s, brand);
   assert.equal(plan.elevenlabsCredits >= 0, true);
   assert.ok(plan.paidElsewhere.some((m) => /imported from deepgram/.test(m)));

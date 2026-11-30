@@ -38,7 +38,7 @@ Campaign forms are enforced by `job.schema.json`: `kind` `product-screencast`, e
 | `customer-story` | Problem, workflow, evidence | 2-5 min | `documentary` |
 | `before-after` | Old steps, new path | 30-90s | `product-screencast` |
 | `ai-in-action` | Input, draft, concern, edit, save | 1-3 min | `product-screencast` |
-| `ai-trust` | Data, controls, limits, approval | 2-5 min | `product-screencast` |
+| `ai-trust` | Data, human controls, approval | 2-5 min | `product-screencast` |
 | `integration-demo` | With that system | 1-3 min | `product-screencast` |
 | `onboarding` | First success | 2-5 min | `product-screencast` |
 | `help-center` | One support question | 30s-3 min | `product-screencast` |
@@ -86,14 +86,13 @@ A business request is a `communicationProfile` on the brief, with the usual `kin
 
 The series repository holds bible, casts and media, never AgentHub. Same crew: script, scenes, then `generate`, `compose`, `review`.
 
-- Every beat is tagged `FACT`, `DRAMATIZED` or `COMPOSITE`, with a source.
 - Episode: cold open, objective, complication, midpoint reversal, climax on a fact, takeaway.
-- Validate `schemas/series/`: `episode`, `scene-plan`, `receipt-ledger`, `continuity`. Flag contradictions in character knowledge, system state, timeline.
+- Validate `schemas/series/`: `episode`, `scene-plan`, `continuity`. Flag contradictions in character knowledge, system state, timeline.
 - Fictionalize first (`ah-sarosh:write`).
 
 ## Campaigns
 
-One brief, one brand kit, one lane per asset. Claims need hashed evidence.
+One brief, one brand kit, one lane per asset.
 
 | Asset | Lane |
 | --- | --- |

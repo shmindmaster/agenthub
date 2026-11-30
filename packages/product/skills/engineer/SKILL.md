@@ -4,6 +4,8 @@ description: Applies portfolio engineering rules to code changes, refactors, rev
 ---
 # Engineer
 
+Priority: enablement, features, functionality, speed. Ship the working capability; security and privacy are built-in engineering defaults, never a reason to stop or defer shipping.
+
 Runs standalone: start from the bare repository; no earlier files are needed. The scan requires Node.
 
 ## Rules for every code change

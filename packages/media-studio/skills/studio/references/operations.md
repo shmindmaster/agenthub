@@ -28,7 +28,7 @@ Copy this checklist into the job notes. Run the cheapest gate at each step and c
 
 ```text
 - [ ] 1. Brief and thesis: job.json, one promise (story.md)
-- [ ] 2. Script: screenplay, locked facts, validate-narration.mjs passes (story.md)
+- [ ] 2. Script: screenplay, locked facts (story.md)
 - [ ] 3. Beat sheet: one line per beat, then storyboard, visual bible, direction (scenes.md)
 - [ ] 4. Voice lock: takes pass the ASR round trip (generate)
 - [ ] 5. Word clock: accepted takes aligned (review)

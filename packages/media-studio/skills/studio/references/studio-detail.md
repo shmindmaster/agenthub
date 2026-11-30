@@ -17,7 +17,7 @@ Do the free phases fast and in one go: develop and pre-production need no spend.
 
 | Phase | Deliverables | Skill | Owner approves (when reserved) |
 | --- | --- | --- | --- |
-| 1 Develop: idea to script | `case/case.md`, `story/treatment.md`, `story/beat-sheet.json`, `story/screenplay.json`, narration check | `brief`, `develop` | the case, then the screenplay |
+| 1 Develop: idea to script | `case/case.md`, `story/treatment.md`, `story/beat-sheet.json`, `story/screenplay.json` | `brief`, `develop` | the case, then the screenplay |
 | 2 Pre-production: plan and design | `story/picture-plan.json`, `story/storyboard.json`, `story/visual-bible.json`, `plan/breakdown.json` (cast, assets, budget, schedule), relevance and variety gates | `plan`, `visuals` | the plan: picture table and cost |
 | 3 Production: make the parts | voice takes, assets (drawn, generated, captured), cue sheet, built props, rendered picture | `generate`, `visuals`, `capture`, `compose` | none, unless spend rises |
 | 4 Post: assemble and check | finished file, loudness, word sync, frame integrity, the review verdict | `compose`, `review` | none |

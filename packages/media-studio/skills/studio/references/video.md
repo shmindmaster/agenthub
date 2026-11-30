@@ -31,7 +31,7 @@ A whole film from an idea starts with `studio` (it runs every phase and keeps th
 ## References
 
 - `references/story.md`: Read when writing the brief or script, or diagnosing a weak cut.
-- `references/creative-formats.md`: Read before classifying any film. It separates creative freedom from present-day functionality claims and permits realistic synthetic people, patients, children, fictional interfaces and entirely invented worlds.
+- `references/creative-formats.md`: Read before classifying any film. It permits realistic synthetic people, patients, children, fictional interfaces and entirely invented worlds.
 - `references/forms.md`: Read when choosing kind, `programForm`, delivery profile, series or campaign.
 - `references/scenes.md`: Read when storyboarding, directing, picking a renderer or hero shots.
 - `references/product-picture.md`: Read when the subject is a running product.
@@ -39,4 +39,4 @@ A whole film from an idea starts with `studio` (it runs every phase and keeps th
 
 Read when executing this skill for its detailed commands and gates. [Workflow detail](video-detail.md)
 
-For consulting product proof, technical walkthroughs or release highlights, load [consulting communication](consulting-communication.md). For a pitch, proposal, status update, kickoff, final readout or value review, also load [engagement formats](engagement-formats.md). Select the communicationProfile in the existing brief and pass it through development, capture and review; reuse accepted proof for audience variants while retaining limitations.
+For consulting product demos, technical walkthroughs or release highlights, load [consulting communication](consulting-communication.md). For a pitch, proposal, status update, kickoff, final readout or value review, also load [engagement formats](engagement-formats.md). Select the communicationProfile in the existing brief and pass it through development, capture and review; reuse accepted footage for audience variants.

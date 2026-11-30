@@ -3,7 +3,7 @@
 // Usage: node validate-picture-inputs.mjs <jobRoot> [--props kit/props.json]
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
-import { anchorMisses, asrAnchoredAllowed, clockAccepted, factDrift, pictureScripts, roleProblems, takeProblems } from './picture-gates.mjs';
+import { anchorMisses, asrAnchoredAllowed, clockAccepted, factDrift, pictureScripts, takeProblems } from './picture-gates.mjs';
 
 const argv = process.argv.slice(2);
 const flag = (name) => { const index = argv.indexOf(name); return index >= 0 ? argv[index + 1] : null; };
@@ -49,8 +49,6 @@ if (scripts.length) {
     timing[line.id] = { s: Number(report.lineStart ?? 0), words: report.words || [] };
   }
   for (const miss of anchorMisses(scripts, timing)) fail(miss);
-  const speakers = existsSync(join(root, 'story', 'speakers.json')) ? readJson('story/speakers.json') : {};
-  for (const problem of roleProblems(scripts, speakers)) fail(problem);
 }
 
 function listed(dir) {

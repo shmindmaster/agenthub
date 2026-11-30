@@ -40,7 +40,7 @@ Pick the control that matches the job:
 ## Screens and copy
 
 - Build every view a user expects, with the states `design` lists.
-- Do not put text in the interface that explains the feature, its shortcuts or its styling. Labels, empty and error messages, tooltips and legally or truthfully required notices (synthetic-data labels, compliance text) stay.
+- Do not put text in the interface that explains the feature, its shortcuts or its styling. Labels, empty and error messages, tooltips and legally required notices (compliance text) stay.
 - Use a proven library for rules engines, physics and parsers; do not hand-roll them.
 
 ## Layout and type

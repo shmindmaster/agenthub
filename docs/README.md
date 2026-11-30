@@ -64,9 +64,6 @@ stranger-safe first run. For this private fleet checkout, also use
   SHA-tag image releases, rollback, and AWS target.
 - [runbooks/pr-review.md](./runbooks/pr-review.md) — the host-enforced
   read-only PR reviewer run through the dispatcher.
-- [../ci/daytona-factory/README.md](../ci/daytona-factory/README.md) — Daytona
-  build and demo factory workflow: Daytona v2 by default, `platform=v0`
-  fallback, pilot budget and cleanup controls.
 
 ## Execution
 

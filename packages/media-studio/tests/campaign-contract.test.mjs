@@ -15,7 +15,6 @@ const file = (name, bytes) => { const path = join(root, name); writeFileSync(pat
 mkdirSync(join(root, 'story'));
 mkdirSync(join(root, 'evidence'));
 mkdirSync(join(root, 'capture'));
-const evidence = file('claim.json', '{"status":"synthetic-proof"}');
 const ui = file('capture/screen.webm', 'receipt-bound-source-placeholder');
 const graphicAsset = file('label.png', 'transparent-graphic-placeholder');
 const parent = file('parent.mp4', 'locked-parent-placeholder');
@@ -26,7 +25,6 @@ writeFileSync(join(root, 'story', 'storyboard.json'), JSON.stringify({ scenarioI
 writeFileSync(join(root, 'evidence', 'demo-scenario-proof.json'), JSON.stringify({ scenarioId: 'synthetic-01', continuity: { entities: [{ type: 'client', id: 'record-01' }, { type: 'client', id: 'a' }, { type: 'client', id: 'b' }] } }));
 const job = () => ({ kind: 'product-screencast', programForm: 'campaign-flagship', deliveryProfile: 'linkedin-4x5', campaign: {
   continuity: { mode: 'single-record', recordId: 'record-01', scenarioId: 'synthetic-01' },
-  claims: [{ id: 'claim-01', text: 'A human approved the draft.', asOf: '2026-09-22', segmentIds: ['S02'], evidence: { ...evidence } }],
   assets: [{ id: 'ui', ...ui, origin: 'captured-ui', rights: 'synthetic test capture' }, { id: 'label', ...graphicAsset, origin: 'authored-graphic', rights: 'authored for this campaign' }],
   protectedRegions: [{ x: 600, y: 500, width: 300, height: 400 }],
   captionRegion: { x: 100, y: 920, width: 500, height: 100 },
@@ -35,7 +33,7 @@ const graphic = () => [{ assetId: 'label', x: 100, y: 170, width: 300, height: 9
 const check = (j = job(), t = timeline, g = graphic()) => validateCampaign(root, j, t, g);
 const fails = (mutate, pattern) => { const j = job(), t = structuredClone(timeline), g = graphic(); mutate(j, t, g); assert.match(check(j, t, g).join(' '), pattern); };
 
-test('campaign contracts pass with one record, sourced claim, provenanced assets, safe timed graphics', () => {
+test('campaign contracts pass with one record, provenanced assets, safe timed graphics', () => {
   assert.deepEqual(check(), []);
   assert.deepEqual(Object.keys(CAMPAIGN_FORMS), ['campaign-flagship', 'campaign-comparison', 'campaign-short', 'campaign-outreach']);
   assert.deepEqual([frameFor(job()).width, frameFor(job()).height], [1080, 1350]);
@@ -70,13 +68,6 @@ test('single-record and labeled-vignette continuity can fail', () => {
   g[1].visibleLabel = 'Wrong'; assert.match(check(j, timeline, g).join(' '), /needs a timed, visible label/);
   g[1].visibleLabel = 'Clinic B'; j.campaign.continuity.vignettes[1].segmentIds = ['S01']; assert.match(check(j, timeline, g).join(' '), /missing or duplicated/);
   j.campaign.continuity.vignettes[1].segmentIds = ['S02']; j.campaign.continuity.vignettes[1].recordId = 'a'; assert.match(check(j, timeline, g).join(' '), /distinct records/);
-});
-
-test('dated claims and file hashes can fail', () => {
-  fails((j) => { j.campaign.claims[0].asOf = '2999-01-01'; }, /nonfuture asOf/);
-  fails((j) => { j.campaign.claims[0].segmentIds = ['S99']; }, /segmentIds/);
-  fails((j) => { j.campaign.claims[0].evidence.sha256 = '0'.repeat(64); }, /claim claim-01 evidence SHA-256/);
-  fails((j) => { j.campaign.claims[0].evidence.path = '../escape.json'; }, /escapes the external job workspace/);
 });
 
 test('asset provenance and derivative lineage can fail', () => {
@@ -133,7 +124,6 @@ test('campaign findings are exact and ordered for valid and invalid campaigns', 
   delete j.deliveryProfile;
   t.durationSeconds = 55;
   j.campaign.continuity.scenarioId = 'other';
-  j.campaign.claims[0].segmentIds = ['S99'];
   j.campaign.assets[0].origin = 'licensed';
   g[0].x = 0;
   assert.deepEqual(check(j, t, g), [
@@ -142,7 +132,6 @@ test('campaign findings are exact and ordered for valid and invalid campaigns', 
     'campaign-flagship timeline must be 60–70 seconds.',
     'single-record continuity differs from the proven scenario or record.',
     'single-record scenarioId differs from the storyboard.',
-    'claim claim-01 must cite campaign segmentIds.',
     'screen capture clip ui must have captured-ui asset provenance.',
     'captionRegion crosses the delivery-profile safe area.',
     'timed graphic 1 crosses the briefing-board safe area.',

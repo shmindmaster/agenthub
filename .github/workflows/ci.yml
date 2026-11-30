@@ -29,6 +29,11 @@ jobs:
       - name: Test change classifier
         run: node --test scripts/ci-plan.test.mjs
       - name: Check public repository privacy
+        # A secret reaches the process only if the workflow maps it. Without this
+        # the client-name layer keeps printing SKIP after the secret is set, and
+        # the gate is green having asserted nothing.
+        env:
+          AGENTHUB_PRIVACY_DENYLIST: ${{ secrets.AGENTHUB_PRIVACY_DENYLIST }}
         shell: pwsh
         run: pwsh -NoProfile -File ./tests/Test-PublicRepoPrivacy.ps1
       - name: Install ripgrep

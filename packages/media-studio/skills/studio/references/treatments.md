@@ -2,7 +2,7 @@
 
 A treatment is a way to open, picture and close a film of a given format. These are choices, never gates. The user's brief wins, and a film may use none of them. They exist because a survey of delivered films found two screencast looks across most product clips, one portrait template across six walkthroughs, one dark concept card across 24 lessons, and localized films that were the English film with a swapped header. Pick on purpose; do not default.
 
-Constant in every treatment: real UI only where the claim is verified (`product-picture.md`), one narrator, one brand-mark placement, captions as a sidecar `.srt`. Names are real kit names: archetypes in `kit/scene-archetypes.json`, visual kinds in `kit/src/Visuals.tsx`, screencast tools in `kit/screencast/`. Timings and easing: `../../produce/references/motion-recipes.md`.
+Constant in every treatment: real UI for product beats (`product-picture.md`), one narrator, one brand-mark placement, captions as a sidecar `.srt`. Names are real kit names: archetypes in `kit/scene-archetypes.json`, visual kinds in `kit/src/Visuals.tsx`, screencast tools in `kit/screencast/`. Timings and easing: `../../produce/references/motion-recipes.md`.
 
 ## Treatments by format
 
@@ -23,13 +23,13 @@ Opening is the first 3 s. Close is the final state and hold: the brief's `finalH
 | AL1 | Assessment lesson | Check understanding | The question on screen, narrator silent 2 s | `quote-problem` question, then the answer built by `diagram-build` | Rubric as `checklist-build` | Question before teaching |
 | AL2 | Assessment lesson | A common mistake | A wrong answer shown as if right | `before-after`, wrong against right | `kinetic-statement` of the test to apply | Teaches by the error |
 | MB1 | Briefing | Know the other party | `lower-third` with one fact about them | `table` of positions, `timeline` of dates, `proof` of the document | `checklist-build` of asks | Person first |
-| MB2 | Rehearsal | Practise a hard exchange | Their hardest question as `quote-problem` with `speaker` | One scene per turn; body shows the thing discussed (`scenes.md`, Dialogue) | Their best answer as `hero-reveal` | Turn-taking, accent per speaker |
+| MB2 | Rehearsal | Practise a hard exchange | Anticipated Question in the interviewer's words as `quote-problem` with `speaker` | One scene per turn; body shows the thing discussed (`scenes.md`, Dialogue) | Anticipated Answer, first person and ready to say aloud, as `hero-reveal` | Direct Q&A, no caveats; accent per speaker |
 | PO1 | Product overview | Many workflows | `chapter-card` ladder of the jobs | One capture per job, equal weight | `cta-end-frame` | Tour by job |
 | PO2 | Product overview | One standout workflow | Hero capture; narrator names the promise | Capture; `evidence-proof` for one number | `kinetic-number` outcome | One workflow, not a tour |
 | PP1 | Portfolio proof | Show it was built | Result running, no title for 3 s | Real capture; `code` card with provenance; `lower-third` role | One metric as `kinetic-number` | Evidence only, no pitch |
 | PP2 | Portfolio proof | Show how it was thought | `diagram-build` of the design | `drawn-mechanism`, then capture of the result | End frame with the name | Design before demo |
 | SI1 | Service intro | Buyer unsure what you do | The buyer's problem as `quote-problem` | `before-after`, then one `evidence-proof` of a delivered result | `cta-end-frame`, one next step | Opens in their words |
-| SI2 | Service intro | Buyer compares vendors | `comparison` of two ways to get the job done | `process-flow` of the method; `evidence-proof` | `checklist-build` of what they receive | Method, not claims |
+| SI2 | Service intro | Buyer compares vendors | `comparison` of two ways to get the job done | `process-flow` of the method; `evidence-proof` | `checklist-build` of what they receive | The method |
 | VH1 | Vertical highlight | One moment, muted feed | The result frame in the first 1.5 s | One recomposed panel; the `title` as large type | Outcome line, hold | Result first |
 | VH2 | Vertical highlight | Needs the how | Cropped control, one overlay | Two panels in sequence, never stacked | Outcome line | Two beats, one panel each |
 | VH3 | Teaser, 15-30 s | Drive to the full film | A question line, 1.5 s | Three captured moments, 4-6 s each | `cta-end-frame` naming the full film | A teaser, not a highlight |

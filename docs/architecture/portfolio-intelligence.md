@@ -11,7 +11,7 @@ authorized server-side provider connections and product-specific controls.
 
 ## Commercial research
 
-Start with ABACare's [founder pipeline](https://linear.app/abacare/issue/ABC-65).
+Start with ABACare's founder pipeline.
 Discover and verify public business identities, deduplicate against the
 pipeline, and record source evidence, unknown fields, product fit, owner and
 outreach state. Keep proposed messages reviewable and measure cost per usable lead.
@@ -41,13 +41,13 @@ These are candidates for evaluation within existing product priorities.
 For ABACare payer-source monitoring and impact assessment, reuse the
 product's source registry and review workflow. Assess provider changes
 against the current product implementation and approved source access.
-[ABC-106](https://linear.app/abacare/issue/ABC-106) tracks restoring source
+ABC-106 tracks restoring source
 verification for Community Health Choice.
 
 CoLedger buyer validation follows
-[VEN-80](https://linear.app/abacare/issue/VEN-80) and its
-[decision gate](https://linear.app/abacare/issue/VEN-118). Revolva's first paid
-workflow is tracked in [VEN-27](https://linear.app/abacare/issue/VEN-27).
+VEN-80 and its
+decision gate. Revolva's first paid
+workflow is tracked in VEN-27.
 Product-specific data, approval, legal and clinical requirements remain
 with their owners.
 

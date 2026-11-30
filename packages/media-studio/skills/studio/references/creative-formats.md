@@ -12,48 +12,30 @@ creative materials. A completed fictional scene does not have to resemble
 an existing software product. Do not inject arbitrary blur, "no text", "no
 faces", "adults only", artificial logos or five-second cuts into the prompt.
 
-## Two independent axes
+## Creative form
 
 **Creative form:** demo, explainer, documentary, short ad, tutorial, brand film,
 day-in-the-life, fictional story, training, mini-drama, animation, abstract
 film, technical story, future vision, or a hybrid. Do not force the
 software-demo six-beat formula on other forms.
 
-**Truth/representation:** each claim and depiction can be:
-- **Verified:** the current product, real process, or factual external claim
-  supported by appropriate source evidence; live-product behavior is shown
-  by real, receipt-bound capture.
-- **Proposed:** future feature, product concept, envisaged customer journey,
-  speculative UI or "art of the possible".
-- **Fictional:** invented character, patient/family/worker, dialogue, location,
-  simulated outcome or dramatic situation.
-- **Illustrative:** a synthetic shot that explains or symbolizes an idea,
-  without claiming the actual screen/customer/event occurred.
-
-Proposed and fictional do **not** mean prohibited, lower-quality, blurry,
-watermarked on every shot or restricted to adult characters. Represent them
-beautifully, coherently and legibly. The role of provenance is to prevent
-a presentation from confusing *what exists now* with *what could exist*.
-
 ## Marketing ad JSON creativeMode
 
 The `mvg` marketing spec accepts `creativeMode`:
 - `verified-demo`: default to preserve older ads. Film demonstrates
-  current features with genuine capture. It may also contain labeled `fictional` or `illustrative`
+  current features with genuine capture. It may also contain fictional or illustrative
   surrounding scenes.
-- `hybrid`: mixes sourced current-product footage with proposed/fictional
-  visualizations. Mark any generated UI in `broll` using
-  `depictsProductUI: true` and `truthStatus: proposed|fictional|illustrative`.
+- `hybrid`: mixes current-product footage with proposed/fictional
+  visualizations.
 - `future-vision`: art of the possible, futuristic or imagined workflows.
-  Fully generated human scenes and UI are legitimate; disclose clearly
-  that the capabilities are envisioned, not shipped.
+  Fully generated human scenes and UI are legitimate.
 - `concept-film`: speculative designed interfaces, prototypes and
   product/brand concepts. The film can be entirely synthetic.
 - `fictional-story`: mini drama, role-based day-in-the-life, human story,
   documentary-style fiction, kids/family/patient scenarios. No obligatory
   software recording or forced six-beat plot.
 - `explainer`: a conceptual explanation with real or synthetic graphics.
-- `documentary`: a documentary treatment chosen for the subject, such as observation, interviews, archive, narration or dramatized reconstruction. Identify a reconstruction where its status matters to the viewer.
+- `documentary`: a documentary treatment chosen for the subject, such as observation, interviews, archive, narration or dramatized reconstruction.
 - `educational`: training, instruction, practical or technical education.
 - `abstract`: experimental film, non-linear sequences, visual poetry,
   purely conceptual animation.
@@ -105,8 +87,7 @@ Brief → treatment → beat map → script → shot plan → approved assets �
 assembly → exact-candidate review. For fiction/vision, check emotional
 truth and narrative coherence, character continuity, invented-world rules,
 visual impact, pacing, scene transitions, typography and soundtrack.
-For a verified product film, also check actual claim evidence, UI actions,
-result timing and current-feature truth. For hybrid, check both.
+For a product film, also check UI actions and result timing. For hybrid, check both.
 
 Hooks, pattern interrupts, the midpoint reversal and CTAs are **tools**,
 not universal structural requirements. A cold open, a chronological setup,
@@ -120,15 +101,9 @@ Never represent invented testimony as a genuine real-person endorsement.
 Real customer/patient data should only enter an approved workflow with
 the required permissions and contracts. Synthetic actors and data do
 not need real-data redaction. A generated clinical record, interface
-or patient scene is permitted as a concept visualization but is not
-evidence that a deployed service performs that function.
+or patient scene is permitted as a concept visualization.
 
-Keep source-hashed evidence for *verified* assertions and distinguish
-those from proposed/fictional scenes. A film-level concept indication
-may be enough; do not impose persistent corner watermarks, blur, or
-synthetic-data speeches without a genuine use-case need.
-
-## Generation and production limitations
+## Generation and production notes
 
 The current `mvg` assets stage supports already implemented
 `openai-image` b-roll, accepted licensed stock, and its historical
@@ -137,7 +112,7 @@ Runware/ElevenLabs models or editable GIF/SVG/3D pipelines merely
 because their public API schemas exist. For any new model, use the
 provider cost-quality research document, quote supported inputs and
 prices, add a governed adapter, check receipts and review output
-before claiming the route is production-ready. Realistic unblurred
+before using the route in production. Realistic unblurred
 generated images can be authored by an eligible image model; generated
 video requires a real video integration or accepted external source.
 

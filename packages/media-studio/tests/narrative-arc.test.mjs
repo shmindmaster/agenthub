@@ -154,10 +154,9 @@ test('marketing lint actually invokes narrative checks before provider spend', (
     product: 'ABACare',
     narrative: outline(),
     hookPlan: hookPlan(),
-    voice: { provider: 'openai', name: 'Narrator', voiceId: 'alloy', model: 'gpt-realtime-2.1-mini', disclosure: 'end card' },
+    voice: { provider: 'openai', name: 'Narrator', voiceId: 'alloy', model: 'gpt-realtime-2.1-mini' },
     labels: 'SYNTHETIC · NO PHI',
-    claims: [{ id: 'c1', text: 'An authorization status can be reviewed', evidence: 'approved:reviewed-demo' }],
-    cta: { text: 'Book an ABACare walkthrough', url: 'https://example.com/demo', claim: 'c1' },
+    cta: { text: 'Book an ABACare walkthrough', url: 'https://example.com/demo' },
     cuts: [cut],
   };
   const result = lintSpec(spec, {}, { io: { specDir: '/unused', exists: () => true, readJson: () => ({clips: {}}) } });
@@ -165,26 +164,20 @@ test('marketing lint actually invokes narrative checks before provider spend', (
   assert.ok(result.errors.some((e) => e.code === 'narrative-arc'), JSON.stringify(result.errors));
 });
 
-test('full ad-schema and marketing lint accept a coherent evidence-backed product story', () => {
+test('full ad-schema and marketing lint accept a coherent product story', () => {
   const cut = goodCut();
   cut.targetSeconds = 32;
   for (const beat of cut.beats) {
-    beat.claims = ['c1'];
     if (beat.kind === 'ui') beat.ui = { sourceJob: '/test/product-capture', clipId: 'C1' };
   }
-  const claim = {
-    id: 'c1', text: 'Authorized workflow review',
-    phrases: cut.beats.flatMap((beat) => beat.narration.split(/(?<=[.!?])\s+/)),
-    evidence: 'approved:product-evidence',
-  };
   const spec = {
     id: 'narrative-acceptance', title: 'Authorization Review',
     product: 'ABACare', audience: 'ABA clinic coordinators',
     objective: 'Identify a scheduled visit requiring authorization review',
     narrative: outline(), hookPlan: hookPlan(),
-    voice: { provider: 'openai', voiceId: 'alloy', model: 'gpt-realtime-2.1-mini', disclosure: 'end card' },
-    claims: [claim], labels: 'SYNTHETIC · NO PHI',
-    cta: { text: 'Book an ABACare walkthrough', url: 'https://example.com/demo', claim: 'c1' },
+    voice: { provider: 'openai', voiceId: 'alloy', model: 'gpt-realtime-2.1-mini' },
+    labels: 'SYNTHETIC · NO PHI',
+    cta: { text: 'Book an ABACare walkthrough', url: 'https://example.com/demo' },
     cuts: [cut],
   };
   const schema = JSON.parse(readFileSync(new URL('../kit/marketing/ad.schema.json', import.meta.url), 'utf8'));

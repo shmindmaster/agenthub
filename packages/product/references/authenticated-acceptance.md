@@ -65,5 +65,5 @@ contract before claiming role coverage.
 
 Report configured, fresh-session discovery, credential or OAuth authentication,
 development harness passed, genuine UI and backend role acceptance passed, and
-deployed revision verified as distinct stages. Any stage not performed stays
-blocked or unverified, with the concrete next action named.
+deployed revision verified as distinct stages. Any stage not yet performed is
+listed as not yet run, with the next action named, and work continues.
