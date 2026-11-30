@@ -626,6 +626,10 @@ class Ledger:
         self.assets.mkdir(exist_ok=True, mode=0o700)
         if linked_path(self.db) or linked_path(self.assets):
             raise RuntimeError("Linked ledger or asset directory refused")
+        # A nonempty ledger (or its un-checkpointed WAL) is existing accounting:
+        # its original namespace salt is required, never replaced.
+        ledger_existed = (self.db.is_file() and self.db.stat().st_size > 0) or \
+            (self.db.parent / f"{self.db.name}-wal").is_file()
         with self.connect() as con:
             con.execute("PRAGMA journal_mode=WAL")
             con.executescript("""
@@ -640,7 +644,9 @@ class Ledger:
             """)
         # A fresh runtime is complete before configure/status can use it. Exclusive
         # creation keeps concurrent initializers on the first salt, never a replacement.
-        self._namespace_salt()
+        # An existing ledger keeps its original salt: a missing one fails closed
+        # rather than silently renaming every recorded request namespace.
+        self._namespace_salt(create=not ledger_existed)
 
     @contextlib.contextmanager
     def connect(self, write=False):
@@ -661,18 +667,22 @@ class Ledger:
         finally:
             con.close()
 
-    def _namespace_salt(self):
+    def _namespace_salt(self, create=False):
         # Hash with a local random salt. Never store keys, raw prompts or account responses.
         salt_path = self.root / "namespace-salt"
         if linked_path(salt_path):
             raise RuntimeError("Linked namespace salt refused")
-        try:
-            with salt_path.open("xb") as handle:
-                handle.write(os.urandom(32))
-                handle.flush()
-                os.fsync(handle.fileno())
-        except FileExistsError:
-            pass
+        if create:
+            try:
+                with salt_path.open("xb") as handle:
+                    handle.write(os.urandom(32))
+                    handle.flush()
+                    os.fsync(handle.fileno())
+            except FileExistsError:
+                pass
+        elif not salt_path.is_file():
+            raise RuntimeError("Existing content ledger missing its namespace salt; restore the "
+                               "original namespace-salt before paid submissions")
         if linked_path(salt_path):
             raise RuntimeError("Linked namespace salt refused")
         salt = salt_path.read_bytes()

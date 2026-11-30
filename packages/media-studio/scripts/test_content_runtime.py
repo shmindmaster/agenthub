@@ -185,6 +185,41 @@ class LedgerTests(unittest.TestCase):
                 Ledger(linked_salt.root)
         self.assertEqual(linked_salt_path.read_bytes(), b"l" * 32)
 
+    def test_reopen_nonempty_ledger_without_salt_fails_closed(self):
+        target = self.root / "saltless-reopen"
+        ledger = Ledger(target)
+        ledger.configure("fixture/credits", 10)
+        ledger.claim("account-a", "same", "fixture/credits", 4, 1)
+        salt_path = target / "namespace-salt"
+        original_salt = salt_path.read_bytes()
+        ledger_bytes = (target / "ledger.sqlite3").read_bytes()
+        salt_path.unlink()
+        self.assertFalse(salt_path.exists())
+        with self.assertRaisesRegex(RuntimeError, "missing its namespace salt"):
+            Ledger(target)
+        self.assertFalse(salt_path.exists())
+        self.assertEqual((target / "ledger.sqlite3").read_bytes(), ledger_bytes)
+        # The namespace accessor stays read-only too: no salt, no silent re-key.
+        reopened = object.__new__(Ledger)
+        reopened.root = target
+        with self.assertRaisesRegex(RuntimeError, "missing its namespace salt"):
+            reopened.namespace("synthetic-credential", "fixture")
+        self.assertFalse(salt_path.exists())
+        # Restoring the original salt reopens the same accounting and namespace.
+        salt_path.write_bytes(original_salt)
+        restored = Ledger(target)
+        self.assertEqual(restored.namespace("synthetic-credential", "fixture"),
+                         ledger.namespace("synthetic-credential", "fixture"))
+
+    def test_empty_ledger_without_salt_still_initializes_fresh(self):
+        target = self.root / "empty-ledger"
+        target.mkdir()
+        (target / "ledger.sqlite3").write_bytes(b"")
+        ledger = Ledger(target)
+        self.assertEqual(len((target / "namespace-salt").read_bytes()), 32)
+        ledger.configure("fixture/credits", 10)
+        self.assertEqual(Ledger(target).status()["budgets"][0]["ceiling"], 10)
+
     def test_recovery_epoch_preserves_cap_and_fences_other_text(self):
         text = "New synthetic sentence."
         manifest = self.root / "authorization.json"
