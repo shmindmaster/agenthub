@@ -26,7 +26,7 @@ Copy this list and tick each item.
 - [ ] Read when a workflow needs a session: [authenticated acceptance](../../references/authenticated-acceptance.md). Prove each role and denial.
 - [ ] Score the eleven criteria and record `beforeVerdict` before changing anything.
 - [ ] Classify each failed criterion as `product-fix-required` or `capture-fixable`.
-- [ ] For `REMEDIABLE`, fix within the authorised scope using `design` and `build`. For `DEFERRED`, record the broken feature and fix it or demo around it.
+- [ ] For `REMEDIABLE`, fix within the authorised scope using `design` and `build`, then re-verify. For `DEFERRED`, fix the feature or explicitly narrow the demo scope to exclude it, then re-verify that scope: a `DEFERRED` after-verdict maps to `FAIL` and `DO-NOT-RECORD`, so nothing deferred enters capture.
 - [ ] Make the product demo-runnable under the [demo harness](../../kits/demo-harness/README.md). Run `node ../../scripts/validate-demo-harness.mjs <repo>` and repeat until it passes.
 - [ ] Start the stack in the background with `node ../../scripts/demo-stack.mjs up --repo <repo>`; stop it with `down`.
 - [ ] Have `product:reviewer` re-score all eleven criteria from a fresh context. The builder never issues the verdict.
