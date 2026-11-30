@@ -152,6 +152,18 @@ foreach ($skillName in @('verify', 'demo')) {
 $demoText = Read-WorkflowText (Join-Path $pluginRoot 'skills\demo\SKILL.md')
 Assert-True ($demoText -match 'product-fix-required' -and $demoText -match 'capture-fixable') 'Demo must keep the product-fix and capture-fix split.'
 
+Assert-True ($reviewerText -match '(?i)Pass only when every required') 'The reviewer must gate Pass on every required check running and meeting its criterion.'
+Assert-True ($reviewerText -match '(?i)same acceptance criterion') 'The reviewer must count an equivalent check only when it establishes the same criterion.'
+Assert-True ($reviewerText -match '(?i)never substitute') 'The reviewer must keep the rule that mocked auth never substitutes for deployed sign-in.'
+
+$verifyText = Read-WorkflowText (Join-Path $pluginRoot 'skills\verify\SKILL.md')
+Assert-True ($verifyText -notmatch '(?i)update (them|the baselines?)') 'Verify must not instruct the verifier to update baselines.'
+Assert-True ($verifyText -notmatch '(?i)fix the start path') 'Verify must not instruct the verifier to fix project files.'
+Assert-True ($verifyText -match '(?i)builder') 'Verify must route project-file remediation to the builder.'
+
+Assert-True ($demoText -match '(?i)DEFERRED[^\r\n]*DO-NOT-RECORD') 'Demo must map a DEFERRED after-verdict to DO-NOT-RECORD.'
+Assert-True ($demoText -notmatch '(?i)demo around') 'Demo must not tell the agent to demo around a deferred feature.'
+
 $actualReferences = @(Get-ChildItem -LiteralPath (Join-Path $pluginRoot 'references') -File | Select-Object -ExpandProperty Name | Sort-Object)
 Assert-True (($actualReferences -join '|') -eq (($expectedReferences | Sort-Object) -join '|')) 'Reference set does not match the expected six files.'
 foreach ($reference in $expectedReferences) {

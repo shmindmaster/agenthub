@@ -13,6 +13,6 @@
 |---|---|
 | Pass | Every required check ran and met its criterion |
 | Fail | Any check ran and missed its criterion |
-| Blocked | The feature cannot start, so no check can run |
+| Blocked | The feature cannot start, or a required acceptance check cannot be exercised in this environment |
 
-Run the nearest equivalent for any check that cannot run, and record what was run. Fail outranks Blocked.
+Run the nearest equivalent for any check that cannot run, and record what was run. An equivalent counts only when it establishes the same acceptance criterion; mocked auth, development tokens and impersonation never substitute for genuine deployed sign-in. A required check left without qualifying evidence stays unverified and rules out Pass. Fail outranks Blocked.
