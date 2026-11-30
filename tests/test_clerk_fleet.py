@@ -83,6 +83,14 @@ class ClerkFleetTests(unittest.TestCase):
                     fleet.deploy_companion(home)
             self.assertFalse(path.exists())
 
+    def test_cursor_companion_uses_google_first_aws_auth_and_clerk_retirement(self):
+        _, rule = fleet.companion_rule(Path("synthetic-home"))
+        self.assertIn("AWS authentication", rule)
+        self.assertIn("Google sign-in first", rule)
+        self.assertIn("Microsoft", rule)
+        self.assertIn("only for migration and retirement", rule)
+        self.assertNotIn("Use Clerk for personal application", rule)
+
     def test_cursor_companion_matches_canonical_policy_and_preserves_other_rules(self):
         with tempfile.TemporaryDirectory() as temp:
             home = Path(temp)
