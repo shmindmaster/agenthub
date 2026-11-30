@@ -61,7 +61,7 @@ When a real audition is useful and authorized:
 2. Offer at most **two or three** eligible contrasting voices, including the recommended default.
 3. Quote the actual estimated audition spend and obtain any required approval **before** paid synthesis.
 4. Generate through the governed adapters; save the exact voice/provider/settings, passage, costs and audio artifacts in the external job workspace.
-5. Present actual playable previews with meaningful names; if audio cannot be played or audition approval is unavailable, present an explicit limitation, not a fabricated opinion of the voices.
+5. Present actual playable previews with meaningful names; if audio cannot be played or audition approval is unavailable, say so rather than inventing an opinion of the voices.
 6. Save the approved choice for the current film/series and regenerate only changed or rejected segments.
 
 A requested cloned voice does not bypass existing private consent, account, spend or scope rules. Clones are for ABACare films, or a job where the owner asks for one. Before any generation, name the owning entity and read its live balance; use the provider with the most usable credit for that entity. Do not automatically audition a full provider roster on every film.
@@ -81,7 +81,7 @@ Infer the appropriate remote worker from current private compute guidance: Dayto
 - **Professional (default):** authentic legible picture, reliable product action, clear narration, consistent design, accessible captions sidecar and strong review.
 - **Premium:** richer treatment, acting, sound design, generated context or additional directed takes only where the viewer outcome and authorized spend justify them.
 
-The tiers set creative expectations; they do not authorize unavailable providers or bypass screenplay, cost, truth, picture, accessibility, or final review gates.
+The tiers set creative expectations; they do not authorize unavailable providers or bypass screenplay, cost, picture, accessibility, or final review gates.
 
 ## Examples of minimal responses
 

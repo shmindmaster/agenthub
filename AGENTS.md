@@ -47,7 +47,7 @@ pwsh -NoProfile -File .\scripts\Sync-AgentHub.ps1 -Apply -Validate   # deploy ma
 
 ## Tracker
 
-Use the [AgentHub — Portfolio Engineering & Knowledge project](https://linear.app/abacare/project/agenthub-portfolio-engineering-and-knowledge-a780cf63463d) in ABACARE's Shared Platform team for project-wide work. Claim the relevant issue with `agent:<host>` before editing. Git holds code, configuration and docs. Linear holds scope, claims and dependencies. Drift detection and validation remain the correctness authority. Complex multi-session work may add `docs/plans/active/` that references issue IDs.
+Project scope is tracked in the maintainer's private Linear workspace; anything that concerns the public code goes to **GitHub Issues** on this repository, which is the only tracker a contributor can see. Claim work with `agent:<host>` before editing. Git holds code, configuration and docs. Drift detection and validation remain the correctness authority. Complex multi-session work may add `docs/plans/active/` that references issue IDs.
 
 ## Definition of done
 

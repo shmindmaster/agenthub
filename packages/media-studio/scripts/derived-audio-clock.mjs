@@ -64,5 +64,5 @@ export function readDerivedAudioClock(root, manifest, bindings) {
 }
 export function measureDerivedAudioClock(clock,cueWords,maxMs=40) {
   const result = measureWordSync(clock.report,cueWords,{takeSha256:clock.sourceAudioSha256,scriptSha256:clock.scriptSha256,allowAsrAnchored:true},maxMs);
-  return {...result,method:'asr-anchored-identity-pcm-on-encoded',sourceAudioSha256:clock.sourceAudioSha256,pcmSha256:clock.pcmSha256,pcmSampleRate:clock.pcmSampleRate,pcmSamples:clock.pcmSamples,limitations:['ASR anchored, not forced alignment','80 ms source grid and precision-limited words retain their original uncertainty','Exact complete canonical mono PCM identity permits no edits, drift, padding, truncation or offset','Mono sample-rate normalization verifies the ASR representation, not multichannel or full-band audio fidelity','Independent final-file content and audiovisual review remain required']};
+  return {...result,method:'asr-anchored-identity-pcm-on-encoded',sourceAudioSha256:clock.sourceAudioSha256,pcmSha256:clock.pcmSha256,pcmSampleRate:clock.pcmSampleRate,pcmSamples:clock.pcmSamples};
 }

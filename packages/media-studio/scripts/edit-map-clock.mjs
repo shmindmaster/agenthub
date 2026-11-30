@@ -106,14 +106,13 @@ export function verifyEditMap(root, mapPath, candidate) {
     // Always compare the final native frame separately: 2fps can omit a tail.
     const tail=file=>run('ffmpeg',['-nostdin','-v','error','-threads','1','-filter_threads','1','-sseof','-1','-i',file,'-an','-vf','scale=400:250,reverse,select=eq(n\\,0)','-frames:v','1','-threads:v','1','-pix_fmt','gray','-f','rawvideo','-']);
     picture.tail=compareFrames(tail(original),tail(candidate));
-    picture.limitations=['2fps sampled lossy luma correspondence plus final native frame; not continuous visual review'];
   }
   // Inputs remain immutable across expensive decoding.
   for(const ref of [map.source.candidate,map.source.alignment,map.source.script,map.candidate])bound(root,ref);
   return {schema:'media-studio/verified-edit-map/1',generator:'media-studio/validate-edit-map',ok:true,errors:[],candidate:{path:resolve(candidate),sha256:sha(candidate),bytes:statSync(candidate).size},
     inputs:{editMap:{path:mapPath,sha256:sha(mapPath)},sourceCandidate:map.source.candidate,sourceAlignment:map.source.alignment,script:map.source.script},
     thresholds:{minPcmCorrelation:.98,maxPcmRelativeRmsError:.15,maxQuietRmsError:.001,maxFrameMAE:3,maxFrameP99AbsoluteError:16},
-    pcm,picture,mapped,limitations:['No new forced alignment; source80ms uncertainty retained','Declared mutes can alter source word intervals; independent final-file content review remains mandatory']};
+    pcm,picture,mapped};
 }
 export function readVerifiedMap(root, report, bindings) {
   if(report?.schema!=='media-studio/verified-edit-map/1'||report.generator!=='media-studio/validate-edit-map'||report.ok!==true||report.errors?.length!==0)throw Error('requires canonical verified edit map');

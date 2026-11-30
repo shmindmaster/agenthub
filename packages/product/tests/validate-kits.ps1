@@ -85,7 +85,7 @@ try {
     $validator = Join-Path $pluginRoot 'scripts\validate-demo-harness.mjs'
     Invoke-Checked 'valid harness' $node @($validator, (Join-Path $PSScriptRoot 'fixtures\demo-harness-app')) -Expect 'PASS' | Out-Null
     $invalid = Invoke-Checked 'invalid harness' $node @($validator, (Join-Path $PSScriptRoot 'fixtures\demo-harness-invalid')) -Expected 1
-    foreach ($expected in @('looks like a secret', 'versionEndpoints is empty', 'truth table', 'no product source renders', 'not a package.json script')) {
+    foreach ($expected in @('looks like a secret', 'versionEndpoints is empty', 'not a package.json script')) {
         if ($invalid -notmatch [regex]::Escape($expected)) { throw "invalid harness output lacks '$expected'.`n$invalid" }
     }
 

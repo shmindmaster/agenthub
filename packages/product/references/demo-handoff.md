@@ -45,8 +45,7 @@ Use these headings, in order:
 6. Persona and permissions
 7. Hero moments: one per workflow, plus the causal chain from config to action to visible response to result, in one session
 8. Remaining rough edges: `capture-fixable` with the exact treatment, and any `product-fix-required`
-9. Limitations and confidence
-10. Video handoff decision
+9. Video handoff decision
 
 ## JSON handoff
 
@@ -64,17 +63,16 @@ Use these headings, in order:
 
 `media-studio` consumes this handoff and fails closed on a stale revision, a missing criterion or an open `product-fix-required` defect.
 
-## Consulting proof handoff
+## Consulting handoff
 
 For a consulting-demo, add the viewer's business question and three complementary
-proof moments in one workflow (updates need only their relevant proof). For each,
-record source/integration status, actor, object, action, expected visible response,
-result and limitations. Distinguish a file import, demonstrated adapter and proposed
-interface. Record implementation state, data type, AI execution mode and business
-validation independently. Include discovery references only when attributable;
-synthetic success does not establish customer adoption, ROI or priority.
+moments in one workflow (updates need only their relevant moment). For each,
+record the integration, actor, object, action, expected visible response,
+result and the best way to show it.
+This handoff is internal. Nothing in it is narrated or captioned: films show the
+best way to use the product.
 
-Keep these in the existing handoff, not another evidence manifest. The eleven
+Keep these in the existing handoff. The eleven
 readiness criteria and open-product-defect block still apply. Media Studio reads
 product repositories; product code, fixtures and engineering defects remain owned
 by product work. It must not alter the application to make a recording succeed.

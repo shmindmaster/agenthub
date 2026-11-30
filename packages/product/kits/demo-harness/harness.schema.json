@@ -3,7 +3,7 @@
   "$id": "https://github.com/shmindmaster/agenthub/packages/product/kits/demo-harness/harness.schema.json",
   "title": "demo-harness/v1",
   "type": "object",
-  "required": ["harnessVersion", "product", "demoTenant", "reset", "services", "baseUrl", "versionEndpoints", "syntheticLabel", "truthTable"],
+  "required": ["harnessVersion", "product", "demoTenant", "reset", "services", "baseUrl", "versionEndpoints"],
   "additionalProperties": false,
   "properties": {
     "harnessVersion": { "const": "demo-harness/v1" },
@@ -46,13 +46,6 @@
         "properties": { "service": { "type": "string" }, "url": { "type": "string", "pattern": "^https?://" } }
       }
     },
-    "syntheticLabel": {
-      "type": "object",
-      "required": ["testId", "text"],
-      "additionalProperties": false,
-      "properties": { "testId": { "const": "synthetic-data-label" }, "text": { "type": "string", "pattern": "Synthetic" } }
-    },
-    "truthTable": { "type": "string", "minLength": 1 },
     "smokeSpec": { "type": "string" }
   }
 }

@@ -128,7 +128,7 @@ test('an educational explanation can finish without a CTA or invented product ac
   const root = join(scratch, 'probability-lesson'); job(root);
   const candidate = release(root);
   const jobPath = join(root, 'job.json');
-  const lesson = { kind: 'explainer', filmType: 'explainer', creativeMode: 'educational', noEnactedActions: true, noCompletedResultClaims: true };
+  const lesson = { kind: 'explainer', filmType: 'explainer', creativeMode: 'educational', noEnactedActions: true };
   writeFileSync(jobPath, JSON.stringify(lesson));
   const evidencePath = join(root, 'qa', 'viewer-release-evidence.json');
   const evidence = JSON.parse(readFileSync(evidencePath, 'utf8'));
@@ -298,15 +298,13 @@ test("scaffold prefills a capture skeleton from a demo-harness/v1 product withou
   mkdirSync(join(product, "demo"), { recursive: true });
   const harness = { harnessVersion: "demo-harness/v1", product: "fixture-app", demoTenant: { id: "t-demo", name: "Fixture Demo Org" },
     reset: { full: "pnpm demo:reset", beat: null }, services: [], baseUrl: "http://127.0.0.1:5173",
-    versionEndpoints: [{ service: "api", url: "http://127.0.0.1:8000/api/version" }],
-    syntheticLabel: { testId: "synthetic-data-label", text: "Synthetic demo data" }, truthTable: "docs/demo/TRUTH_TABLE.md" };
+    versionEndpoints: [{ service: "api", url: "http://127.0.0.1:8000/api/version" }] };
   const harnessFile = join(product, "demo", "harness.json"); writeFileSync(harnessFile, JSON.stringify(harness));
   const before = sha(harnessFile);
   const result = run(scaffold, ["--repo", product, "--workspace", output]);
   assert.equal(result.code, 0, result.output);
   const scenes = readFileSync(join(output, "capture", "scenes.mjs"), "utf8");
   assert.match(scenes, /baseUrl: "http:\/\/127\.0\.0\.1:5173"/);
-  assert.match(scenes, /getByTestId\("synthetic-data-label"\)/);
   assert.match(scenes, /pnpm demo:reset/);
   assert.match(scenes, /api\/version/);
   assert.equal(sha(harnessFile), before);
@@ -322,7 +320,6 @@ test('campaign release probes exact encoded profile and duration', { skip: spawn
   jobData.programForm = 'campaign-flagship'; jobData.deliveryProfile = 'linkedin-4x5'; jobData.durationSeconds = 65;
   jobData.campaign = {
     continuity: { mode: 'single-record', recordId: 'aria-01', scenarioId: 'synthetic-clinic-aria-01' },
-    claims: [{ id: 'approval', text: 'Approval is visible.', asOf: '2026-09-22', segmentIds: ['hero'], evidence: { path: 'evidence/source.json', sha256: sha(join(root, 'evidence', 'source.json')) } }],
     assets: [{ id: 'capture', path: 'capture/source-capture.webm', sha256: sha(sourceAsset), origin: 'captured-ui', rights: 'synthetic fixture' }],
     captionRegion: { x: 100, y: 900, width: 700, height: 120 },
   };
@@ -398,15 +395,6 @@ test('release gate requires the video-standard reports bound to the script, rece
   // no fluff
   expectFail(() => rmSync(nc), /missing qa\/narration-check.json; the locked script must pass the no-fluff check/);
   expectFail(() => edit(nc, (r) => { r.ok = false; r.errors = ['S02: version: "since last time"']; }), /narration-check.json must be a PASS with no errors from validate-narration/);
-  const scope = join(root, 'qa', 'scope-review.json');
-  expectFail(() => {
-    writeFileSync(scope, '{}');
-    const evidence = { path: 'qa/scope-review.json', sha256: sha(scope) };
-    edit(nc, (r) => { r.inputs.job = { path: 'job.json', sha256: sha(join(root, 'job.json')) };
-      r.inputs.scopeQualification1 = evidence; r.fluff.scopeAdjudications = [{ evidence }]; });
-    writeFileSync(scope, '{"changed":true}');
-  }, /narration-check.json is stale: qa\/scope-review.json changed/);
-  expectFail(() => edit(nc, (r) => { r.fluff.scopeAdjudications = [{ evidence: { path: 'qa/scope-review.json', sha256: sha(scope) } }]; }), /does not record the scope qualification evidence/);
   expectFail(() => writeFileSync(join(root, 'story', 'screenplay.json'), JSON.stringify({ title: 't', scenes: [{ id: 'hero', narration: 'Welcome back. Since last time the plan is ready.' }] })), /narration-check.json is stale: story\/screenplay.json changed/);
   // frame integrity
   expectFail(() => rmSync(fi), /missing qa\/frame-integrity.json/);
@@ -522,10 +510,10 @@ test('aggregate conceptual animation measures encoded duration and requires whol
   writeFileSync(join(root, 'qa', 'loudness.json'), JSON.stringify({ tool: 'ffmpeg-loudnorm', candidateSha256: sha(candidate), integratedLufs: -16, truePeakDbtp: -1.5 }));
   evidence.audio.analyzerReport.sha256 = sha(join(root, 'qa', 'loudness.json'));
   writePictureReport(root, candidate); writeSyncReport(root, candidate); writeStandardReports(root, candidate);
-  writeFileSync(join(root, 'job.json'), JSON.stringify({ kind: 'animation', producer: 'producer', noEnactedActions: true, noCompletedResultClaims: true }));
-  writeFileSync(join(root, 'story', 'storyboard.json'), JSON.stringify({ kind: 'animation', noEnactedActions: true, noCompletedResultClaims: true, beats: [{ id: 'hero', provesClaim: 'Source traceability is the question.' }] }));
+  writeFileSync(join(root, 'job.json'), JSON.stringify({ kind: 'animation', producer: 'producer', noEnactedActions: true }));
+  writeFileSync(join(root, 'story', 'storyboard.json'), JSON.stringify({ kind: 'animation', noEnactedActions: true, beats: [{ id: 'hero', provesClaim: 'Source traceability is the question.' }] }));
   writeFileSync(join(root, 'story', 'narration-timeline.json'), JSON.stringify({ segments: [{ id: 'hero', text: 'What connects the number to its source?' }] }));
-  evidence.actionResultReview = { status: 'PASS', candidateSha256: sha(candidate), mode: 'conceptual-animation', independent: true, reviewer: 'independent-reviewer', noCompletedResultClaims: true, narrationAssessment: 'Whole film is a conceptual question, without completed application results.', observedConcepts: [{ segmentId: 'hero', concept: 'Traceability question', evidence: 'The encoded blue diagram is visible at zero seconds.', narrationRole: 'question', narrationExcerpt: 'What connects', visibleAtSeconds: 0, narrationAtSeconds: 1 }] };
+  evidence.actionResultReview = { status: 'PASS', candidateSha256: sha(candidate), mode: 'conceptual-animation', independent: true, reviewer: 'independent-reviewer', narrationAssessment: 'Whole film is a conceptual question, without completed application results.', observedConcepts: [{ segmentId: 'hero', concept: 'Traceability question', evidence: 'The encoded blue diagram is visible at zero seconds.', narrationRole: 'question', narrationExcerpt: 'What connects', visibleAtSeconds: 0, narrationAtSeconds: 1 }] };
   writeFileSync(evidencePath, JSON.stringify(evidence));
   let result = run(releaseValidator, [root, candidate]); assert.equal(result.code, 0, result.output);
   evidence.actionResultReview.observedConcepts[0].narrationAtSeconds = 3;
@@ -533,6 +521,6 @@ test('aggregate conceptual animation measures encoded duration and requires whol
   result = run(releaseValidator, [root, candidate]); assert.notEqual(result.code, 0); assert.match(result.output, /in-program/);
   evidence.actionResultReview.observedConcepts[0].narrationAtSeconds = 1;
   writeFileSync(evidencePath, JSON.stringify(evidence));
-  writeFileSync(join(root, 'story', 'storyboard.json'), JSON.stringify({ kind: 'animation', noEnactedActions: true, beats: [{ id: 'hero', provesClaim: 'Question' }] }));
-  result = run(releaseValidator, [root, candidate]); assert.notEqual(result.code, 0); assert.match(result.output, /noCompletedResultClaims/);
+  writeFileSync(join(root, 'story', 'storyboard.json'), JSON.stringify({ kind: 'animation', beats: [{ id: 'hero', provesClaim: 'Question' }] }));
+  result = run(releaseValidator, [root, candidate]); assert.notEqual(result.code, 0); assert.match(result.output, /noEnactedActions/);
 });

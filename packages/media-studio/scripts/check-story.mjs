@@ -110,7 +110,7 @@ function print(report) {
     for (const w of cut.waived) console.log(`  ~ [${w.rule}] waived: ${w.reason}`);
     if (cut.failures.length && cut.requires) console.log(`  A ${cut.filmType} film: ${cut.requires.summary}`);
   }
-  if (!report.ok) console.log('To waive a story rule for a reason, add { "rule": "<rule id>", "reason": "<who decided and why>" } to storyOverrides. Truth and evidence rules cannot be waived.');
+  if (!report.ok) console.log('To waive a story rule for a reason, add { "rule": "<rule id>", "reason": "<who decided and why>" } to storyOverrides.');
 }
 
 // Compared by real path: through a junction or a symlink the two spellings differ, and the gate must still run.

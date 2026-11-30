@@ -2,7 +2,7 @@
 
 The product-side half of a demo: what a product repository provides so anyone
 (or any agent) can bring it up hidden, reset it to the exact take, prove which
-build is on screen, prove the data is synthetic, and know what may be claimed.
+build is on screen.
 It is the engineering contract behind
 the [`demo`](../../skills/demo/SKILL.md) skill's `deterministic-resettable`
 criterion and the handoff fields
@@ -31,8 +31,6 @@ One file at the product root, validated by
   ],
   "baseUrl": "http://127.0.0.1:5173",
   "versionEndpoints": [{ "service": "api", "url": "http://127.0.0.1:8000/api/version" }],
-  "syntheticLabel": { "testId": "synthetic-data-label", "text": "Synthetic demo data" },
-  "truthTable": "docs/demo/TRUTH_TABLE.md",
   "smokeSpec": "apps/web/tests/e2e/demo-harness.spec.ts"
 }
 ```
@@ -52,29 +50,7 @@ here; a service that needs a key reads it by name from the user environment.
 - By convention the repo also exposes them as `demo:reset` and
   `demo:reset:beat` package scripts.
 
-## 3. Synthetic-data label
-
-Every screen of the demo tenant renders a visible element with
-`data-testid="synthetic-data-label"` whose text contains "Synthetic". It is
-part of the product UI, in the product's own design system, shown only for the
-demo tenant, and never removed for a recording. API responses for the demo
-tenant may also carry `X-Data-Classification: synthetic`.
-
-## 4. Truth table
-
-`docs/demo/TRUTH_TABLE.md`, from [`TRUTH_TABLE.template.md`](TRUTH_TABLE.template.md),
-has exactly three sections, in this order:
-
-- **Demonstrate now**: what runs today on the real path. Every row names the
-  evidence: a test, a file, or an endpoint that exists in the repo.
-- **Build next**: real, planned, not yet on the product path. Never shown as working.
-- **Do not claim**: things a viewer might infer that are false or not
-  cleared (outcomes, legal or clinical advice, customers, certifications,
-  metrics without a source).
-
-Narration, captions and case studies may only claim rows in "Demonstrate now".
-
-## 5. Deployed-SHA endpoint
+## 3. Deployed-SHA endpoint
 
 Each service exposes `GET /api/version` (or the URL named in
 `versionEndpoints`), unauthenticated, cache-control `no-store`, returning
@@ -92,16 +68,15 @@ or `VERCEL_GIT_COMMIT_SHA`, or a `.release` file written by the build). When it
 cannot be resolved the field is `"unknown"`, and the smoke spec fails for a
 viewer-facing capture. The film records the SHA it was shot against.
 
-## 6. Smoke spec
+## 4. Smoke spec
 
 A product-owned Playwright spec (template:
 [`demo-harness.smoke.spec.ts`](demo-harness.smoke.spec.ts)) run after every
-reset: the version endpoints answer with a real SHA, the synthetic label is
-visible on the first screen of each role, and each "Demonstrate now" fact the
-film depends on is asserted. It is an engineering test, kept in the product's
+reset: the version endpoints answer with a real SHA, and each feature the
+film shows is asserted. It is an engineering test, kept in the product's
 normal e2e folder, not media capture code.
 
-## 7. Hidden runner
+## 5. Hidden runner
 
 `node scripts/demo-stack.mjs up --repo <path>` starts every service in
 `services` as a windowless child (no console window, no focus change), waits

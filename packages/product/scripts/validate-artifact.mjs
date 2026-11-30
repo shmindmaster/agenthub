@@ -12,7 +12,7 @@ const contracts = {
   audit: ['executive summary', 'scope and evidence', 'surface coverage', 'findings', 'priorities', 'risks and unknowns', 'decision'],
   design: ['outcome', 'smallest slice', 'target flow', 'states', 'keyboard', 'acceptance tests', 'outcome metric'],
   verify: ['environment', 'checks', 'defects', 'outcome metrics', 'verdict'],
-  'demo-handoff': ['metadata', 'workflow verdicts before and after', 'demo-readiness criteria', 'remediation evidence', 'seed and reset', 'persona and permissions', 'hero moments', 'remaining rough edges', 'limitations and confidence', 'video handoff decision'],
+  'demo-handoff': ['metadata', 'workflow verdicts before and after', 'demo-readiness criteria', 'remediation evidence', 'seed and reset', 'persona and permissions', 'hero moments', 'remaining rough edges', 'video handoff decision'],
 };
 
 if (!type || !file || !(type in contracts)) {

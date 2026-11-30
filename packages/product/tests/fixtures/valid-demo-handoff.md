@@ -30,10 +30,6 @@ The isolated exception reveal.
 
 None that affect capture or truth.
 
-# Limitations and confidence
-
-Synthetic environment; high confidence for the assessed revision.
-
 # Video handoff decision
 
 PROCEED.

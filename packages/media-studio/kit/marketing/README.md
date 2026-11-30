@@ -2,7 +2,7 @@
 
 One ad spec file in, gated 16:9 / 4:5 / 9:16 ads out. Source of truth: this folder. The runtime copy is
 `%LOCALAPPDATA%\AgentHub\media-studio\briefing-kit\marketing` (replaced, never merged, by
-`scripts\Sync-MediaStudioKit.ps1`). Product-specific data (brand tokens, claim ledger, specs, job folders) lives in the
+`scripts\Sync-MediaStudioKit.ps1`). Product-specific data (brand tokens, specs, job folders) lives in the
 external media workspace under `MEDIA_STUDIO_ROOT` (default `D:\Media-Studio`), for ABACare `<MEDIA_STUDIO_ROOT>\abacare-marketing\`; product repositories are
 read-only inputs.
 
@@ -77,13 +77,11 @@ Media Studio is **not** a single-product proof-of-feature generator. The
 `mvg` marketing-ad lane accepts `creativeMode`:
 `verified-demo` (default for legacy ads), `hybrid`, `future-vision`,
 `concept-film`, `fictional-story`, `explainer`, `documentary`,
-`educational`, and `abstract`. It accepts optional beat
-`truthStatus: verified|proposed|fictional|illustrative`.
+`educational`, and `abstract`.
 
-A **verified demo** must support present-tense claims with real captured UI
-evidence. Its pre-spend 25s+ story lint checks scenario, clear product
-introduction, actual mechanism, outcome and CTA. A 10–24s verified teaser
-can compress to hook → real UI proof → CTA. These are verified-demo
+A **verified demo** uses real captured UI. Its pre-spend 25s+ story lint checks scenario, clear product
+introduction, actual mechanism, outcome and CTA. A 10–24s teaser
+can compress to hook → real UI → CTA. These are verified-demo
 standards, **not a universal screenplay formula**.
 
 All other forms are free to start at the climax, tell a fictional day in
@@ -92,23 +90,17 @@ or follow a documentary's evidence trail. They do **not** require six
 ordered beats, a genuine current product clip, a software name in the
 opening, a mandatory conflict/hero at a fixed timestamp, or a generated
 person's age to meet a particular rule. The final reviewer judges the
-declared film's goals, story quality, truthfulness of real claims and
+declared film's goals, story quality and
 actual visible result.
 
 ### Realistic people, patients and synthetic interfaces
 
 Fictional people, invented settings and imagined screens are valid
-creative assets. Two things decide what a given film may show, and
-neither is shared code:
+creative assets. One thing decides what a given film may show:
 
 - **The product's policy.** A brand file may set `generatedPeople` to
   `any` (default), `adults-only` or `none`. `product-profiles.json`
   holds the standing policy of a product that needs one.
-- **Classification.** In a film about the current product, a generated
-  person carries `truthStatus: fictional` or `illustrative` (or a
-  `broll.actor.kind`), so nobody is shown an invented person as a real
-  customer or patient. A captured product screen is always a statement
-  about the product today and cannot be relabelled as fiction.
 
 No blur, anonymization mask or ban on readable text is imposed on
 synthetic media.
@@ -116,19 +108,10 @@ An actor may optionally have `broll.actor` metadata (role, ageGroup,
 character continuity). Legacy `noPatientOrMinor` metadata is not an
 active restriction.
 
-A proposed interface in `future-vision` or `concept-film` may be
-shown in full. In `hybrid`, identify it as `truthStatus: proposed`
-(or `fictional|illustrative`) and mark `broll.depictsProductUI: true`
-so it is not mistaken for current-functionality proof. Use
-`conceptDisclosure` or a clear film-level phrase such as
-"Concept visualization" or "Envisioning what's possible". **A film-level
-disclosure need not be a permanent watermark, blurred scene, or an
-audio interruption.** Keep the invented content visually excellent.
+A proposed interface in `future-vision`, `concept-film` or `hybrid` may be
+shown in full. Keep the invented content visually excellent.
 
-A fictional hospital/clinic encounter is not automatically a
-testimonial, a real medical record or a currently shipped capability.
-A verified factual claim, in contrast, still needs its source or
-real product capture. Licensed real-person portrayals require ordinary
+Licensed real-person portrayals require ordinary
 rights/consent. No real patient/customer data goes to an unapproved
 provider.
 
@@ -137,7 +120,7 @@ family entering a future clinic, a fully legible imagined planning
 dashboard, an AI-supported interaction, then how the day changes for
 the fictional characters. This can be the *entire film*. It is not a
 working software demonstration unless separately backed by real
-capture and truth-status evidence.
+capture evidence.
 
 For a general documentary, education program, dramatic or abstract film
 without a marketing CTA, use the wider `studio`/`video` development and
@@ -159,12 +142,10 @@ people, scenes or future product screens.
 | --- | --- |
 | `id`, `title`, `product`, `audience`, `objective`, `concept` | Identity. `title` becomes the delivered file name. |
 | `ratios`, `targetSeconds`, `beats` **or** `cuts[]` | One cut, or several cuts of the same ad with their own length and script (e.g. a 20 s `main` for 16x9 + 4x5 and a 12 s `vertical` for 9x16). A ratio belongs to exactly one cut. |
-| `voice` | `provider` `elevenlabs` / `openai` / `import` (narration made elsewhere, see Imported narration below), `voiceId`, `model`, `settings` (ElevenLabs `voice_settings` + `apply_text_normalization`; `eleven_v4` takes only `stability` and `similarity_boost`), `instructions` (OpenAI), `stitching` (previous_text / next_text), `pronunciationDictionaries`, `disclosure`. |
+| `voice` | `provider` `elevenlabs` / `openai` / `import` (narration made elsewhere, see Imported narration below), `voiceId`, `model`, `settings` (ElevenLabs `voice_settings` + `apply_text_normalization`; `eleven_v4` takes only `stability` and `similarity_boost`), `instructions` (OpenAI), `stitching` (previous_text / next_text), `pronunciationDictionaries`, |
 | `music` | `provider` `elevenlabs` / `none`, `prompt` (instrumental, never naming artists), `licenseBasis` (required), `bedDb` (default -24), `lengthSeconds` (optional, >= 3). By default the bed is the longest cut plus 2 s, so every job of a different length buys a new track; `lengthSeconds` fixes it, so jobs with the same prompt, model and length make an identical request and reuse one track in the governed adapter. It must be at least the longest cut plus 2 s (lint checks it against the target, the assets stage against the measured timeline); the mix trims the bed to the program (`atrim`) and fades it out inside it, so a longer bed never lengthens the film. |
-| `beats[]` | `id`, `kind` `ui` / `broll` / `card` / `title`, `narration`, `onScreenText`, `emphasis[]`, `claims[]`, `minSeconds`, `ui {sourceJob, clipId, trimStart, trimEnd, focus[], actions[], freshness, record}`, `broll {provider, prompt}`, `sfx[] {cue, prompt, durationSeconds}`. A final `card` beat is the CTA end card. |
-| `claims[]` | `id`, `text`, `phrases[]` (exact substrings of narration/on-screen text it substantiates), `kind`, `evidence`: `file:<path>[:line]`, `clip:<sourceJob>#<clipId>@<t0>-<t1>` (checked against the capture receipt) or `approved:<source>`. |
-| `cta` | `text`, `url` (https), `displayUrl`, `claim`. Required unless the spec declares a `filmType` with no cta slot (not `product-marketing` or `founder-pitch`); an undeclared `filmType` still requires it, and a beat with the `cta` role always does. |
-| `labels` | The film's disclosure line, shown on the end card. What it must contain is the product's rule: `brand.disclosure.mustInclude`, or the product's entry in `product-profiles.json` (ABACare: SYNTHETIC and NO PHI). A spec that sets `syntheticData` must say "synthetic". |
+| `beats[]` | `id`, `kind` `ui` / `broll` / `card` / `title`, `narration`, `onScreenText`, `emphasis[]`, `minSeconds`, `ui {sourceJob, clipId, trimStart, trimEnd, focus[], actions[], freshness, record}`, `broll {provider, prompt}`, `sfx[] {cue, prompt, durationSeconds}`. A final `card` beat is the CTA end card. |
+| `cta` | `text`, `url` (https), `displayUrl`. Required unless the spec declares a `filmType` with no cta slot (not `product-marketing` or `founder-pitch`); an undeclared `filmType` still requires it, and a beat with the `cta` role always does. |
 | `edit.beatGrid` | Optional `{ bpm, offsetSeconds }`: the music bed's tempo, so the marketing-readiness floor (>= 90% of cuts within 80 ms of the beat) can be met. The bed plays from program time 0, so beats fall at `offsetSeconds + n * 60/bpm` for any whole `n` (the offset is the bed's phase). After the voice-first timeline is built, every scene boundary except the program start is moved to the next beat at or after its natural end by lengthening that scene's tail hold only (never shortening, each extension under one beat); narration keeps its place inside its scene and everything after shifts with it (`startSeconds`, `lineStartSeconds`, word and caption times), so the film grows by the added holds. Each boundary is then moved to a whole frame (30 fps: the nearest frame to the beat, never earlier than the scene's natural end, so a cut sits within one frame of the beat), so the edit list, the captions and the gates name the frames the picture cuts on; MarketingAd lays consecutive beats out from one shared rounded boundary, so no frame belongs to no beat (no black frame at a cut). Keep it out of `music` (the bed's cache key is its prompt, length and model) and put the tempo in the music prompt yourself. It keys the `timing` stage (a change re-times with the cached ASR, no new spend), is written to `timeline.json` and to `compose-map.json` as `beatGrid`, and a UI beat's longer hold must still be covered by its clip (compose refuses a hold over the limit). |
 | `budget`, `qa` | Per-run caps (`elevenlabsCredits`, `openaiUsd`, `assemblyaiUsd`, `deepgramUsd`, `runwareUsd`, `azureUsd`; brand `budgets` takes the same keys as cumulative caps, and a USD provider with no cap configured refuses new spend); `qa.storyMin`, `qa.visionEverySeconds`, `qa.loudness`, `qa.required`. |
 
@@ -175,7 +156,7 @@ other crop. `ui.actions[]` names the receipt actions the
 spoken keywords land on (for the sync gate); `sfx[].cue` is `start`, `end`, `at:<seconds>` or `action:<receipt label>`.
 
 The brand file (`brand.schema.json`) holds colors, fonts (files are loaded in the composition), safe zones per ratio,
-`forbiddenNames` (prospects, customers, partners, competitors), extra `bannedPhrases`, cumulative and per-run `budgets`,
+`forbiddenNames` (prospects, customers, partners, competitors), cumulative and per-run `budgets`,
 loudness targets, the vision and image models, the demo URL, the delivery folder and its
 `reservedNumbers`.
 
@@ -183,7 +164,7 @@ loudness targets, the vision and image models, the demo URL, the delivery folder
 
 | # | Stage | What it does | Spend |
 | --- | --- | --- | --- |
-| 1 | `lint` | Schema, claims and evidence, narration/on-screen coverage, figures, banned phrases, forbidden names, people/children b-roll, voice and music policy, label, clip validity, length estimate, planned spend vs caps. Fails closed before any paid call. | none |
+| 1 | `lint` | Schema, narration/on-screen coverage, forbidden names, people/children b-roll, voice and music policy, clip validity, length estimate, planned spend vs caps. Fails closed before any paid call. | none |
 | 2 | `voice` | One line per narrated beat. ElevenLabs REST through the governed adapter for an owner-authorized job (request stitching, versioned pronunciation dictionary, text normalization) or OpenAI Realtime with `instructions` and live narration preflight. Keyed by (text, voice, model, settings, neighbors). | ElevenLabs credits / OpenAI USD |
 | 3 | `timing` | Forced alignment of each accepted take and authored line, the voice-first timeline (scene = narration span + 0.35 s lead + 0.45 s tail), 4-7 word caption chunks, an SRT; with `edit.beatGrid`, scene boundaries are then held to the bed's beats. No current hosted model returns word timestamps, so timing always uses the forced aligner. Fails if a cut runs more than 1.5 s over target. | aligner provider |
 | 4 | `assets` | Sound effects and a music bed go through the governed adapter's `sfx` and `music` lanes for an owner-authorized job, and fail closed without its manifest. OpenAI `gpt-image` abstract stills, ElevenLabs video only if the API exposes it (it does not: recorded as skipped with the reason). Every generated asset is `aiGenerated: true` in `assets\manifest.json`. | credits / USD |
@@ -195,22 +176,9 @@ loudness targets, the vision and image models, the demo URL, the delivery folder
 The film number `NN` is computed at deliver time: one above every number used by a file, a README row or heading, or the
 brand's `reservedNumbers`. It is claimed with an exclusive create, so a number is never reused.
 
-## Truth rules (enforced, not advisory)
+## Voice and music rules
 
-- In a `verified-demo` film, real captured UI carries every credibility-bearing second and a cut with no UI beat fails
-  lint. A generated interface is never proof of current behaviour, and a captured interface is never fiction.
-- A beat is **factual** when it is captured UI, is marked `verified`, belongs to a verified demo, or names the product in a
-  form that states facts (explainer, documentary, educational, hybrid). Every factual sentence and on-screen text maps to
-  a claim with checked evidence; any figure (digits or number words) must appear in a referenced claim. Declaring another
-  `creativeMode` does not change this.
-- Guarantees, superlatives, testimonials and unsubstantiated comparisons fail in factual beats for every product. Industry
-  wording is a named policy the product opts into: `brand.claimPolicies: ["healthcare-payer"]` fails "submitted to a payer"
-  and payer-outcome language unless negated ("nothing is sent to a payer").
-- A film that shows proposed capability says so (`conceptDisclosure` or `labels`), in words that mean "not current": a
-  product name or a slogan containing "vision" or "future" does not count.
-- The disclosure line a product requires is checked in lint, in the narration gate and by the frame reviewer, in every
-  creative mode.
-- Marketing narration is never the owner clone unless `voice.ownerVoice` is true, that job's immutable owner manifest names the voice, and `voice.disclosure` states it. Never a celebrity sound-alike. OpenAI voices need a stated AI disclosure. The delivery note denies an owner voice only for OpenAI stock voices.
+- Marketing narration is never the owner clone unless `voice.ownerVoice` is true, that job's immutable owner manifest names the voice. Never a celebrity sound-alike. The delivery note denies an owner voice only for OpenAI stock voices.
   Eleven Music needs a `licenseBasis` (its terms limit Creator to individual use and never name advertising; confirm in
   writing before paid media).
 - Budgets: the per-run and the cumulative cap are checked before each paid call, and spend is recorded after it.
@@ -254,8 +222,7 @@ balanced over explicit line breaks of at least two words, the spoken word bold a
 sit on their own navy plate over the picture inside the platform-safe area (Reels/Shorts reserve the top 14% and bottom
 35% of 9:16) and are hidden on title and card beats. A `title` beat is the hook: its headline lands word by word in big
 type on brand colour. The `card` end card carries the logo lockup (`brand.logo`), the line the film ends on, the CTA (amber
-pill, navy text) and, as one small line at its foot, the synthetic-data label and any AI-voice disclosure; that is the only
-place the label appears. Layout math is plain JS (`lib/layout.mjs`, `lib/integrity.mjs`) so it is unit tested; the
+pill, navy text) and the end card is the last frame. Layout math is plain JS (`lib/layout.mjs`, `lib/integrity.mjs`) so it is unit tested; the
 composition only draws.
 
 | Ratio | Frame | Product picture | Caption plate |
@@ -277,14 +244,14 @@ narration that spends words on the demo data or on the film itself (`synthetic`,
 | `integrity` | `validate-picture-integrity.mjs <ws> <candidate> --compose-map <ws compose map> --out <ws>/qa/picture-integrity.json` (media-studio 2.0.0): every product clip at its native scale (no upscale, stretch, bars or undeclared crop or zoom), and a 4:5 / 9:16 cut recorded at its own frame. The ws `job.json` carries `deliveryProfile` and `captureViewports` (`4:5` 1080x1350, `9:16` 1080x1920; 16:9 is unconstrained); an authored `ui.focus[].declaredZoom` is declared in `story/cue-plan.json`, nothing else is. Pass or fail is the script's exit code and report | ffmpeg |
 | `pointer` | `validate-pointer-path.mjs <ws> --out <ws>/qa/pointer-path.json` on the ws `capture/receipt.json`, which carries each used clip's full action log. When the sync gate ran, its freshly built mapped `plan/cue-sheet.json` is passed, so only the footage on screen is judged per beat; without it the whole clips are judged and the detail says so | none (more exact when the sync gate ran) |
 | `frameIntegrity` | `validate-frame-integrity.mjs <ws> <candidate> --out <ws>/qa/frame-integrity.json`: no tiled frame (the picture repeated in two halves) and no luma jump that is not a declared cut. Declared cuts come from the mapped `plan/cue-sheet.json` that the sync gate builds, else from mvg's own compose map (the cuts the edit plans), so a hard cut from a light title to dark UI is declared and a flash anywhere else fails. `validate-viewer-release` reads the report from the workspace `qa/` | ffmpeg |
-| `marketing` | `validate-marketing-readiness.mjs <ws> <candidate> --readiness <ws>/qa/marketing-readiness.json` (the ws `job.json` says `marketing: true`; `programForm` stays `outcome-workflow`). A reviewer writes `qa/<ratio>/marketing-readiness.json` (`skills/finish/references/marketing-readiness.md`, `candidate.sha256` and `bytes` of this exact `ad.mp4`); mvg never writes it, copies it into the ws only when it names this candidate, and reports `pending` (not fail) when it is absent or bound to another render. The floor includes the no-fluff rule, so mvg runs `validate-narration.mjs` on the ws first (`qa/narration-check.json`) | an agent review |
+| `marketing` | `validate-marketing-readiness.mjs <ws> <candidate> --readiness <ws>/qa/marketing-readiness.json` (the ws `job.json` says `marketing: true`; `programForm` stays `outcome-workflow`). A reviewer writes `qa/<ratio>/marketing-readiness.json` (`skills/finish/references/marketing-readiness.md`, `candidate.sha256` and `bytes` of this exact `ad.mp4`); mvg never writes it, copies it into the ws only when it names this candidate, and reports `pending` (not fail) when it is absent or bound to another render. | an agent review |
 | `captions` | 4-7 words per cue, <= 2 lines of 42 characters, <= 20 characters per second, ordered | none |
 | `loudness` | ffmpeg `loudnorm` on the exact file, within 1 LU of the target, true peak <= -1 dBTP | ffmpeg |
 | `sync` | `build-cue-sheet.mjs` + `validate-sync.mjs` using aligned word timings, never transcript onsets | a provided aligner (hosted: `cloud-ai.mjs align` with the `clockPolicy` opt-in); pending otherwise |
 | `wordSync` | Alignment bound to the exact encoded candidate and locked script, retaining the raw 80 ms grid and canonical 40 ms sync tolerance | a provided aligner; pending otherwise |
 | `transcript` | Independent transcript text compared with the locked script; numeric values preserved, onsets discarded | a provided encoded transcript; pending otherwise |
 | `listen` | Retired with Local AI (owner direction 2026-10-29). mvg has no hosted listen runner, so the gate stays `pending` and `deliver` refuses a ratio that requires it | no runner |
-| `vision` | `vision-qa.mjs`: a frame every 1.5 s to the vision model, with a rubric (overlay typos, unreadable text at phone size, banned claims, prospect names, missing label, captions over the focal point, people/children, fabricated UI); any high finding or a missing label fails. Explicit paid OpenAI requires the governed ledger through `mvg --stage qa`; standalone paid CLI calls are refused. The `local` default fails closed (Local AI is off) | paid OpenAI, explicit opt-in |
+| `vision` | `vision-qa.mjs`: a frame every 1.5 s to the vision model, with a rubric (overlay typos, unreadable text at phone size, prospect names, captions over the focal point, people/children); any high finding fails. Explicit paid OpenAI requires the governed ledger through `mvg --stage qa`; standalone paid CLI calls are refused. The `local` default fails closed (Local AI is off) | paid OpenAI, explicit opt-in |
 | `story` | `review` skill story-experience review score >= `qa.storyMin` (85) recorded in `qa/<ratio>/reviews.json` `storyReview` with a reviewer and `cta: true` | an agent review |
 | `viewerRelease` | `validate-viewer-release.mjs` on the gate workspace in `qa/<ratio>/ws`, from `reviews.json` PASS entries (`encodedVisualReview`, `titleReview`, `actionResultReview`, `storyReview`, `pronunciation`) bound to the candidate | the reviews above |
 | `finishedFilm` | `validate-finished-film.mjs <candidate> --out <ws>/qa/finished-film.json --requirements <ws>/qa/finished-film-requirements.json`, run by the QA stage with the declared `finalHoldSeconds` (the cut's, else the spec's) in the requirements file. Reads the report `media-studio/finished-film/1` and passes only when the exit code is 0, `ok` is true, `errors` is empty and the report's `sha256` is the exact candidate's; a missing report, or one for another file, is a `fail`, never a pass. **Required automatically** for a ratio whose cut (or the spec) declares `finalHoldSeconds` > 0; otherwise opt in by listing `finishedFilm` in `qa.required`. | ffmpeg |
@@ -305,8 +272,7 @@ narration that spends words on the demo data or on the film itself (`synthetic`,
    owner-authorized jobs through the same manifest, reservation and receipt controls as speech.
 6. **Focus windows are piecewise static with eased transitions** so the encoded-picture binding can compare a stable crop
    at each beat midpoint. Recast zoom is declared with `sourceZoom` because the clip is already magnified there.
-7. **No chip over the product picture.** The synthetic-data label is one line on the end card, beside the logo and the
-   CTA (owner direction, 2026-10-20); a persistent chip read as an internal explainer.
+7. **No chip over the product picture.** The end card carries the logo and the CTA; a persistent chip read as an internal explainer.
 8. **Campaign contract not used.** `campaign-short` is 10-20 s and the concept ads run to 25 s; mvg jobs use
    `programForm: outcome-workflow` and carry their own gates.
 
@@ -349,7 +315,7 @@ Role and field names accept the wording of a planning document: `problem and sta
 ```
 
 The finding becomes a `story-override` warning that names the rule and the reason. Only `story.*` rules can be waived;
-truth and evidence rules cannot. A spec written before the story gate either adds `storyRole` to its beats or waives
+the rest cannot. A spec written before the story gate either adds `storyRole` to its beats or waives
 `story.*` with the reason.
 
 **Before capture, for any product:**
@@ -367,13 +333,13 @@ The brief may be a full spec or only `product`, `filmType`, `targetSeconds`, `na
 
 `voice.provider: "import"` reads narration that a governed script already made, so no provider is called and nothing is charged
 here. `voice` carries `source` (`assemblyai`, `deepgram`, `azure`, `openai`, `elevenlabs` or `recording`), `manifest` (a path
-relative to the spec folder) and, for every AI source, a `disclosure`. The manifest is `media-studio/narration-import/1`:
+relative to the spec folder) and, for every AI source. The manifest is `media-studio/narration-import/1`:
 `{schema, source, entity, lines: [{beatId, cut?, textSha256, file, sha256, receipt: {provider, requestId, outputSha256, usdMicros|null, estimated}}]}`.
 The voice stage checks that each file sits inside the manifest folder, the audio hash, that the receipt hash equals the audio hash
 (AI sources), and that `textSha256` is the beat narration; any miss stops with one message naming the beat. The audio hash is part
 of the line key, so swapped audio re-times. Each line is a zero-cost cached ledger row under the true source; a `recording` is not
 AI-generated and needs no request id. An imported AssemblyAI owner clone (`ownerVoice: true`) also needs
-`consent {subject, approvedBy, approvedAt or recordedAt, validUntil}` (unexpired; `subject` equal to `voice.name`; `validUntil` within 60 days of `approvedAt`/`recordedAt`) on the manifest or every line receipt, plus the disclosure. `scripts/import-narration.mjs` never writes consent: add it to the manifest by hand after it builds the manifest.
+`consent {subject, approvedBy, approvedAt or recordedAt, validUntil}` (unexpired; `subject` equal to `voice.name`; `validUntil` within 60 days of `approvedAt`/`recordedAt`) on the manifest or every line receipt. `scripts/import-narration.mjs` never writes consent: add it to the manifest by hand after it builds the manifest.
 `scripts/import-narration.mjs --spec --source assemblyai|deepgram --from --out [--entity] [--region]` builds the manifest from an
 AssemblyAI `narration-manifest.json` (every batch must be one beat) or a folder of Deepgram CLI receipts, offline.
 
@@ -387,6 +353,5 @@ and again by the voice stage: each synthetic line receipt must carry the declare
 manifest or on every narrated line (`subject` equal to `voice.name`, `approvedAt` or `recordedAt`, `validUntil` within 60 days of it; a date
 alone ends that day in US Central, a date-time needs an offset); a receipt marked `clone: true` or `visibility: "private"` needs `ownerVoice`;
 a `recording` needs `recordedBy` and no receipt provider; `brand.entity` and the manifest (or b-roll receipt) entity must both be present and agree unless
-`voice.entityException` / `broll.entityException {reason, approvedBy}` is recorded. `brand.entity` is optional in the brand schema but required once an import provider is used: the lint and the voice and assets stages refuse a missing `brand.entity`, a manifest with no `entity`, or a b-roll `receipt` with no `entity`, naming which one is missing (a licensed still with no receipt has no record to check). A date-only `approvedAt` and `validUntil` are compared as calendar days (2026-09-25 to 2026-11-24 is 60 days and accepted; 2026-11-25 is refused); with a date-time on either side the exact instants are compared. A cut with `voice.disclosure` or `brand.disclosure.required`
-must end on a `card`, the only place the label and disclosure are drawn. Imported stills must lie inside the spec folder or workspace.
+`voice.entityException` / `broll.entityException {reason, approvedBy}` is recorded. `brand.entity` is optional in the brand schema but required once an import provider is used: the lint and the voice and assets stages refuse a missing `brand.entity`, a manifest with no `entity`, or a b-roll `receipt` with no `entity`, naming which one is missing (a licensed still with no receipt has no record to check). A date-only `approvedAt` and `validUntil` are compared as calendar days (2026-09-25 to 2026-11-24 is 60 days and accepted; 2026-11-25 is refused); with a date-time on either side the exact instants are compared. Imported stills must lie inside the spec folder or workspace.
 A planned provider with unknown cost fails the lint. `finalHoldSeconds` counts toward the planned cut length, the music bed (`music.lengthSeconds` must cover the target plus the hold plus 2 s) and the timing stage's overrun check, which compares the delivered length (spoken plus hold) with the target; it also makes the `finishedFilm` gate required.

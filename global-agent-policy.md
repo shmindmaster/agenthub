@@ -48,7 +48,7 @@ This is the public, portable global policy compiled into host-native instruction
 
 ## Capability ownership
 
-- Use Clerk as the personal application authentication and organization authorization standard; client systems remain separate. Preserve backend tenant, resource and domain permission enforcement. For setup and acceptance use the official Clerk plugin/CLI/MCP and `docs/runbooks/clerk-auth.md` in AgentHub: genuine deployed user sessions, positive and negative role checks, and citation/export denial are distinct from mocked or development-only auth checks. Keep credentials in runtime secret references; never invent inbox codes or globally weaken MFA/Device Trust to make QA pass.
+- Personal portfolio applications use AWS authentication with Google sign-in first; Amazon Cognito user pools are the default candidate. Microsoft account sign-in follows where supported. This replaces Clerk as the fleet default (owner direction, 2026-11-30); client systems remain separate. Keep organization membership, roles, tenant, resource and domain authorization enforced by each backend. Follow `docs/runbooks/clerk-auth.md` for the migration and acceptance gates: preserve existing identities and access, prove genuine deployed sessions and permission denials, then remove Clerk dependencies. Delete a Clerk application only after its replacement passes acceptance and the owner confirms the exact application ID. Keep credentials in runtime secret references; never invent inbox codes or weaken MFA/Device Trust to make QA pass.
 
 - Reuse the owner recorded in this repository's `registry/capabilities.json` before creating a skill, plugin, MCP server, role, hook, or wrapper.
 - Prefer a shared MCP/API contract over duplicated host logic.

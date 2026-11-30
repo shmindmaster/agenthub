@@ -28,4 +28,4 @@ Image: https://irukadark.com/ai/image. Use only for a by-hand still when Azure a
 
 ## Never
 
-No real people, no logos, no claim about a real product or number. No bulk runs. No second account or code to top up. Do not count the credit as permission to raise any cap; read the counter again before every run, because a free-plan balance can change without notice.
+No real people, no logos. No bulk runs. No second account or code to top up. Do not count the credit as permission to raise any cap; read the counter again before every run, because a free-plan balance can change without notice.

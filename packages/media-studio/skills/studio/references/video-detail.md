@@ -7,7 +7,7 @@ Copy into job notes; pass each gate before the next. A finished render proves no
 
 ```text
 1. Brief: `brief` skill, brief accepted under the recorded review authority; then job.json, thesis, one promise (story.md)
-2. Script: locked facts; validate-narration.mjs passes (story.md)
+2. Script: locked facts (story.md)
 3. Beat sheet, then storyboard with a picture per line (`plan`, `visuals`), visual bible, direction (scenes.md); check coverage and review picture diagnostics
 4. Voice lock: ASR round trip passes (generate)
 5. Word clock (review)

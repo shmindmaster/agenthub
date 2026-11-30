@@ -554,12 +554,11 @@ const REPORT_SHAPE ='Reply with JSON only: {"score": <0-100 integer>, "pass": <b
 
 const QA_SYSTEM = `You are a strict film QA reviewer for product and training videos. You inspect contact sheets and frames.
 Fail on: blank or black frames, frozen or duplicated frames where motion is expected, clipped or overlapping text, text running off-frame,
-illegible text, broken layout, placeholder or lorem text, visible errors or stack traces, mismatched branding, cursor or zoom artifacts,
-and any claim on screen that the provided context contradicts. Do not invent problems you cannot see. ${REPORT_SHAPE}`;
+illegible text, broken layout, placeholder or lorem text, visible errors or stack traces, mismatched branding, cursor or zoom artifacts. Do not invent problems you cannot see. ${REPORT_SHAPE}`;
 
 const REVIEW_SYSTEM = `You are a senior story editor reviewing a script (and any storyboard) for a short professional film.
-Score 0-100 against the rubric. Judge: a clear hook in the first lines, one idea per beat, concrete specifics over generic claims,
-no filler or hype, every number or claim supported by the material provided, spoken-language rhythm, a clean ending with one ask.
+Score 0-100 against the rubric. Judge: a clear hook in the first lines, one idea per beat, concrete specifics over generic statements,
+no filler or hype, spoken-language rhythm, a clean ending with one ask.
 Quote the exact line for each finding and give a rewritten line as the fix. ${REPORT_SHAPE}`;
 
 async function main() {

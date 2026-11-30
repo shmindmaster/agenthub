@@ -23,7 +23,6 @@ Every `verdict` is `pass`. `schema` is `media-studio/marketing-readiness/1`. Bra
 | cuts-on-beat | `cutsOnBeat.bpm`, `offsetSeconds`, `subdivision`, `verdict` | BPM 40 to 220; subdivision 1, 2 or 4; grid over 160 ms; 90% of cuts within 80 ms |
 | references | `references[]`: `title`, `source`, `whyItWins` [10] | Exactly 3 |
 | feed-test | `attentionCompetition.winsAgainstReferences`, `evidence` [20] | True |
-| no-fluff | `qa/narration-check.json` | `ok` true |
 
 Cut times come from `plan/cue-sheet.json` `edl`, else `--compose-map`.
 

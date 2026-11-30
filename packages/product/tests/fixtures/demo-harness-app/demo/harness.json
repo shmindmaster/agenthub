@@ -14,7 +14,5 @@
   ],
   "baseUrl": "http://127.0.0.1:47613",
   "versionEndpoints": [{ "service": "api", "url": "http://127.0.0.1:47613/api/version" }],
-  "syntheticLabel": { "testId": "synthetic-data-label", "text": "Synthetic demo data" },
-  "truthTable": "docs/demo/TRUTH_TABLE.md",
   "smokeSpec": "tests/demo-harness.spec.ts"
 }

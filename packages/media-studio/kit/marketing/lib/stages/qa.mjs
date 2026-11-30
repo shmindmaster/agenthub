@@ -57,7 +57,7 @@ async function avGates(ctx, { ad, srt, ws, qdir, gateSegments, target, gates }) 
   } else {
     // Deliberately not run: product-screen coverage is inapplicable to
     // fully synthetic fiction/vision/animation. Do not pretend it passed.
-    gates.picture = { status: 'n/a', detail: 'no present-day product UI proof claim in this creative mode' };
+    gates.picture = { status: 'n/a', detail: 'no product UI picture check in this creative mode' };
   }
 
   const cap = captionsCheck(readFileSync(srt, 'utf8'));

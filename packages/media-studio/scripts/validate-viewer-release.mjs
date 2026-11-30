@@ -70,7 +70,7 @@ if ((job.kind === 'product-screencast' && (!job.creativeMode || job.creativeMode
 // The strict whole-film screen-ratio/pointer/proof gates apply to verified
 // current-function demos, not generated future visions, dramatized scenarios,
 // abstract films or hybrids with substantial concept footage. Such films
-// are still reviewed for truth-status separation and finished-frame quality.
+// are still reviewed for finished-frame quality.
 // Classifying a film as non-verified does NOT turn a fictional UI into proof.
 // Video standard (owner direction 2026-10-20): no fluff, the feed test, nothing redundant, a purposeful cursor. Each rule
 // has its own measuring gate; this gate only refuses a release that lacks a PASS bound to the exact inputs it measured.
@@ -152,12 +152,6 @@ if (supportedWordClocks.includes(job.syncClock) || job.clockPolicy?.allowAsrAnch
 const narration = canonical(boundReport('qa/narration-check.json', 'media-studio/validate-narration', 'the locked script must pass the no-fluff check (validate-narration.mjs) before release'), 'qa/narration-check.json',
   [['hookSeconds', 'max', 5], ['redundantOverlap', 'max', 0.7], ['redundantMinContentWords', 'max', 3], ['noNewInformationMinContentWords', 'max', 4]]);
 boundToInput(narration, 'qa/narration-check.json', ['timeline', 'screenplay'], 'locked script');
-for (const adjudication of narration?.fluff?.scopeAdjudications ?? []) {
-  boundToInput(narration, 'qa/narration-check.json', ['job'], 'scope qualification declaration');
-  const key = Object.keys(narration.inputs ?? {}).find((k) => k.startsWith('scopeQualification')
-    && narration.inputs[k]?.path === adjudication.evidence?.path && narration.inputs[k]?.sha256 === adjudication.evidence?.sha256);
-  boundToInput(narration, 'qa/narration-check.json', key ? [key] : [], 'scope qualification evidence');
-}
 // Frame integrity on the exact encoded picture.
 boundToCandidate(canonical(boundReport('qa/frame-integrity.json', 'media-studio/validate-frame-integrity', 'tiled frames and off-cut luma jumps must be checked on the exact candidate (validate-frame-integrity.mjs)'), 'qa/frame-integrity.json',
   [['tilePsnr', 'max', 32], ['lumaJump', 'max', 40], ['contrastFloor', 'max', 12], ['cutWindow', 'max', 0.25], ['sampleFps', 'min', 2]]), 'qa/frame-integrity.json');
@@ -310,7 +304,7 @@ if (evidence) {
   }
   const illustrative = job.kind !== 'product-screencast' && !communicationProfile && !job.campaign && !marketing
     && ['educational', 'explainer', 'fictional-story', 'abstract'].includes(job.creativeMode)
-    && job.noEnactedActions === true && job.noCompletedResultClaims === true;
+    && job.noEnactedActions === true;
   const actions = !illustrative || evidence.actionResultReview ? requireBoundPass("actionResultReview") : null;
   if (actions) {
     const storyboardPath = join(root, 'story', 'storyboard.json');

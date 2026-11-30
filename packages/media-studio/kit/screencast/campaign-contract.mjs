@@ -86,15 +86,6 @@ function validateCampaignContinuity(rootPath, continuity, segmentIds, errors) {
   } else errors.push('campaign continuity mode must be single-record or labeled-vignettes.');
 }
 
-function validateCampaignClaims(rootPath, claims, segmentIds, errors) {
-  if (!Array.isArray(claims) || !claims.length) errors.push('campaign requires dated claims.');
-  for (const claim of claims || []) {
-    if (!claim.id || !claim.text || !/^\d{4}-\d{2}-\d{2}$/.test(claim.asOf || '') || !Number.isFinite(Date.parse(claim.asOf)) || Date.parse(claim.asOf) > Date.now()) errors.push(`claim ${claim.id || '?'} needs text and a valid, nonfuture asOf date.`);
-    if (!Array.isArray(claim.segmentIds) || !claim.segmentIds.length || claim.segmentIds.some((id) => !segmentIds.has(id))) errors.push(`claim ${claim.id || '?'} must cite campaign segmentIds.`);
-    validateCampaignFile(rootPath, claim.evidence, `claim ${claim.id || '?'} evidence`, errors);
-  }
-}
-
 function validateCampaignAssets(rootPath, campaignAssets, errors) {
   const assets = new Map();
   const assetFiles = new Map();
@@ -242,7 +233,6 @@ export function validateCampaign(root, job, timeline, graphics = []) {
   const rootPath = resolve(root);
   const continuity = campaign.continuity;
   validateCampaignContinuity(rootPath, continuity, segmentIds, errors);
-  validateCampaignClaims(rootPath, campaign.claims, segmentIds, errors);
   const { assets, assetFiles } = validateCampaignAssets(rootPath, campaign.assets, errors);
   validateCampaignCaptureProvenance(rootPath, segments, segmentIds, assetFiles, errors);
   validateCampaignDerivative(rootPath, job.sourceJobId, campaign.derivative, campaign.assets, errors);

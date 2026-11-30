@@ -64,8 +64,8 @@ Always honor `skills/produce/references/content-controls.md`.
    variants or premium fallback. Reconcile the provider's actual cost receipt.
 7. **Build/review:** generate only accepted assets, store prompt/model/seed,
    license, input/source hash, result hash and spend, then inspect actual
-   frames/audio. Wrong visual, robotic voice, broken continuity, misleading
-   claims or failed sync => reject/recut; a completed inference task does
+   frames/audio. Wrong visual, robotic voice, broken continuity
+   or failed sync => reject/recut; a completed inference task does
    not constitute an accepted media asset.
 
 ## Runware shootout: target media, full cost and actual status (2026-11-10)
@@ -170,16 +170,12 @@ patients, clinicians, workers or families; characters and interfaces
 may be fully legible. Do not blur or constrain them merely because
 they were generated. For a sequence, choose a consistent character
 design, visual bible, camera language, motion and world logic.
-A speculative product UI is an *envisioned design*, not evidence
-that the current shipping software performs that action; classify it
-as proposed/fictional and disclose the concept status naturally at
-film level when needed.
+A speculative product UI is an envisioned design.
 
 A synthetic patient is not real PHI. If the source includes real
 patient/customer/employee data, require the proper permission and
 provider handling independently. Real-person likenesses require
-rights/consent. Character creativity is not carte blanche to make
-false documentary testimonials or real-world healthcare claims.
+rights/consent.
 
 **Model comparison scorecard** (same task, quality and output size):
 1. Does the output fulfill the scene's real or envisioned creative goal?
