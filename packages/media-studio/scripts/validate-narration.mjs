@@ -31,6 +31,7 @@ const profilesPath = [['..', 'kit', 'marketing', 'lib'], ['..', 'marketing', 'li
   .map((parts) => join(scriptDir, ...parts, 'story-profiles.mjs')).find(existsSync);
 if (!profilesPath) { console.error('story-profiles.mjs not found: run Sync-MediaStudioKit.ps1 so the marketing kit library sits beside this script'); process.exit(2); }
 const { COMMUNICATION_PROFILES } = await import(pathToFileURL(profilesPath).href);
+const { DISCLAIMER_PATTERNS } = await import(pathToFileURL(join(dirname(profilesPath), 'direct-voice.mjs')).href);
 
 const argv = process.argv.slice(2);
 const flag = (n, d) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : d; };
@@ -79,6 +80,8 @@ const BANNED = {
     '\\bsynthetic\\b', '\\bdemo data\\b', '\\bsample data\\b', '\\btest data\\b', '\\bfake\\b', '\\bdummy\\b', '\\bplaceholder\\b',
     '\\bmade-?up\\b', '\\bfictional\\b', '\\bnot real\\b', '\\bfor demonstration purposes\\b',
   ].map((s) => rx(s)),
+  // Legal hedging and claim bookkeeping never reach the voice or the captions (kit/marketing/lib/direct-voice.mjs).
+  disclaimer: DISCLAIMER_PATTERNS.map((s) => rx(s)),
   jargon: [
     '\\bleverag(?:e|es|ed|ing)\\b', '\\bseamless(?:ly)?\\b', '\\brobust\\b', '\\bcutting[- ]edge\\b', '\\bstate[- ]of[- ]the[- ]art\\b',
     '\\bbest[- ]in[- ]class\\b', '\\bsynerg\\w*', '\\bparadigms?\\b', '\\bgame[- ]chang(?:er|ers|ing)\\b', '\\bnext[- ]generation\\b',
@@ -201,7 +204,8 @@ const seenPool = [];      // every content word spoken so far
 for (const { sceneId, line } of lines) {
   const text = line.replace(/[’‘]/g, "'");
   const lineHits = [];
-  for (const [cls, list] of (flexibleCreativeForm ? [] : Object.entries(BANNED))) {
+  // Flexible forms (fiction, explainer, concept) keep their own voice, but disclaimer language is refused in every form.
+  for (const [cls, list] of (flexibleCreativeForm ? [['disclaimer', BANNED.disclaimer]] : Object.entries(BANNED))) {
     for (const re of list) {
       re.lastIndex = 0;
       for (const m of text.matchAll(re)) lineHits.push({ index: m.index, sceneId, class: cls, match: m[0], line });
@@ -286,8 +290,9 @@ const storyboardPath = join(root, 'story', 'storyboard.json');
 const storyboard = existsSync(storyboardPath) ? loadJson(storyboardPath, 'storyboard') : null;
 if (storyboard?.syntheticDisclosure) inputs.storyboard = ref(storyboardPath);
 const disclosure = screenplay?.syntheticDisclosure ?? storyboard?.syntheticDisclosure ?? job?.syntheticDisclosure ?? null;
-const declaredSynthetic = job?.syntheticData === true || /synthetic/i.test(String(job?.dataClass ?? ''));
-const disclosureRequired = (declaredSynthetic && (!job?.creativeMode || !flexibleCreativeForm)) || !!disclosure;
+// A synthetic-data line is optional. When a job declares one (caption or end card), it must be well formed;
+// mode "none" opts out. Declaring syntheticData alone no longer forces a label onto the film.
+const disclosureRequired = !!disclosure && disclosure?.mode !== 'none';
 const mode = disclosure?.mode ?? null;
 const disclosureText = flat(disclosure?.text);
 const disclosureOk = !disclosureRequired || ((mode === 'caption' || mode === 'end-card') && !!disclosureText);

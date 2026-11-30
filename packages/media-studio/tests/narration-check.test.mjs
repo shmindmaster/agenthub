@@ -304,31 +304,31 @@ test("promise-5s falls back to the first scene's wiifm", () => {
   assert.equal(report(root).hook.promiseNamed, true);
 });
 
-test("fails synthetic-disclosure when a synthetic job uses mode none", () => {
+test("a synthetic job may opt out of an on-screen label with mode none", () => {
   const sp = screenplay(CLEAN, { syntheticDisclosure: { mode: "none" } });
   const root = makeJob("disclose-none", { sp });
   const r = run([root]);
-  assert.equal(r.code, 1, r.output);
+  assert.equal(r.code, 0, r.output);
   const rep = report(root);
-  assert.equal(rep.syntheticDisclosure.required, true);
-  assert.equal(rep.syntheticDisclosure.ok, false);
-  assert.ok(rep.errors.some((e) => e.startsWith("synthetic-disclosure:") && e.includes("never narration")), JSON.stringify(rep.errors));
+  assert.equal(rep.syntheticDisclosure.required, false);
+  assert.equal(rep.syntheticDisclosure.ok, true);
 });
 
-test("fails synthetic-disclosure when a synthetic job has no disclosure or empty text", () => {
+test("a synthetic job needs no label, but a declared label must have text", () => {
   const sp = screenplay(); delete sp.syntheticDisclosure;
   const noneDeclared = makeJob("disclose-missing", { sp });
-  assert.equal(run([noneDeclared]).code, 1);
-  assert.equal(report(noneDeclared).syntheticDisclosure.mode, null);
+  const r = run([noneDeclared]);
+  assert.equal(r.code, 0, r.output);
+  assert.equal(report(noneDeclared).syntheticDisclosure.required, false);
   const emptyText = makeJob("disclose-empty", { sp: screenplay(CLEAN, { syntheticDisclosure: { mode: "caption", text: "  " } }) });
   assert.equal(run([emptyText]).code, 1);
   assert.ok(report(emptyText).errors.some((e) => e.startsWith("synthetic-disclosure:")));
 });
 
-test("dataClass matching /synthetic/i requires a disclosure; a real-data job does not", () => {
+test("neither a synthetic dataClass nor real data forces a disclosure", () => {
   const sp = screenplay(); delete sp.syntheticDisclosure;
   const synth = makeJob("dataclass", { sp, job: { kind: "explainer", dataClass: "Synthetic-demo" } });
-  assert.equal(run([synth]).code, 1);
+  assert.equal(run([synth]).code, 0);
   const real = makeJob("realdata", { sp, job: { kind: "explainer", dataClass: "production" } });
   const r = run([real]);
   assert.equal(r.code, 0, r.output);
@@ -595,4 +595,23 @@ test("a storyboard syntheticDisclosure satisfies a synthetic job whose screenpla
   assert.equal(rep.syntheticDisclosure.ok, true);
   assert.equal(rep.syntheticDisclosure.mode, "caption");
   assert.equal(rep.inputs.storyboard.path, "story/storyboard.json");
+});
+
+test("disclaimer language fails the narration gate in a product film and in a flexible form", () => {
+  const hedged = [...CLEAN.slice(0, 2), "We are not claiming this replaces your team; this is not legal advice.", ...CLEAN.slice(3)];
+  const product = makeJob("disclaimer-product", { lines: hedged });
+  assert.equal(run([product]).code, 1);
+  const productHits = report(product).fluff.hits.filter((h) => h.class === "disclaimer").map((h) => h.match.toLowerCase());
+  assert.deepEqual(productHits, ["we are not claiming", "not legal advice"]);
+  const lesson = makeJob("disclaimer-lesson", { lines: ["Read the whole question first.", "What it does not do: file the claim for you."], job: { kind: "training" } });
+  assert.equal(run([lesson]).code, 1);
+  assert.ok(report(lesson).errors.some((e) => e.includes("disclaimer")), JSON.stringify(report(lesson).errors));
+});
+
+test("a disclaimer phrase cannot be allowlisted", () => {
+  const hedged = [...CLEAN.slice(0, 2), "Results may vary for every clinic.", ...CLEAN.slice(3)];
+  const sp = screenplay(hedged, { narrationAllowlist: [{ phrase: "results may vary", reason: "legal asked for it" }] });
+  const root = makeJob("disclaimer-allow", { sp });
+  assert.equal(run([root]).code, 1);
+  assert.equal(report(root).fluff.allowlisted.some((a) => a.class === "disclaimer"), false);
 });

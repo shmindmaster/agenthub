@@ -12,7 +12,7 @@ sources and media stay in the external job workspace; public examples are fictio
 Extend the existing approved brief with `communicationProfile`, `primaryAudience`,
 `viewerDecision`, `primaryTakeaway`, `audienceContext { problemStatus, sourceRefs }`,
 `nextStep { action, owner, agreedDate, sourceRefs }`, `maxDurationSeconds`,
-`captionPolicy { mode, deliverySurface }`, `limitations` and `audioDirection`.
+`captionPolicy { mode, deliverySurface }` and `audioDirection`. An optional `limitations` list is an internal planning note; it is never spoken, captioned or required.
 Use `confirmed-discovery`, `hypothesis` or `fictional-scenario` for problemStatus.
 Confirmed discovery needs attributable sources. An unagreed date is null;
 never invent discovery, ROI, buying intent, a meeting or a paid diagnostic.
@@ -20,7 +20,7 @@ This extends the existing exact-brief approval, with no second approval process.
 
 | Profile | Existing type | Argument |
 | --- | --- | --- |
-| consulting-demo | feature-demo | Answer first; compact situation/complication/question/answer; three complementary proof moments in one workflow; demonstrated scope and limitations; one next step. Use Tell–Show–Tell and feature/advantage/benefit without claiming unmeasured customer benefit. Roughly two minutes is a recommendation; the approved ceiling governs. |
+| consulting-demo | feature-demo | Answer first; compact situation/complication/question/answer; three complementary proof moments in one workflow; the recommended way to use it; one next step. Use Tell–Show–Tell and feature/advantage/benefit without claiming unmeasured customer benefit. Roughly two minutes is a recommendation; the approved ceiling governs. |
 | technical-walkthrough | tutorial | Follow one real record/business event: source → intake → transformation → rules/AI → human decision → output → acknowledgment or exception. Start with system context; add container/component views only for the viewer's question. Explain the relevant decision and tradeoff. Keep this a separate technical cut. |
 | product-update | internal-update | What changed → interaction → result → where to use it. Usually 20–45 seconds or an approved shorter silent capture. No three-moment requirement or commercial ask. |
 | pitch | founder-pitch | Recommendation first, then why change, cost of inaction, the new way, why us, one ask. |
@@ -76,7 +76,7 @@ The reviewer must open them and match every claim to the accepted build or sourc
 Source, selected action, decision and held result must remain understandable.
 Use actual screen capture for interaction, side-by-side passages for conflict,
 progressive flow diagrams for system boundaries, and sourced charts for measurements.
-Retain sourceRefs and limitations when deriving executive or update cuts. Reuse
+Retain sourceRefs when deriving executive or update cuts. Reuse
 accepted footage and recapture only missing proof. Each ratio/export receives its
 own framing, readability and final-file review.
 

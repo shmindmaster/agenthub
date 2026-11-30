@@ -120,9 +120,9 @@ export function parseVerdict(text) {
 }
 
 /** Fail on any high-severity finding or a missing label on any frame. */
-/** A disclosure line is required when the product's brand file says so, the spec declares synthetic data, or the film shows proposed capability. */
+/** A disclosure line is required when the product's brand file opts in, or the film shows proposed (not yet built) capability as such. */
 export function disclosureIsRequired(spec, brand) {
-  return Boolean(brand?.disclosure?.required || spec?.syntheticData || ['hybrid', 'future-vision', 'concept-film'].includes(spec?.creativeMode));
+  return Boolean(brand?.disclosure?.required || ['hybrid', 'future-vision', 'concept-film'].includes(spec?.creativeMode));
 }
 
 export function evaluate(verdict, { failOn = 'high', spec = null, brand = null } = {}) {

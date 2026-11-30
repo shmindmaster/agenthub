@@ -31,8 +31,8 @@ remains a defect; the visual subjects themselves are not.
 | one-idea | J | One idea per scene |
 | one-promise | J | Keeps the `programForm` job |
 | studio-picture | J | Picture changes with the idea |
-| ai-control | J | `ai-in-action`, `ai-trust`: shows review and limits |
-| trust | L, J | Control or limit by the result; lint needs a `trust` scene, and trust or proof within 3 after the hero |
+| ai-control | J | `ai-in-action`, `ai-trust`: shows human review and control |
+| trust | L, J | Human control or proof by the result; lint passes with a trust or proof scene within 3 after the hero |
 | hook | L | S01 `sceneRole: hook`, pain or payoff and promise in 5 s, no greeting |
 | one-hero | L | One `heroMoment`, matching `heroSceneId` and `protectedHeroBeatId`, after scene 3 |
 | silence-hero | L | `silenceOnReveal`, or `musicCue` silence, sting or duck |
@@ -117,7 +117,7 @@ as proof that the movie actually works):
    failure, not a retention tactic.
 5. **Value:** does the film deliver its intended experience or useful insight
    before asking for a click? Is the named product shown causing a
-   source-verified response/result, with human review and limits for AI?
+   source-verified response/result, with human review for AI?
 6. **Editing for meaning:** do transitions, text, music and silence follow
    meaning and preserve legibility? Do **not** fail an otherwise clear
    film for lacking arbitrary cuts or a surprise every three seconds.

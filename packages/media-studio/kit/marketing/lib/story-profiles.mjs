@@ -379,7 +379,6 @@ export function inspectCommunication(spec, cut, estimateSeconds) {
   for (const b of substantive) inspectTakeaway(b, titles, brief.audienceContext, add);
   const moments = substantive.filter((b) => claimsOf(b).some((c) => c?.scope === 'product-behavior'));
   if (new Set(moments.map((b) => (b.proofRefs || []).join('|'))).size < profile.proofMoments) add('proof-moments', `This profile needs ${profile.proofMoments} distinct product proof moment(s).`);
-  if (!refs(brief.limitations)) add('limitations', 'Retain explicit limitations in every cut, including short variants.');
   inspectIntegration(id, brief, add);
   if (profile.sections) inspectEngagement(id, profile, brief, cut, add);
   if (id === 'status-update') inspectStatus(brief, add);

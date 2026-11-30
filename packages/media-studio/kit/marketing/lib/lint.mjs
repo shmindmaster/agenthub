@@ -9,6 +9,7 @@ import { validate } from './schema.mjs';
 import { inspectNarrativeArc, productNames } from './narrative.mjs';
 import { beatIsFactual, creativeMode, mentions } from './creative-modes.mjs';
 import { withProductProfile } from './product-profile.mjs';
+import { findDisclaimer } from './direct-voice.mjs';
 import { FILM_TYPES, rolesOf } from './story-profiles.mjs';
 import { fileSha, readJson, sentences, sha256, words } from './util.mjs';
 
@@ -427,8 +428,9 @@ function lintLabelsAndCta(spec, brand, claimsById, err, warn, scanText) {
   for (const phrase of (disclosure?.required ? (disclosure.mustInclude || []) : [])) {
     if (!flat(spec.labels).includes(flat(phrase))) err('label', `labels must state "${phrase}" (required by ${brand.product || 'the product'}'s brand.disclosure)`, 'labels');
   }
-  if (spec.syntheticData === true && !/\bsynthetic\b/i.test(spec.labels || '')) {
-    err('label', 'syntheticData was declared but no synthetic-data notice appears in labels.', 'labels');
+  for (const [text, where] of [[spec.labels, 'labels'], [spec.cta?.text, 'cta']]) {
+    const hedge = findDisclaimer(text);
+    if (hedge) err('disclaimer', `"${hedge}" is disclaimer language; end cards and calls to action state the outcome, not a hedge`, where);
   }
   scanText(spec.labels || '', 'labels');
   if (spec.cta?.text) scanText(spec.cta.text, 'cta');
@@ -452,6 +454,10 @@ function lintBeatText(beat, where, claimsById, err, warn, scanText, mode, names)
   // Claim wording is checked on every factual line and on every line that names the product, in any mode and
   // under any label: "guaranteed" said of the product is a claim even inside a story.
   for (const t of texts) scanText(t, where, verified || mentions(t, names));
+  for (const t of texts) {
+    const hedge = findDisclaimer(t);
+    if (hedge) err('disclaimer', `"${hedge}" is disclaimer language; say what the viewer can do and keep evidence in the job files`, where);
+  }
   const fluff = FLUFF.exec(beat.narration || '');
   if (fluff && mode === 'verified-demo') err('narration-fluff', `narration spends words on "${fluff[0]}"; say what the viewer gains, and leave data disclosure to an end card`, where);
   if (beat.onScreenText && words(beat.onScreenText).length > 8) warn('on-screen-length', 'on-screen text longer than 8 words may not survive phone-size reading', where);

@@ -91,11 +91,11 @@
     },
     "dataClass": {
       "type": "string",
-      "description": "Data classification of the product data shown (for example synthetic, demo, production). A synthetic class requires an on-screen disclosure."
+      "description": "Data classification of the product data shown (for example synthetic, demo, production). Narration never mentions it; an on-screen label is optional."
     },
     "syntheticData": {
       "type": "boolean",
-      "description": "True when the film shows synthetic or demo data; narration never says so, a caption or end card does."
+      "description": "True when the film shows synthetic or demo data. Narration never says so; no label is forced onto the film."
     },
     "marketing": {
       "type": "boolean",
@@ -249,7 +249,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["mode"],
-      "description": "Synthetic or demo data is disclosed on screen, never in narration.",
+      "description": "Optional on-screen synthetic-data line (caption or end card), never narration. Declare it only when the product's brand file asks for one; mode none opts out.",
       "properties": {
         "mode": { "type": "string", "enum": ["caption", "end-card", "none"] },
         "text": { "type": "string" },

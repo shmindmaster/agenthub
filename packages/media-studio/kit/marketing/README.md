@@ -164,7 +164,7 @@ people, scenes or future product screens.
 | `beats[]` | `id`, `kind` `ui` / `broll` / `card` / `title`, `narration`, `onScreenText`, `emphasis[]`, `claims[]`, `minSeconds`, `ui {sourceJob, clipId, trimStart, trimEnd, focus[], actions[], freshness, record}`, `broll {provider, prompt}`, `sfx[] {cue, prompt, durationSeconds}`. A final `card` beat is the CTA end card. |
 | `claims[]` | `id`, `text`, `phrases[]` (exact substrings of narration/on-screen text it substantiates), `kind`, `evidence`: `file:<path>[:line]`, `clip:<sourceJob>#<clipId>@<t0>-<t1>` (checked against the capture receipt) or `approved:<source>`. |
 | `cta` | `text`, `url` (https), `displayUrl`, `claim`. Required unless the spec declares a `filmType` with no cta slot (not `product-marketing` or `founder-pitch`); an undeclared `filmType` still requires it, and a beat with the `cta` role always does. |
-| `labels` | The film's disclosure line, shown on the end card. What it must contain is the product's rule: `brand.disclosure.mustInclude`, or the product's entry in `product-profiles.json` (ABACare: SYNTHETIC and NO PHI). A spec that sets `syntheticData` must say "synthetic". |
+| `labels` | Optional end-card foot line. It is required only when the product's brand file opts in (`brand.disclosure.required` with `mustInclude`); no product profile forces one and `syntheticData` adds no label. Lint fails disclaimer language here (`lib/direct-voice.mjs`). |
 | `edit.beatGrid` | Optional `{ bpm, offsetSeconds }`: the music bed's tempo, so the marketing-readiness floor (>= 90% of cuts within 80 ms of the beat) can be met. The bed plays from program time 0, so beats fall at `offsetSeconds + n * 60/bpm` for any whole `n` (the offset is the bed's phase). After the voice-first timeline is built, every scene boundary except the program start is moved to the next beat at or after its natural end by lengthening that scene's tail hold only (never shortening, each extension under one beat); narration keeps its place inside its scene and everything after shifts with it (`startSeconds`, `lineStartSeconds`, word and caption times), so the film grows by the added holds. Each boundary is then moved to a whole frame (30 fps: the nearest frame to the beat, never earlier than the scene's natural end, so a cut sits within one frame of the beat), so the edit list, the captions and the gates name the frames the picture cuts on; MarketingAd lays consecutive beats out from one shared rounded boundary, so no frame belongs to no beat (no black frame at a cut). Keep it out of `music` (the bed's cache key is its prompt, length and model) and put the tempo in the music prompt yourself. It keys the `timing` stage (a change re-times with the cached ASR, no new spend), is written to `timeline.json` and to `compose-map.json` as `beatGrid`, and a UI beat's longer hold must still be covered by its clip (compose refuses a hold over the limit). |
 | `budget`, `qa` | Per-run caps (`elevenlabsCredits`, `openaiUsd`, `assemblyaiUsd`, `deepgramUsd`, `runwareUsd`, `azureUsd`; brand `budgets` takes the same keys as cumulative caps, and a USD provider with no cap configured refuses new spend); `qa.storyMin`, `qa.visionEverySeconds`, `qa.loudness`, `qa.required`. |
 
@@ -208,8 +208,9 @@ brand's `reservedNumbers`. It is claimed with an exclusive create, so a number i
   and payer-outcome language unless negated ("nothing is sent to a payer").
 - A film that shows proposed capability says so (`conceptDisclosure` or `labels`), in words that mean "not current": a
   product name or a slogan containing "vision" or "future" does not count.
-- The disclosure line a product requires is checked in lint, in the narration gate and by the frame reviewer, in every
-  creative mode.
+- A disclosure line a brand file opts into is checked in lint, in the narration gate and by the frame reviewer.
+- Narration, on-screen text, labels and the CTA never carry disclaimer or hedging language ("not legal advice", "we are not
+  claiming", claim-ledger talk, what the product does not do); lint and `validate-narration.mjs` fail it in every creative mode.
 - Marketing narration is never the owner clone unless `voice.ownerVoice` is true, that job's immutable owner manifest names the voice, and `voice.disclosure` states it. Never a celebrity sound-alike. OpenAI voices need a stated AI disclosure. The delivery note denies an owner voice only for OpenAI stock voices.
   Eleven Music needs a `licenseBasis` (its terms limit Creator to individual use and never name advertising; confirm in
   writing before paid media).
@@ -254,8 +255,8 @@ balanced over explicit line breaks of at least two words, the spoken word bold a
 sit on their own navy plate over the picture inside the platform-safe area (Reels/Shorts reserve the top 14% and bottom
 35% of 9:16) and are hidden on title and card beats. A `title` beat is the hook: its headline lands word by word in big
 type on brand colour. The `card` end card carries the logo lockup (`brand.logo`), the line the film ends on, the CTA (amber
-pill, navy text) and, as one small line at its foot, the synthetic-data label and any AI-voice disclosure; that is the only
-place the label appears. Layout math is plain JS (`lib/layout.mjs`, `lib/integrity.mjs`) so it is unit tested; the
+pill, navy text) and, as one small line at its foot, any opted-in label and the AI-voice disclosure a voice provider requires;
+that is the only place such a line appears. Layout math is plain JS (`lib/layout.mjs`, `lib/integrity.mjs`) so it is unit tested; the
 composition only draws.
 
 | Ratio | Frame | Product picture | Caption plate |

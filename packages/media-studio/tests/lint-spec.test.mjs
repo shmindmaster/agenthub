@@ -94,7 +94,6 @@ test('lintSpec preserves exact ordered findings and estimates for an invalid syn
         { code: 'disclosure', message: 'OpenAI voices require a stated AI-voice disclosure (usage policy)', where: 'voice' },
         { code: 'music', message: 'music.prompt is required when music.provider is elevenlabs', where: 'music' },
         { code: 'music', message: 'music.licenseBasis is required (Eleven Music terms limit paid-ad use by plan)', where: 'music' },
-        { code: 'label', message: 'syntheticData was declared but no synthetic-data notice appears in labels.', where: 'labels' },
         { code: 'banned-phrase', message: '"Guarantee" (guarantee): No guarantees. — "Guarantee this, unlike CentralReach."', where: 'cta' },
         { code: 'banned-phrase', message: '"unlike" (comparative): No comparative claims without substantiation. — "Guarantee this, unlike CentralReach."', where: 'cta' },
         { code: 'forbidden-name', message: 'names "CentralReach", which must never appear in an ad', where: 'cta' },

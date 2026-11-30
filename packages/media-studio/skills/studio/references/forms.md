@@ -38,7 +38,7 @@ Campaign forms are enforced by `job.schema.json`: `kind` `product-screencast`, e
 | `customer-story` | Problem, workflow, evidence | 2-5 min | `documentary` |
 | `before-after` | Old steps, new path | 30-90s | `product-screencast` |
 | `ai-in-action` | Input, draft, concern, edit, save | 1-3 min | `product-screencast` |
-| `ai-trust` | Data, controls, limits, approval | 2-5 min | `product-screencast` |
+| `ai-trust` | Data, human controls, approval | 2-5 min | `product-screencast` |
 | `integration-demo` | With that system | 1-3 min | `product-screencast` |
 | `onboarding` | First success | 2-5 min | `product-screencast` |
 | `help-center` | One support question | 30s-3 min | `product-screencast` |

@@ -27,7 +27,7 @@ Needs `story/screenplay.json` and `qa/narration-check.json` with `ok: true`; a m
 3. Exactly one `heroMoment: true`, named by `protectedHeroBeatId`, with `musicCue: silence` or `silenceOnReveal: true`.
 4. No archetype on consecutive beats unless the repeat is the point (checklist, diagram continued with `revealFrom`).
 5. `onScreen` is 4 words at most and never repeats the voice. Never a build chip, version chip, environment badge or revision label.
-6. Disclose synthetic data with `syntheticDisclosure` `mode` caption or end-card, never spoken.
+6. Never speak about synthetic data. An on-screen `syntheticDisclosure` line (caption or end card) is optional, used only when the product's brand file asks for it.
 7. `programForm: technical-story`: code, log and cross-system beats name their markup (box, dim, arrow, label, flow) and one highlight. A flow beat precedes the code reveal.
 8. Marketing cut: cuts on the bed's tempo, brand end card with one CTA in the last eight seconds.
 

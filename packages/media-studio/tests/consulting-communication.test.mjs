@@ -80,12 +80,12 @@ test('technical flow distinguishes supported ingestion from a proposed connectio
   assert.ok(findings(spec).some((f) => f.rule === 'communication.integration-status'));
 });
 
-test('derived update inherits limitations and proof but uses its own one-moment profile', () => {
+test('derived update inherits proof and uses its own one-moment profile; limitations are never required', () => {
   const spec = profile();
   const update = { ...cut([beat('a')]), communicationProfile: 'product-update', targetSeconds: 25, maxDurationSeconds: 45 };
   assert.deepEqual(findings(spec, update), []);
   update.limitations = [];
-  assert.ok(findings(spec, update).some((f) => f.rule === 'communication.limitations'));
+  assert.deepEqual(findings({ ...spec, limitations: [] }, update), []);
 });
 
 test('screenplay and marketing schemas accept scoped scene evidence and reject invalid dimensions', () => {

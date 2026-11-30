@@ -100,11 +100,11 @@ export const sampleMarketingAd: MarketingAdProps = {
   label: "SYNTHETIC DEMO",
   beats: [
     { id: "T1", kind: "title", startSec: 0, durationSec: 3, headline: "Sample ad" },
-    { id: "C1", kind: "card", startSec: 3, durationSec: 3, headline: "Try it on synthetic data", isCta: true },
+    { id: "C1", kind: "card", startSec: 3, durationSec: 3, headline: "Try the live demo", isCta: true },
   ],
   captions: [],
   emphasis: [],
-  cta: { text: "Try it on synthetic data", displayUrl: "example.com/demo" },
+  cta: { text: "Try the live demo", displayUrl: "example.com/demo" },
 };
 
 const EASE = Easing.inOut(Easing.cubic);

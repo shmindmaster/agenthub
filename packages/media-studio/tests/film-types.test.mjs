@@ -246,15 +246,17 @@ test('product policy comes from the profile and the brand file, not from shared 
   assert.equal(productProfile('ABACare AI').id, 'abacare');
   assert.equal(productProfile('Rexa'), null);
   const merged = withProductProfile({ product: 'ABACare', claimPolicies: [], disclosure: { required: false } }, { product: 'ABACare' });
-  assert.equal(merged.disclosure.required, true, 'a brand file cannot switch off its product profile');
-  assert.deepEqual(merged.disclosure.mustInclude, ['synthetic', 'no phi']);
+  assert.equal(merged.disclosure.required, false, 'no product profile forces an end-card disclaimer');
+  assert.deepEqual(merged.disclosure.mustInclude, []);
   assert.ok(merged.claimPolicies.includes('healthcare-payer'));
   assert.deepEqual(validate(brandSchema, { id: 'rexa', product: 'Rexa', colors: { primary: '#101c3d', foreground: '#ffffff', background: '#101c3d', accent: '#ffd166' }, fonts: { display: 'Inter', body: 'Inter' }, safeZones: {}, forbiddenNames: [], budgets: { elevenlabsCredits: 0, openaiUsd: 1 }, deliver: { dir: '/t/deliver' }, loudness: { social: -14, web: -16 }, productNames: ['Rexa'], disclosure: { required: false }, generatedPeople: 'adults-only' }), []);
 
-  // ABACare: the label rule holds with an empty brand file.
+  // ABACare: no end-card label is forced, and disclaimer language on the end card fails.
   const unlabelled = fullSpec();
-  unlabelled.labels = 'REAL PRODUCT ONLY';
-  assert.ok(lint(unlabelled).errors.some((e) => e.code === 'label' && /no phi/.test(e.message)));
+  unlabelled.labels = '';
+  assert.equal(lint(unlabelled).errors.some((e) => e.code === 'label'), false);
+  unlabelled.labels = 'This is not legal advice';
+  assert.ok(lint(unlabelled).errors.some((e) => e.code === 'disclaimer'));
   // Another product is not asked for a health disclosure, and not held to payer wording.
   const rexa = fullSpec();
   rexa.product = 'Rexa'; rexa.labels = '';
@@ -342,7 +344,7 @@ test('a product named with an ordinary word is matched as a name, not as the wor
 
 test('the product profile is found however the name is spaced, and a broken profile file stops the run', () => {
   for (const name of ['ABA Care', 'abacareai', 'Abacare, Inc.', 'ABACare AI']) assert.equal(productProfile(name)?.id, 'abacare', name);
-  assert.equal(withProductProfile({ id: 'abacare-channel', product: 'ABACare AI' }, { product: 'Our platform' }).disclosure.required, true, 'found from the brand file when the spec uses another name');
+  assert.ok(withProductProfile({ id: 'abacare-channel', product: 'ABACare AI' }, { product: 'Our platform' }).claimPolicies.includes('healthcare-payer'), 'found from the brand file when the spec uses another name');
   assert.equal(productProfile('Abacus'), null);
 });
 

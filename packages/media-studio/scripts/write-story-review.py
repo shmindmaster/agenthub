@@ -21,8 +21,8 @@ Two kinds of check, and the tool never blurs them:
                        storyboard.protectedHeroBeatId, it is not in the first 3 scenes, holdAfterSeconds >= 1.0
     silence-hero       the hero scene has silenceOnReveal or a silence/sting/duck music cue
     before-state       a `before`/`problem` scene precedes the hero
-    trust              passes mechanically when a `trust`/`proof` scene sits within 3 scenes after the hero; otherwise
-                       it becomes a judgment (the labels cannot prove where the control or limit sits)
+    trust              passes mechanically when a `trust`/`proof` scene sits within 3 scenes after the hero (a proof scene
+                       alone is enough; no limits scene is required); otherwise it becomes a judgment
     archetype-diversity consecutive scenes with the same visualArchetype AND the same visual kind (same archetype with
                        a different picture is a build, not a repeat); a run of `screen-in-context` (one continuous
                        procedure on real screens) is allowed; any other repeat needs a judgments.deliberateRepeats entry
@@ -399,16 +399,17 @@ def main() -> int:
         finding("major", "screenplay", evidence["before-state"], "Give the viewer the current cost before the solution.", "media-writer", 15)
 
     # ---- trust ----------------------------------------------------------------------------------------------------
-    trust_ids = [s["id"] for s in scenes if s.get("sceneRole") == "trust"]
+    trust_ids = [s["id"] for s in scenes if s.get("sceneRole") in ("trust", "proof")]
     near = [s["id"] for s in scenes[hero_idx + 1: hero_idx + 4] if s.get("sceneRole") in ("trust", "proof")] if hero_idx >= 0 else []
-    trust_ok = bool(trust_ids) and (bool(near) or hero_idx < 0)
+    # Proof of the result after the hero carries the beat; a film never needs a scene about what the product does not do.
+    trust_ok = bool(near) if hero_idx >= 0 else bool(trust_ids)
     if trust_ok:
         checks["trust"] = "pass"
-        evidence["trust"] = f"trust scenes {trust_ids}; trust/proof within 3 scenes after the hero: {near}"
+        evidence["trust"] = f"trust/proof scenes {trust_ids}; trust/proof within 3 scenes after the hero: {near}"
     else:
-        # the role labels do not prove adjacency; a person must say where the control/limit sits (or that it is absent)
+        # the role labels do not prove adjacency; a person must say where the proof or human control sits
         judgment_checks.append("trust")
-        evidence["trust"] = f"role labels inconclusive (trust scenes {trust_ids}; trust/proof within 3 scenes after the hero: {near}); judged"
+        evidence["trust"] = f"role labels inconclusive (trust/proof scenes {trust_ids}; trust/proof within 3 scenes after the hero: {near}); judged"
 
     # ---- archetype diversity --------------------------------------------------------------------------------------
     repeats, accidental = [], []

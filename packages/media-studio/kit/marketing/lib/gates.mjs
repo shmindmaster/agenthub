@@ -98,10 +98,9 @@ export function buildGateWorkspace({ root, spec, brand, cut, ratio, timeline, co
   mkdirSync(join(root, 'qa'), { recursive: true });
   mkdirSync(join(root, 'output'), { recursive: true });
   const isVerified = creativeMode(spec) === 'verified-demo' || (cut.beats || []).some((b) => b.kind === 'ui');
-  // The product's brand file decides whether every film carries a disclosure
-  // line; a spec can also declare synthetic data for one film. Either way the
-  // narration and release checks are told, in every creative mode.
-  const disclosureRequired = brand?.disclosure?.required === true || spec.syntheticData === true;
+  // A disclosure line is opt-in: only a brand file that sets disclosure.required
+  // puts one on the end card. Declaring synthetic data alone adds no label.
+  const disclosureRequired = brand?.disclosure?.required === true;
   writeJson(join(root, 'job.json'), {
     jobId: `mvg-${spec.id}-${ratio}`, product: spec.product, title: spec.title,
     kind: isVerified ? 'product-screencast' : 'animation',

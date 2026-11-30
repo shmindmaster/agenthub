@@ -44,7 +44,7 @@ A single-beat clip runs question → reveal → takeaway.
 | `tension` | The normal way breaks. |
 | `reveal` | Picture first, name it after. |
 | `proof` | One hard case, number or evidence. |
-| `trust` | Human control, limit, what it does not do. |
+| `trust` | Human control: who decides, and the result they own. |
 | `hero` | The one protected moment. |
 | `payoff` | Close the loop, then hold. |
 | `cta` | One next step. |
