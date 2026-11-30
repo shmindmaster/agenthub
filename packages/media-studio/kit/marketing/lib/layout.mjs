@@ -1,6 +1,6 @@
 // Frame layout per delivery ratio. Each ratio is captured natively at its own viewport, so the product picture fills
 // the whole frame at scale 1.0: no UI band, no crop, no bars. Kinetic captions sit on their own plate over the picture
-// inside the platform-safe area; the synthetic-data disclosure is an end-card line, never a chip on the product picture.
+// inside the platform-safe area; the label line is an end-card line, never a chip on the product picture.
 // Reels/Shorts reserve the top 14% and bottom 35% of a 9:16 frame for platform chrome, so captions stay out of it.
 export const FRAMES = Object.freeze({
   '16x9': { width: 1920, height: 1080, profile: 'youtube-16x9' },
@@ -16,7 +16,7 @@ export const DEFAULT_SAFE = Object.freeze({
 
 export const CTA_PILL_FONT = Object.freeze({ '16x9': 46, '4x5': 50, '9x16': 52 });
 
-/** End-card disclosure line: about 2.8% of the frame width, so a landscape cut shown full width on a phone is as legible as
+/** End-card label line: about 2.8% of the frame width, so a landscape cut shown full width on a phone is as legible as
  *  the portrait cuts (at 16:9 the old 0.62 x pill size came out at 1.5% of the width). */
 export const CTA_FOOT_FONT = Object.freeze({ '16x9': 54, '4x5': 31, '9x16': 32 });
 

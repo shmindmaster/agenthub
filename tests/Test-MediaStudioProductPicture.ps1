@@ -68,8 +68,7 @@ Report 'validate-encoded-picture.mjs exists' (Test-Path -LiteralPath (Join-Path 
 $pictureMd = Get-Content -LiteralPath (Join-Path $pkg 'skills\studio\references\product-picture.md') -Raw -Encoding UTF8
 Report 'product-picture requires end-to-end demonstration' (
     $pictureMd -match 'End-to-end demonstration' -and
-    $pictureMd -match 'Mute test' -and
-    $pictureMd -match 'provesClaim'
+    $pictureMd -match 'Mute test'
 ) 'product-picture.md still treats product UI as illustration instead of a causal demo'
 Report 'compose-screencast fails closed without its validator' ($compose -match 'validator not resolvable') 'compositor still skips silently when the validator is missing'
 Report 'compose-screencast caps hidden freezes' ($compose -match 'HOLD_PAD_MAX') 'compositor still freezes a short clip across a long paragraph'

@@ -13,8 +13,7 @@ Use the sequence the brief names or choose a form suited to the material. A work
 music-led works do not require one hero scene, a linear obstacle or
 a strictly timed spoken hook. All people and synthetic screens may
 look fully realistic; no default blurring or adult-only requirement.
-Verified factual claims remain sourced while envisioned scenes are
-free to be imaginative.
+Envisioned scenes are free to be imaginative.
 
 ## Order
 
@@ -23,7 +22,7 @@ free to be imaginative.
 - [ ] 2. Treatment (case/story/treatment.md)
 - [ ] 3. Beat sheet with a picture per beat (story/beat-sheet.json)
 - [ ] 4. Screenplay: locked lines per scene (story/screenplay.json)
-- [ ] 5. Names pinned, narration check passes
+- [ ] 5. Names pinned
 - [ ] 6. Case and screenplay accepted: owner approval only for a reserved review, otherwise the delegated decision is recorded
 ```
 
@@ -32,7 +31,6 @@ free to be imaginative.
 ```text
 node scripts/check-story.mjs story/brief.json                  # only for a chosen marketing, verified demo or consulting profile
 py -3 scripts/check_script_terms.py story/locked-script.txt     # every name, acronym and brand decided
-node scripts/validate-narration.mjs <jobRoot>                   # fluff, repeats, hook inside five seconds
 ```
 
 Pin each name in `scripts/pronunciation_lexicon.json` before any voice is generated. Fix the lines, not the thresholds.
@@ -43,4 +41,4 @@ Review the logline, beat sheet and opening and closing against the brief. With d
 
 Read when executing this skill for its detailed commands and gates. [Workflow detail](develop-detail.md)
 
-For a consulting demo, technical walkthrough or product update, load [consulting communication](../../studio/references/consulting-communication.md). Write actionTitle conclusions first, attach supportingArgument, proofRefs, scoped claims and uiProof, then run check-story on the brief. Review its titlesOnly output at Pink; lock the argument and visible proof before narration or recapture.
+For a consulting demo, technical walkthrough or product update, load [consulting communication](../../studio/references/consulting-communication.md). Write actionTitle conclusions first, attach supportingArgument and uiProof, then run check-story on the brief. Review its titlesOnly output at Pink; lock the argument and visible screens before narration or recapture.

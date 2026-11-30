@@ -6,7 +6,7 @@ window, no focus change: the editor is a VS Code-faithful page (Monaco, Dark Mod
 real path, tabs, breadcrumbs, line numbers, minimap, status bar) rendered in headless Chromium and served from disk
 through `page.route` on `http://code-stage.localhost/` (no port is opened).
 
-Truth guarantees:
+Source handling:
 
 - Files are read from **git objects at a resolved commit** (`git show <commit>:<path>`), never the working tree.
 - `capture/code-stage/receipt.json` records the commit, each file's sha256 and blob id, a sha256 per shown line,

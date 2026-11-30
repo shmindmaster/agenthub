@@ -10,8 +10,7 @@
     "real_example": {"type": "string"},
     "misconception": {"type": "string"},
     "visual_plan": {"type": "string"},
-    "takeaway": {"type": "string", "minLength": 1},
-    "truth": {"type": "string", "enum": ["FACT", "DRAMATIZED", "COMPOSITE"]}
+    "takeaway": {"type": "string", "minLength": 1}
   },
   "additionalProperties": false
 }

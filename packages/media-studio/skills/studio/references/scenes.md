@@ -16,18 +16,18 @@ After voice lock, carry lines into `story/cue-plan.json` `beats.<id>` (`actions`
 
 ## Storyboard
 
-Needs `story/screenplay.json` and `qa/narration-check.json` with `ok: true`; a missing `hook`, `sceneRole` or `wiifm` goes back to the script. Writes `story/storyboard.json` per `schemas/storyboard.schema.json` (required: `title`, `chosenHook`, `beats`).
+Needs `story/screenplay.json`; a missing `hook`, `sceneRole` or `wiifm` goes back to the script. Writes `story/storyboard.json` per `schemas/storyboard.schema.json` (required: `title`, `chosenHook`, `beats`).
 
-**Scored hook.** Write 2 or 3 hook and visual pairs. Score 0 to 100: pain on screen inside five seconds (two for a marketing cut), a picture that is not a title card, WIIFM, truth. `chosenHook` takes `id`, `narration`, `visualArchetype`, `score`, `why`; `rejectedHooks`, at most 2, add `whyRejected`.
+**Scored hook.** Write 2 or 3 hook and visual pairs. Score 0 to 100: pain on screen inside five seconds (two for a marketing cut), a picture that is not a title card, WIIFM. `chosenHook` takes `id`, `narration`, `visualArchetype`, `score`, `why`; `rejectedHooks`, at most 2, add `whyRejected`.
 
-**Beats.** Required: `id`, `order`, `sceneRole`, `narration`, `visualArchetype`, `shotPlan` (`framing`, `subject`, `movement`, `focalPoint`), `rhythm` (`energy`, `pauseBefore`, `holdAfter`, `visualRefreshTarget`), `sound` (`musicCue`). Also set `transition` (`type`, `semanticReason`), `visualMode` (omitted means `screen` on `product-screencast`), `eyePath`, `startState`, `expectedState`, `provesClaim`, `onScreen`, `emphasis`, `truth`.
+**Beats.** Required: `id`, `order`, `sceneRole`, `narration`, `visualArchetype`, `shotPlan` (`framing`, `subject`, `movement`, `focalPoint`), `rhythm` (`energy`, `pauseBefore`, `holdAfter`, `visualRefreshTarget`), `sound` (`musicCue`). Also set `transition` (`type`, `semanticReason`), `visualMode` (omitted means `screen` on `product-screencast`), `eyePath`, `startState`, `expectedState`, `onScreen`, `emphasis`, `truth`.
 
 1. Picture first; name the result after it appears. Software beats: screen, control, action, visible response, with `startState` unlike `expectedState`.
 2. One `eyePath` per screen or guided beat. Two moves is two beats.
 3. Exactly one `heroMoment: true`, named by `protectedHeroBeatId`, with `musicCue: silence` or `silenceOnReveal: true`.
 4. No archetype on consecutive beats unless the repeat is the point (checklist, diagram continued with `revealFrom`).
 5. `onScreen` is 4 words at most and never repeats the voice. Never a build chip, version chip, environment badge or revision label.
-6. Disclose synthetic data with `syntheticDisclosure` `mode` caption or end-card, never spoken.
+6. Never speak about synthetic data.
 7. `programForm: technical-story`: code, log and cross-system beats name their markup (box, dim, arrow, label, flow) and one highlight. A flow beat precedes the code reveal.
 8. Marketing cut: cuts on the bed's tempo, brand end card with one CTA in the last eight seconds.
 
@@ -71,7 +71,7 @@ Prefer the **simplest truthful visual that maintains attention**. A cheaper stil
 
 | `visualMode` | When |
 | --- | --- |
-| `screen` | Claim about a running product or terminal |
+| `screen` | A running product or terminal |
 | `slide` | Type-led argument, no product |
 | `diagram` | Structure or flow: Mermaid, D2, SVG |
 | `talking-head` | A face must carry the line |
@@ -120,7 +120,7 @@ Ids from `kit/scene-archetypes.json`, rendered by composition `Briefing`.
 | `timeline` | Sequence over time |
 | `process-flow` | Request path, pipeline |
 | `screen-in-context` | Real capture in a designed frame |
-| `talking-head-sidecar` | Face plus one claim |
+| `talking-head-sidecar` | Face plus one point |
 | `quote-problem` | The viewer's objection; `speaker` makes it a question card |
 | `evidence-proof` | Cited fact, table, code |
 | `checklist-build` | Steps the viewer will steal |

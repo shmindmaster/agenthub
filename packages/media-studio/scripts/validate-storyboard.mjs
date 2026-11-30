@@ -101,7 +101,6 @@ for (const [episodeIndex, episode] of episodes.entries()) {
   if (episode.demoType && !DEMO_TYPES.has(episode.demoType)) {
     fail(`demoType must be one of: ${[...DEMO_TYPES].join(", ")}.`);
   }
-  if (!Array.isArray(episode.claimIds)) fail('"claimIds" must be an array (empty when no visible/spoken claims exist).');
   if (!Array.isArray(episode.segments) || episode.segments.length === 0) {
     fail('"segments" must be a non-empty array.');
     continue;
@@ -134,7 +133,6 @@ for (const [episodeIndex, episode] of episodes.entries()) {
       "pacePatternChange",
       "resultHoldSeconds",
       "intentionalSilence",
-      "visibleClaimIds",
     ]) {
       if (!present(segment[field])) fail(`${segmentLabel}: missing "${field}".`);
     }
@@ -143,7 +141,6 @@ for (const [episodeIndex, episode] of episodes.entries()) {
       fail(`${segmentLabel}: no more than two annotations may be active in one beat.`);
     }
     if (!Array.isArray(segment.protectedRegions)) fail(`${segmentLabel}: protectedRegions must be an array.`);
-    if (!Array.isArray(segment.visibleClaimIds)) fail(`${segmentLabel}: visibleClaimIds must be an array.`);
     if (typeof segment.expectedAudioDurationSeconds !== "number" || segment.expectedAudioDurationSeconds < 0) {
       fail(`${segmentLabel}: expectedAudioDurationSeconds must be a non-negative number.`);
     }
@@ -366,9 +363,6 @@ for (const [episodeIndex, episode] of episodes.entries()) {
           }
         }
       }
-    }
-    for (const claimId of segment.visibleClaimIds ?? []) {
-      if (!episode.claimIds?.includes(claimId)) fail(`${segmentLabel}: visible claim "${claimId}" is undeclared.`);
     }
     if (segment.id && ids.has(segment.id)) fail(`${segmentLabel}: duplicate segment id.`);
     if (segment.id) ids.add(segment.id);

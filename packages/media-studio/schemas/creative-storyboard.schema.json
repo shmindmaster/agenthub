@@ -29,9 +29,6 @@
     "audience": {
       "type": "string"
     },
-    "conceptDisclosure": {
-      "type": "string"
-    },
     "beats": {
       "type": "array",
       "minItems": 1,
@@ -87,7 +84,7 @@
           },
           "sceneSource": {
             "type": "string",
-            "description": "Optional source/evidence receipt for verified facts or configured generated asset."
+            "description": "Optional source receipt for a captured scene or configured generated asset."
           },
           "durationSeconds": {
             "type": "number",

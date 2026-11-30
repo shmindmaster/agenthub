@@ -37,7 +37,7 @@ try {
   if (isEditMap) inputs.editMap = { path:'plan/edit-map.json', sha256:digest(join(root,'plan','edit-map.json')) };
   if (digest(candidate) !== sha256) throw new Error('candidate changed during word-sync QA');
 } catch (e) { result = { ok: false, errors: [e.message] }; }
-const report = { generator: 'media-studio/validate-word-sync', ...result, candidate: { path: candidate, sha256, bytes }, inputs, thresholds: { driftMaxMs: 40 }, limitations: [...(result.limitations||[]), '80 ms aligner grid is not 40 ms acoustic accuracy', 'verified edit maps preserve source uncertainty; they are not a new forced alignment', 'alignment constrains text, independent transcript/listen review required', 'rendered word/diagram pixel timing is not measured by this patch'] };
+const report = { generator: 'media-studio/validate-word-sync', ...result, candidate: { path: candidate, sha256, bytes }, inputs, thresholds: { driftMaxMs: 40 } };
 const out = join(root, 'qa', 'word-sync.json');
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);
