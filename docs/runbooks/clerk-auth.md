@@ -1,12 +1,56 @@
-# Clerk tooling and genuine user acceptance
+# Google-first AWS authentication and Clerk retirement
 
-Clerk is the fleet standard for personal application authentication and organization
-roles/permissions. Client systems remain separate. Keep tenant membership, ownership, resource authorization,
-financial approval rules and storage authorization enforced by the application
-backend. A Clerk organization role alone does not grant access to every row,
-citation, export or tenant. Existing migrations remain explicit product work.
+Owner direction, 2026-11-30: personal portfolio applications use AWS authentication
+with Google sign-in first. Amazon Cognito user pools are the default candidate;
+Microsoft account sign-in follows where supported. This is migration policy, not
+proof that any application has migrated. Client systems remain separate.
 
-## Official ownership and rollout
+Authentication proves identity. Each application backend continues to enforce
+organization membership, roles, tenant membership, ownership, financial approval,
+resource and storage permissions. A Google account or identity-provider group
+alone does not grant access to a tenant, row, citation or export.
+
+## Migration and retirement gates
+
+1. Inventory the deployed revision, Clerk application and instances, user identity
+   references, organization/role mappings, invitations, webhooks and SDK consumers.
+   Preserve current sign-in until its replacement passes deployed acceptance.
+2. Confirm the owning AWS account, applicable credits and feature-plan cost before
+   provisioning. Use a user pool for application sign-in; do not add an identity
+   pool unless clients actually need temporary AWS credentials. Preserve product
+   identity and tenant boundaries rather than sharing a pool by default.
+3. Register an authorized Google OAuth client with the exact Cognito callback URI.
+   Keep its secret in approved runtime secret references, never source or browser
+   code. Use authorization code with PKCE, state and nonce validation, exact return
+   URLs and least-privilege scopes. Public browser/mobile clients have no secret.
+   Do not create or rotate credentials without the required owner authorization.
+4. Map the verified issuer and subject to the existing internal user and preserve
+   memberships, roles and data ownership. Do not silently link accounts by matching
+   email alone. Reject ambiguous links; require a trusted, verified linking flow.
+   Treat database migrations as explicit product work, not incidental auth setup.
+5. Prove normal Google sign-in and cancellation, reload, account switching, token
+   expiry, logout/revocation, provider failure and the acceptance matrix below on
+   the exact deployed revision. Expired, wrong-issuer/audience and unaffiliated
+   sessions fail closed. Never enable a demo-auth fallback in production.
+6. After cutover passes, remove Clerk runtime/test SDK dependencies, imports,
+   middleware, callbacks, webhook consumers and obsolete configuration references.
+   Verify the build, dependency graph and deployed sessions no longer need Clerk;
+   retain rollback capability until that evidence is complete. Add Microsoft
+   federation later with separate provider and account-linking acceptance.
+7. Present the exact Clerk application IDs, instance mappings, acceptance evidence
+   and data/rollback consequences for owner confirmation before deletion. Do not
+   delete a shared, retired or unmapped application based on its display name.
+   Read back retirement and remove the approved obsolete secret references only
+   after the deletion and credential-change gates are satisfied.
+
+Reference: [Google federation](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-social-idp-google.html)
+and [authorization code with PKCE](https://docs.aws.amazon.com/cognito/latest/developerguide/using-pkce-in-authorization-code.html).
+
+## Legacy Clerk tooling for migration and retirement
+
+The instructions below describe existing Clerk tooling, not approval to adopt
+Clerk in another application. Use it only for authorized inventory, migration,
+acceptance of the existing path and retirement while the replacement is proven.
 
 Use [Clerk's official plugin](https://github.com/clerk/skills), which now bundles
 20 skills and the [hosted MCP](https://clerk.com/docs/guides/ai/mcp/clerk-mcp-server)
@@ -15,8 +59,10 @@ skills into this marketplace, or build another Clerk backend. The old Codex
 `clerk-skills@clerk` has been replaced by `clerk@clerk`; remove the old plugin
 only after verifying that exact retired installation exists.
 
-Run `python scripts/Install-ClerkFleet.py` for a read-only plan, then add
-`--apply` to install, or `--host <id>` for a targeted repair. The script uses
+Run `python scripts/Install-ClerkFleet.py` only for a read-only plan or use
+`--audit` for existing installations. Installation with `--apply` or a targeted
+`--host <id>` repair requires separately authorized legacy-maintenance scope;
+it is not part of the new authentication rollout. The existing script uses
 official native marketplaces on Claude, Codex, Copilot, Factory and
 Devin; Grok and Antigravity install the official upstream checkout. Cursor
 loads a real local plugin folder. Cline CLI loads the official plugin through
@@ -130,16 +176,19 @@ runtime remain separate evidence stages.
 ### Immediate application-session revocation
 
 JWT signature/expiry validation alone can accept an already issued token until
-its short expiry after the provider session is revoked. Products requiring
-immediate revocation must check the verified token's session ID against current
-provider state before serving protected resources. Match the session ID and user
-subject, require active status, bound the actual network request, reject redirects
-and fail closed on provider errors. Do not reuse a positive session state across
-requests if immediate revocation is the contract. Record the additional provider
-request volume and availability dependency. Test the same unexpired token before
-and immediately after revoking only the harness-created session, then separately
-test refresh denial, role removal, organization membership removal and resource
-isolation. A mocked provider response is a regression test, not deployed proof.
+its short expiry after provider logout or revocation. Preserve each product's
+revocation contract during migration. If immediate denial is required, enforce
+current session/revocation state before serving protected resources. Do not assume
+Cognito JWKS validation provides online session introspection; use an explicit
+application-owned revocation/session-version check when the provider cannot
+supply the required signal, or block cutover. Bind the decision to the verified
+issuer, subject and session/token identity. Bound actual network requests, reject
+redirects and fail closed on errors. Do not reuse a positive session state across
+requests if immediate revocation is the contract. Record the request volume and
+availability dependency. Test the same unexpired token before and immediately
+after revoking only the harness-created session, then separately test refresh
+denial, role removal, organization membership removal and resource isolation.
+A mocked provider response is a regression test, not deployed proof.
 
 ## Acceptance matrix
 
@@ -156,19 +205,20 @@ state in Git, chat, screenshots or shared artifacts.
 
 | Layer | Required evidence |
 | --- | --- |
-| Genuine sign-in | Fresh browser context through the deployed application's normal Clerk UI, real password/SSO and required MFA/Device Trust challenge; backend verifies the resulting normal user session. Reload and sign out/revocation behave correctly. |
+| Genuine sign-in | Fresh browser context through the deployed application's normal Google/Cognito flow, with required provider challenges; backend verifies the resulting normal user session. Reload and sign out/revocation behave correctly. Test an existing Clerk session separately only when proving migration preservation. |
 | Role mapping | Separate real admin, editor/CFO and viewer sessions; verify app role and tenant membership from backend readback. Also test pending, revoked and unaffiliated users. |
 | Denial | Unauthenticated requests fail; viewer mutations fail; another tenant and guessed resource IDs fail. Check both UI and direct backend calls using each user's actual session. |
 | Data boundaries | List/detail/search, source citations, attachments, generated reports, export job creation/status/download and retained publication URLs enforce the same tenant/resource rules. Never infer authorization from a hidden button or unguessable URL. |
 | Changed authority | Revoke membership/permission and verify access ends; switch organizations without retaining previous tenant data. Signed URLs and cached/retained artifacts follow the product's explicit policy. |
 | Workflow integrity | Verify human review/signoff and stale-source rejection, immutable retained publications, fresh review and replacement version where the product supports them. No admin impersonation as a normal-role substitute. |
 
-Validate JWT signature, issuer, expiry and applicable audience/authorized-party
-constraints server-side through supported Clerk SDKs. Derive the active tenant
-from verified membership; never trust a body/header tenant ID alone. Use Clerk
-custom permissions for application actions and enforce domain/resource rules
-afterward. [Server-side `has()`](https://clerk.com/docs/guides/secure/authorization-checks)
-checks custom permissions; Clerk system permissions are not in session claims.
+Validate JWT signature, issuer, expiry, expected token type and applicable
+client/audience constraints server-side with a maintained verifier for the chosen
+provider. Derive the active tenant and permissions from verified application
+membership; never trust a body/header tenant ID alone. Existing Clerk custom
+permissions and organization roles must map to explicit application-owned
+permissions before Clerk is removed. Keep domain/resource enforcement in the
+backend; Google sign-in does not replace it.
 
 Official testing tokens, mocked JWTs, development test emails/OTPs and auth
 bypass are useful isolated development checks. Label them as such. They do not
