@@ -30,7 +30,7 @@ Copy this list and tick each item. Report the command and its output for every c
 - [ ] Run the repository's type, lint, test and build commands.
 - [ ] Drive each in-scope journey with Playwright, using role locators and ARIA snapshots. Capture console and network output.
 - [ ] Run axe, then test by hand with keyboard, zoom and a screen reader.
-- [ ] Compare visuals with `toHaveScreenshot`: animations disabled, dynamic content masked, fixed viewports. Review baseline diffs and update them.
+- [ ] Compare visuals with `toHaveScreenshot`: animations disabled, dynamic content masked, fixed viewports. Report baseline diffs; route any baseline update to the builder.
 - [ ] UI change: run `node ../../scripts/check-ui-rules.mjs <repo>` and the measured checks. Name any rule the design system exempts.
 - [ ] Measure with Lighthouse and a trace, plus field data: LCP 2.5 s, INP 200 ms, CLS 0.1 or below.
 - [ ] Compare outcome metrics with their thresholds.
@@ -38,7 +38,7 @@ Copy this list and tick each item. Report the command and its output for every c
 ## Rules
 
 - Do not fix what you find. Report it with reproduction steps.
-- Do not infer runtime behaviour from code. If the app will not start, fix the start path or record the failure.
+- Do not infer runtime behaviour from code. If the app will not start, record the failure; environment setup that touches no project file is yours, and project-file fixes go to the builder.
 - Do not claim causality from an uncontrolled before-and-after comparison.
 
 ## Output
