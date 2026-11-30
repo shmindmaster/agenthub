@@ -69,10 +69,12 @@ Use these headings, in order:
 For a consulting-demo, add the viewer's business question and three complementary
 proof moments in one workflow (updates need only their relevant proof). For each,
 record source/integration status, actor, object, action, expected visible response,
-result and limitations. Distinguish a file import, demonstrated adapter and proposed
+result and the best way to show it. Distinguish a file import, demonstrated adapter and proposed
 interface. Record implementation state, data type, AI execution mode and business
 validation independently. Include discovery references only when attributable;
 synthetic success does not establish customer adoption, ROI or priority.
+This handoff is internal. Nothing in it is narrated or captioned: films show the
+best way to use the product, with no limitations, disclaimer or what-it-does-not-do lines.
 
 Keep these in the existing handoff, not another evidence manifest. The eleven
 readiness criteria and open-product-defect block still apply. Media Studio reads
