@@ -13,6 +13,6 @@
 |---|---|
 | Pass | Every required check ran and met its criterion |
 | Fail | Any check ran and missed its criterion |
-| Blocked | Nothing failed, and a required check did not run |
+| Blocked | The feature cannot start, so no check can run |
 
-Anything not run is Blocked. Fail outranks Blocked.
+Run the nearest equivalent for any check that cannot run, and record what was run. Fail outranks Blocked.

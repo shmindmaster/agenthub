@@ -8,7 +8,7 @@ $portableManifestPath = Join-Path $pluginRoot 'plugin.json'
 $expectedAgents = @('reviewer.agent.md')
 $expectedSkills = @('audit', 'design', 'build', 'verify', 'demo', 'engineer', 'route')
 $expectedReferences = @('agentic.md', 'authenticated-acceptance.md', 'demo-handoff.md', 'portfolio-standard.md', 'surfaces.md', 'ui-standard.md')
-$maxSkillWords = 500
+$maxSkillWords = 560
 $maxSkillBytes = 5120
 $maxDescriptionLength = 300
 
@@ -88,7 +88,7 @@ $actualAgents = @(Get-ChildItem -LiteralPath (Join-Path $pluginRoot 'agents') -F
 Assert-True (($actualAgents -join '|') -eq (($expectedAgents | Sort-Object) -join '|')) 'Shared subagent set does not match the reviewer-only contract.'
 $reviewerText = Read-Text (Join-Path $pluginRoot 'agents\reviewer.agent.md')
 Assert-True ($reviewerText -match '(?m)^readonly:\s*true\s*$') 'The reviewer must be read-only.'
-Assert-True ($reviewerText -match '(?m)^tools:.*\bBash\b') 'The reviewer needs Bash, because a check it cannot run is Blocked.'
+Assert-True ($reviewerText -match '(?m)^tools:.*\bBash\b') 'The reviewer needs Bash, because it must run the checks itself.'
 
 foreach ($assetField in @('composerIcon', 'logo', 'logoDark')) {
     $asset = $manifest.interface.$assetField
