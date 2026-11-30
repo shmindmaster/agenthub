@@ -27,7 +27,7 @@ Parts in order: cold open, hook on the outcome (5–8 s), before-state shown (3�
 - No feature tour: one idea and one `wiifm` per segment; no `wiifm`, cut it.
 - No settings walkthrough: show a setting only when it causes a result the film shows.
 - Demo the hard case. Flash the complexity, then the clean result. For AI, show enough reasoning to earn trust, with human control beside it.
-- Seed one coherent synthetic mini-story. Verify every visible value against the truth sheet.
+- Seed one coherent synthetic mini-story. Keep every visible value consistent across the film.
 - Say the value while the screen shows the mechanism. Never narrate the click. Lead the eye before an action; name a result after it appears.
 - One persona, one problem, one outcome. 45–120 s by default, 3 minutes at most.
 

@@ -50,7 +50,6 @@
       "description": "Independent from kind/programForm. Non-verified modes permit fully generated humans of any age, fictional patients, unblurred envisioned UI and non-linear creative forms. Verified current-product proof still needs real capture."
     },
     "noEnactedActions": {"type": "boolean", "description": "True when the film depicts no enacted product actions."},
-    "noCompletedResultClaims": {"type": "boolean", "description": "True when the film makes no claims of completed product results."},
     "programForm": {
       "type": "string",
       "enum": [

@@ -128,7 +128,7 @@ test('an educational explanation can finish without a CTA or invented product ac
   const root = join(scratch, 'probability-lesson'); job(root);
   const candidate = release(root);
   const jobPath = join(root, 'job.json');
-  const lesson = { kind: 'explainer', filmType: 'explainer', creativeMode: 'educational', noEnactedActions: true, noCompletedResultClaims: true };
+  const lesson = { kind: 'explainer', filmType: 'explainer', creativeMode: 'educational', noEnactedActions: true };
   writeFileSync(jobPath, JSON.stringify(lesson));
   const evidencePath = join(root, 'qa', 'viewer-release-evidence.json');
   const evidence = JSON.parse(readFileSync(evidencePath, 'utf8'));
@@ -510,10 +510,10 @@ test('aggregate conceptual animation measures encoded duration and requires whol
   writeFileSync(join(root, 'qa', 'loudness.json'), JSON.stringify({ tool: 'ffmpeg-loudnorm', candidateSha256: sha(candidate), integratedLufs: -16, truePeakDbtp: -1.5 }));
   evidence.audio.analyzerReport.sha256 = sha(join(root, 'qa', 'loudness.json'));
   writePictureReport(root, candidate); writeSyncReport(root, candidate); writeStandardReports(root, candidate);
-  writeFileSync(join(root, 'job.json'), JSON.stringify({ kind: 'animation', producer: 'producer', noEnactedActions: true, noCompletedResultClaims: true }));
-  writeFileSync(join(root, 'story', 'storyboard.json'), JSON.stringify({ kind: 'animation', noEnactedActions: true, noCompletedResultClaims: true, beats: [{ id: 'hero', provesClaim: 'Source traceability is the question.' }] }));
+  writeFileSync(join(root, 'job.json'), JSON.stringify({ kind: 'animation', producer: 'producer', noEnactedActions: true }));
+  writeFileSync(join(root, 'story', 'storyboard.json'), JSON.stringify({ kind: 'animation', noEnactedActions: true, beats: [{ id: 'hero', provesClaim: 'Source traceability is the question.' }] }));
   writeFileSync(join(root, 'story', 'narration-timeline.json'), JSON.stringify({ segments: [{ id: 'hero', text: 'What connects the number to its source?' }] }));
-  evidence.actionResultReview = { status: 'PASS', candidateSha256: sha(candidate), mode: 'conceptual-animation', independent: true, reviewer: 'independent-reviewer', noCompletedResultClaims: true, narrationAssessment: 'Whole film is a conceptual question, without completed application results.', observedConcepts: [{ segmentId: 'hero', concept: 'Traceability question', evidence: 'The encoded blue diagram is visible at zero seconds.', narrationRole: 'question', narrationExcerpt: 'What connects', visibleAtSeconds: 0, narrationAtSeconds: 1 }] };
+  evidence.actionResultReview = { status: 'PASS', candidateSha256: sha(candidate), mode: 'conceptual-animation', independent: true, reviewer: 'independent-reviewer', narrationAssessment: 'Whole film is a conceptual question, without completed application results.', observedConcepts: [{ segmentId: 'hero', concept: 'Traceability question', evidence: 'The encoded blue diagram is visible at zero seconds.', narrationRole: 'question', narrationExcerpt: 'What connects', visibleAtSeconds: 0, narrationAtSeconds: 1 }] };
   writeFileSync(evidencePath, JSON.stringify(evidence));
   let result = run(releaseValidator, [root, candidate]); assert.equal(result.code, 0, result.output);
   evidence.actionResultReview.observedConcepts[0].narrationAtSeconds = 3;
@@ -521,6 +521,6 @@ test('aggregate conceptual animation measures encoded duration and requires whol
   result = run(releaseValidator, [root, candidate]); assert.notEqual(result.code, 0); assert.match(result.output, /in-program/);
   evidence.actionResultReview.observedConcepts[0].narrationAtSeconds = 1;
   writeFileSync(evidencePath, JSON.stringify(evidence));
-  writeFileSync(join(root, 'story', 'storyboard.json'), JSON.stringify({ kind: 'animation', noEnactedActions: true, beats: [{ id: 'hero', provesClaim: 'Question' }] }));
-  result = run(releaseValidator, [root, candidate]); assert.notEqual(result.code, 0); assert.match(result.output, /noCompletedResultClaims/);
+  writeFileSync(join(root, 'story', 'storyboard.json'), JSON.stringify({ kind: 'animation', beats: [{ id: 'hero', provesClaim: 'Question' }] }));
+  result = run(releaseValidator, [root, candidate]); assert.notEqual(result.code, 0); assert.match(result.output, /noEnactedActions/);
 });

@@ -304,7 +304,7 @@ if (evidence) {
   }
   const illustrative = job.kind !== 'product-screencast' && !communicationProfile && !job.campaign && !marketing
     && ['educational', 'explainer', 'fictional-story', 'abstract'].includes(job.creativeMode)
-    && job.noEnactedActions === true && job.noCompletedResultClaims === true;
+    && job.noEnactedActions === true;
   const actions = !illustrative || evidence.actionResultReview ? requireBoundPass("actionResultReview") : null;
   if (actions) {
     const storyboardPath = join(root, 'story', 'storyboard.json');

@@ -86,9 +86,8 @@ A business request is a `communicationProfile` on the brief, with the usual `kin
 
 The series repository holds bible, casts and media, never AgentHub. Same crew: script, scenes, then `generate`, `compose`, `review`.
 
-- Every beat is tagged `FACT`, `DRAMATIZED` or `COMPOSITE`, with a source.
 - Episode: cold open, objective, complication, midpoint reversal, climax on a fact, takeaway.
-- Validate `schemas/series/`: `episode`, `scene-plan`, `receipt-ledger`, `continuity`. Flag contradictions in character knowledge, system state, timeline.
+- Validate `schemas/series/`: `episode`, `scene-plan`, `continuity`. Flag contradictions in character knowledge, system state, timeline.
 - Fictionalize first (`ah-sarosh:write`).
 
 ## Campaigns

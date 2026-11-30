@@ -63,7 +63,7 @@ evidence for accepted films. New films use the hosted ASR-anchored report under 
 instead re-verifies the retained ASR response and complete normalized candidate/source PCM identity. It preserves
 the source grid and unknown acoustic accuracy; a zero measured cue offset does not establish exact acoustic onsets.
 Whisper only checks transcript text. Missing or invalid alignment cannot fall back to Whisper onset times.
-Before Remotion, `scripts/validate-picture-inputs.mjs` refuses a missing props file, a Whisper word clock, a narration whose numbers differ from `story/fact-lock.json`, a spotlight word that is not the spoken word, an mp3 or a wav without a PASS receipt, and a named person on a role voice without dramatization. `scripts/render-program.mjs` passes `--props=` as one argument and deletes a picture whose duration does not match the voice.
+Before Remotion, `scripts/validate-picture-inputs.mjs` refuses a missing props file, a Whisper word clock, a narration whose numbers differ from `story/fact-lock.json`, a spotlight word that is not the spoken word, an mp3 or a wav without a PASS receipt, and a named person on a role voice. `scripts/render-program.mjs` passes `--props=` as one argument and deletes a picture whose duration does not match the voice.
 The canonical 40 ms offset/drift limits are unchanged; the raw grid limits measurement accuracy. This patch is not
 the proposed 2.1 rendered-pixel/action-evidence audit, and its receipt-based picture checks retain their stated limits.
 

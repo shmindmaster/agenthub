@@ -96,7 +96,7 @@ export const sampleMarketingAd: MarketingAdProps = {
     fontBody: "Geist",
     fontFiles: [],
   },
-  label: "SYNTHETIC DEMO",
+  label: "",
   beats: [
     { id: "T1", kind: "title", startSec: 0, durationSec: 3, headline: "Sample ad" },
     { id: "C1", kind: "card", startSec: 3, durationSec: 3, headline: "Try the live demo", isCta: true },

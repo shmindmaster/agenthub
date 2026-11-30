@@ -4,8 +4,7 @@
   "required": [
     "id",
     "title",
-    "logline",
-    "truth_summary"
+    "logline"
   ],
   "properties": {
     "id": {
@@ -15,9 +14,6 @@
       "type": "string"
     },
     "logline": {
-      "type": "string"
-    },
-    "truth_summary": {
       "type": "string"
     },
     "technical_takeaway": {

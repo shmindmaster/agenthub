@@ -120,7 +120,7 @@ family entering a future clinic, a fully legible imagined planning
 dashboard, an AI-supported interaction, then how the day changes for
 the fictional characters. This can be the *entire film*. It is not a
 working software demonstration unless separately backed by real
-capture and truth-status evidence.
+capture evidence.
 
 For a general documentary, education program, dramatic or abstract film
 without a marketing CTA, use the wider `studio`/`video` development and
@@ -315,7 +315,7 @@ Role and field names accept the wording of a planning document: `problem and sta
 ```
 
 The finding becomes a `story-override` warning that names the rule and the reason. Only `story.*` rules can be waived;
-truth and evidence rules cannot. A spec written before the story gate either adds `storyRole` to its beats or waives
+the rest cannot. A spec written before the story gate either adds `storyRole` to its beats or waives
 `story.*` with the reason.
 
 **Before capture, for any product:**

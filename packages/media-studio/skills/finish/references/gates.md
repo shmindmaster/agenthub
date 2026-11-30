@@ -5,6 +5,7 @@ Cheapest first, in `scripts/`. `all` is every kind, `screen` is `product-screenc
 | Order | Gate | Run when | Writes | Catches | On failure |
 | --- | --- | --- | --- | --- | --- |
 | 1 | `validate-storyboard.mjs` | Episode storyboard (`segments[]`) | Nothing | Broken story order, contract | Storyboard |
+| 2 | `validate-narration.mjs` | all | `qa/narration-check.json` | Fluff, meta narration, slow hook, redundant or empty lines | Rewrite script |
 | 3 | `write-story-review.py` | all | `qa/story-review.json` | Lint score below 85 | Named scenes |
 | 4 | `Test-SpeechIntegrity.ps1` | Each voice take | Nothing | Dead air, low level, duration skew | Re-render take |
 | 5 | `validate-demo-scenario.mjs` | screen, in the recorder's pre-flight | Nothing | Unproven workflow | Rerun `write-scenario-proof.mjs` |

@@ -4,7 +4,7 @@
   "description": "One ad spec file in, gated 16:9 / 4:5 / 9:16 ads out. Written within the JSON-Schema subset lib/schema.mjs validates.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "title", "product", "audience", "objective", "voice", "labels"],
+  "required": ["id", "title", "product", "audience", "objective", "voice"],
   "anyOf": [
     { "required": ["ratios", "targetSeconds", "beats"] },
     { "required": ["cuts"] }

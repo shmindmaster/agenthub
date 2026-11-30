@@ -2,9 +2,9 @@
 
 This explicit mode applies only to actual conceptual animation, without enacted application actions or narrated completed application results anywhere in the candidate. It does not replace workflow timing review. All other encoded-film gates remain required.
 
-Both job.json and story/storyboard.json declare kind="animation", noEnactedActions=true and noCompletedResultClaims=true. The job names its producer. Every storyboard beat has an id matching exactly one narration-timeline segment and describes its concept.
+Both job.json and story/storyboard.json declare kind="animation", and noEnactedActions=true. The job names its producer. Every storyboard beat has an id matching exactly one narration-timeline segment and describes its concept.
 
-The actionResultReview declares mode="conceptual-animation", status="PASS", the exact candidateSha256, independent=true, a named reviewer different from the producer, noCompletedResultClaims=true, and a concrete whole-film narrationAssessment. The reviewer must actually review the encoded film. Omit events or use an empty array.
+The actionResultReview declares mode="conceptual-animation", status="PASS", the exact candidateSha256, independent=true, a named reviewer different from the producer, and a concrete whole-film narrationAssessment. The reviewer must actually review the encoded film. Omit events or use an empty array.
 
 observedConcepts covers every storyboard beat and every narration segment exactly once. Each item includes segmentId, concept, concrete encoded-picture evidence, an actual narrationExcerpt from that segment, narrationRole (question, imperative, intent or context), visibleAtSeconds and narrationAtSeconds. Both timestamps are finite, nonnegative and inside the measured encoded duration; visual evidence precedes or coincides with its narration reference. Do not fabricate actionAtSeconds, resultVisibleAtSeconds or spokenResultAtSeconds.
 

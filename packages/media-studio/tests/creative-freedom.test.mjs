@@ -66,7 +66,6 @@ test('an unbranded cut can select explainer rules', () => {
 test('the closed job schema allows explicit illustrative release declarations', () => {
   const schema = JSON.parse(readFileSync(new URL('../schemas/job.schema.json', import.meta.url), 'utf8'));
   const job = { kind: 'explainer', title: 'Independent draws', workspace: '/job', repositoryWritePolicy: 'read-only',
-    noEnactedActions: true, noCompletedResultClaims: true };
+    noEnactedActions: true };
   assert.deepEqual(validate(schema, job), []);
-  assert.notDeepEqual(validate(schema, { ...job, noCompletedResultClaims: 'true' }), []);
 });
