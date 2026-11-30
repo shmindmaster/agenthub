@@ -699,7 +699,7 @@
         "mobile-device-lab",
         "mobile-platform-standard"
       ],
-      "contentHash": "228CD9A402D550C3E0ED0878E35B15963DBE85E0786DB7AF476DB1C04AB97644",
+      "contentHash": "F8845E232F961E088329D9C8A52B6822C375CFBCE6267D0CC95A9804F74E1089",
       "hashBasis": "packages/mobile-development",
       "status": "active-canonical",
       "catalogEntrypoint": "packages/mobile-development/mobile.ps1 catalog",
