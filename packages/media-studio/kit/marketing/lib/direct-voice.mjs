@@ -14,8 +14,9 @@ export const DISCLAIMER_PATTERNS = [
   '\\bfor (?:informational|educational|illustrative) purposes only\\b',
   '\\bconsult (?:a|an|your) (?:lawyer|attorney|doctor|physician|clinician|professional|advisor|adviser)\\b',
   '\\b(?:is|are) not (?:designed|intended|meant) to\\b',
-  '\\bdoes not replace\\b',
-  '\\bnot a substitute for\\b',
+  // Narrow on purpose: "X is not a substitute for exact reads" is a technical tradeoff, not a hedge.
+  '\\b(?:does not|doesn[\'’]t|is not meant to|cannot) replace (?:your |a |an |the )?(?:professional|clinical|medical|legal|financial|doctor|physician|clinician|lawyer|attorney|advisor|adviser|bcba|therapist)\\w*(?: (?:judgment|advice|care|review))?',
+  '\\bnot a substitute for (?:your |a |an )?(?:professional|clinical|medical|legal|financial|expert)? ?(?:advice|care|judgment|supervision|counsel|diagnosis|treatment)\\b',
   "\\bwhat (?:it|this|the product|the tool) (?:does not|doesn['’]t) do\\b",
   '\\bresults may vary\\b',
 ];
