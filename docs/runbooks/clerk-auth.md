@@ -250,10 +250,15 @@ CLI global-rule loading. Warp global rules require its separate Warp Drive UI;
 the installer does not launch Warp or claim that policy has been activated there.
 
 <!-- clerk-companion:start -->
-Use Clerk for personal application authentication and organization permissions;
-client systems remain separate. Use the official Clerk skills, hosted MCP and
-CLI. Enforce tenant membership, app roles, resource ownership and domain rules
-on the backend; organization membership alone does not authorize resources.
+Use AWS authentication with Google sign-in first for personal portfolio
+applications; Amazon Cognito user pools are the default candidate. Microsoft
+account sign-in follows where supported; client systems remain separate.
+Use existing official Clerk tooling only for migration and retirement, not new
+adoption. Preserve identities, memberships and roles through deployed acceptance
+before removing Clerk dependencies; require owner confirmation of the exact
+application ID before deletion. Enforce tenant membership, app roles, resource
+ownership and domain rules on the backend; identity-provider membership alone
+does not authorize resources.
 
 For auth changes, verify genuine deployed UI sign-in and direct backend access
 with separate real admin, editor/CFO and viewer sessions. Test denied anonymous,
