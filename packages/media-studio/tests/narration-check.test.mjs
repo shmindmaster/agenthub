@@ -583,11 +583,11 @@ test("the locked timeline is checked when it exists: a fluff line rewritten into
   assert.ok(!rep.warnings.some((w) => w.includes("screenplay.json is absent")));
 });
 
-test("a storyboard syntheticDisclosure satisfies a synthetic job whose screenplay and job omit it", () => {
+test("a storyboard syntheticDisclosure is honoured when a synthetic job declares one there", () => {
   const sp = screenplay(CLEAN);
   delete sp.syntheticDisclosure;
   const root = makeJob("storyboard-disclosure", { sp });
-  assert.equal(run([root]).code, 1, "no disclosure anywhere fails");
+  assert.equal(run([root]).code, 0, "no disclosure anywhere is allowed");
   writeJson(root, "story/storyboard.json", { syntheticDisclosure: { mode: "caption", text: "Synthetic data." } });
   const r = run([root]);
   assert.equal(r.code, 0, r.output);

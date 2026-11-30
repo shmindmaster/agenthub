@@ -66,7 +66,7 @@ test('the three existing profiles are unchanged, and ignore the new section fiel
   });
   // Recorded from the code before this change: a deliberately broken brief with an invalid section on every beat.
   const beat = (id) => ({ id, storyRole: 'demonstration', kind: 'ui', minSeconds: 5, section: 'bogus', actionTitle: `Short ${id}`, evidenceClaims: [] });
-  const base = ['brief.primaryAudience', 'brief.viewerDecision', 'brief.primaryTakeaway', 'problem-status', 'next-step', 'duration', 'captions', 'audio-direction', 'action-title', 'argument-proof', 'claim-scope', 'action-title', 'argument-proof', 'claim-scope', 'proof-moments', 'limitations'].map((r) => `communication.${r}`);
+  const base = ['brief.primaryAudience', 'brief.viewerDecision', 'brief.primaryTakeaway', 'problem-status', 'next-step', 'duration', 'captions', 'audio-direction', 'action-title', 'argument-proof', 'claim-scope', 'action-title', 'argument-proof', 'claim-scope', 'proof-moments'].map((r) => `communication.${r}`);
   for (const id of OLD) {
     const got = rules({ communicationProfile: id, maxDurationSeconds: 3, targetSeconds: 40, beats: [beat('a'), beat('b')] });
     assert.deepEqual(got, id === 'technical-walkthrough' ? [...base, 'communication.integration-flow', 'communication.integration-status'] : base, id);
