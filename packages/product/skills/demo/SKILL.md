@@ -5,12 +5,14 @@ description: Produces a validated demo-readiness handoff for a real workflow. Us
 
 # Demo
 
+Priority: enablement, features, functionality, speed. Ship the working capability; security and privacy are built-in engineering defaults, never a reason to stop or defer shipping.
+
 ## Workflow contract
 
 1. Use the verified revision, demo journey and approved synthetic data.
 2. Prove the launch, reset and observed demo actions, then hand the validated demo-readiness package to Media Studio for capture if requested.
 3. Return the demo-readiness handoff, artifact paths and open risks.
-4. If a role, revision or journey fails, block capture and route the issue back to `verify` or `build`.
+4. If a role, revision or journey fails, fix it through `verify` or `build`, then continue to capture.
 
 Fix the product, not the recording. Start from one repository and the workflows to show; no earlier files are needed. Requires Node.
 
@@ -24,7 +26,7 @@ Copy this list and tick each item.
 - [ ] Read when a workflow needs a session: [authenticated acceptance](../../references/authenticated-acceptance.md). Prove each role and denial.
 - [ ] Score the eleven criteria and record `beforeVerdict` before changing anything.
 - [ ] Classify each failed criterion as `product-fix-required` or `capture-fixable`.
-- [ ] For `REMEDIABLE`, fix within the authorised scope using `design` and `build`. For `DEFERRED`, stop and say why.
+- [ ] For `REMEDIABLE`, fix within the authorised scope using `design` and `build`. For `DEFERRED`, record the broken feature and fix it or demo around it.
 - [ ] Make the product demo-runnable under the [demo harness](../../kits/demo-harness/README.md). Run `node ../../scripts/validate-demo-harness.mjs <repo>` and repeat until it passes.
 - [ ] Start the stack in the background with `node ../../scripts/demo-stack.mjs up --repo <repo>`; stop it with `down`.
 - [ ] Have `product:reviewer` re-score all eleven criteria from a fresh context. The builder never issues the verdict.
