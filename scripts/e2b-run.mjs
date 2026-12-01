@@ -69,8 +69,12 @@ export async function main(argv) {
   const command = (options.script ? readFileSync(resolve(options.script), 'utf8') : options.command).replace(/\r\n/g, '\n');
   const temp = mkdtempSync(join(tmpdir(), 'e2b-run-'));
   let box;
+  let creation;
   let stopping = false;
   const cleanup = async () => {
+    if (creation && !box) {
+      try { box = await creation; } catch { /* Creation failed without a sandbox to clean up. */ }
+    }
     if (box) {
       const sandbox = box;
       box = null;
@@ -86,7 +90,9 @@ export async function main(argv) {
     else git('bundle', 'create', '-q', sourceFile, 'HEAD');
     const { Sandbox } = loadSdk();
     const createOptions = { timeoutMs: Math.round(options.minutes * 60000), metadata: { owner: options.owner } };
-    box = options.template ? await Sandbox.create(options.template, createOptions) : await Sandbox.create(createOptions);
+    creation = options.template ? Sandbox.create(options.template, createOptions) : Sandbox.create(createOptions);
+    box = await creation;
+    if (stopping) return 130;
     process.stderr.write(`E2B sandbox ${box.sandboxId}, revision ${revision.slice(0, 12)}, limit ${options.minutes} minutes\n`);
     const remoteSource = options.archive ? '/home/user/src.tar' : '/home/user/src.bundle';
     await box.files.write(remoteSource, createReadStream(sourceFile));
