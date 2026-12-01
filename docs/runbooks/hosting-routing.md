@@ -1,10 +1,10 @@
 # Hosting provider routing
 
-Use the approved AWS account for new application hosting, with Railway as the
-secondary option where the operator permits it. Reuse authorized capacity and
-credits before adding recurring cost. Keep client resources separate. Follow the
-operator's private deployment policy for application ownership, account routing,
-current rollout scope and named hosting exceptions.
+Follow the operator's AWS-first hosting policy and approved pilot exceptions.
+Railway is the secondary option where the operator permits it. Reuse authorized
+capacity and credits before adding recurring cost. Keep client resources separate.
+Follow the operator's private deployment policy for application ownership,
+account routing, pilot assignments and named hosting exceptions.
 
 Keep existing deployments on their current provider through any authorized
 cutover. A committed manifest establishes the intended configuration. Verify the
@@ -15,7 +15,8 @@ deployed revision and public behavior before recording a move.
 | Workload | Direction |
 | --- | --- |
 | Public static site | Cloudflare DNS and static delivery for eligible sites. Use edge controls appropriate to the workload. Add Workers or R2 for a demonstrated need. |
-| Light nonproduction application | Pilot an ECS service on an existing suitable EC2 host with its own workload task role and persistent mounts. Measure memory, CPU and queue age under load before colocating additional applications or resizing. |
+| Nonproduction container and worker workload | Pilot ECS on an existing warm EC2 host with an app-specific task role and durable mounts. |
+| Intermittent nonproduction container API | Pilot Cloud Run with zero minimum instances and an app-specific Neon Postgres project. |
 | Production or sensitive application | Preserve the existing deployment boundary, release process and recovery targets. Use dedicated compute or a managed isolation boundary where stronger isolation is required. |
 | Local or offline product | Preserve the local workflow and host only the capabilities that need server access. |
 | Coding sandbox, build or test | Prefer E2B for supported work and use Daytona when a required capability is unavailable on E2B. Keep persistent hosting in its approved lane. |
@@ -24,6 +25,15 @@ Build application images off the shared host. Keep included GitHub Actions
 capacity where economical and consider [CodeBuild](codebuild-pr-ci.md) for
 AWS-local image builds. Keep untrusted PR work isolated from deploy credentials
 and application hosts.
+
+## Compare the nonproduction pilots
+
+Run both pilots before setting an experiment hosting default or increasing fixed
+capacity. Under representative use, record idle and active charges, cold API and
+database latency, queue progress, host memory and CPU headroom where applicable,
+and the time to restore and complete a representative workflow. Include data
+transfer, logs and build artifacts in the cost comparison. Evaluate finite jobs
+separately from workers that need a continuously running process.
 
 ## Prove and operate the ECS pilot
 
@@ -35,6 +45,15 @@ Mount encrypted persistent data explicitly and account for where stateful tasks
 can be replaced. Verify task-role scope, data persistence through task
 replacement, off-host backup restoration and a representative public workflow.
 
+## Prove the managed pilot
+
+Keep the API stateless with a separate Neon project, pooled runtime connections,
+and a direct migration connection. Put application objects in private app-scoped
+storage where required. Exercise cold starts, representative import and search,
+current provider callbacks and restore into a clean target.
+
+## Verify data and rollback
+
 Use separate application databases and credentials, release artifacts, object
 storage and backup sets. Rebuild synthetic-only datasets from migrations and
 repeatable seeds. For retained data, test backup and restoration, verify target
@@ -45,8 +64,9 @@ cutover. Test rollback before moving public traffic.
 
 Confirm the exact deployed revision, data and restore, domain and certificate
 routing, genuine sign-in and permission paths where applicable, jobs and
-callbacks, and a representative user workflow. Keep deployed identity and
-required product integrations until replacements pass their own acceptance.
+callbacks, and a representative user workflow. Keep deployed Clerk and other
+product integrations active during hosting-only moves. Run identity replacement
+and retirement separately under the [authentication migration runbook](clerk-auth.md).
 Record actual operating usage and cost before attributing savings.
 
 Before retiring resources, check applications, databases, persistent files and
