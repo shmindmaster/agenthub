@@ -8,6 +8,20 @@ The existing architecture keeps a persistent Caddy, LiteLLM and PostgreSQL gatew
 
 The Daytona engineering worker previously served Qwen on a spot MI355X. Its separate Inkling GGUF alias was deferred. The AWS worker below is a new official-checkpoint backend under `inkling-mini`; its deployment does not require rewriting DNS or relabeling the older alias.
 
+## Additional opt-in host routes
+
+These routes select `inkling-mini` only when explicitly invoked. They are prepared configuration and still require a working backend and host-specific inference verification. Keep native host defaults and credentials intact.
+
+| Host | Route |
+| --- | --- |
+| Claude Code | `pwsh -File <AgentHub>/scripts/Invoke-ClaudeInkling.ps1` sets the gateway and credential in that process and invokes Claude with `--model inkling-mini --effort medium`. The gateway must support Anthropic Messages. |
+| Grok CLI | The local `agenthub-inkling-mini` entry uses chat completions and references `AGENTHUB_INFERENCE_KEY` by name. Select it with `grok -m agenthub-inkling-mini`. |
+| GitHub Copilot CLI | The separate `agenthub-inkling-planned` provider uses `apiKeyCommand` to read the Windows user environment at request time. Select `agenthub-inkling-planned/inkling-mini`. |
+| VS Code Insiders | The separate `AgentHub Inkling Mini (planned)` custom-endpoint group uses the existing secret-input reference. Select it in the model picker. |
+| Amp | The inactive `AgentHub Inkling Mini planned` custom URL router maps `openai/inkling-mini` to `inkling-mini`. Activate explicitly when needed and deactivate after use. |
+
+Gemini CLI and Kiro do not document a native OpenAI-compatible custom-provider route. Cursor's provider-wide base URL override affects its existing model routing, so an isolated opt-in entry is not configured. These host configurations were structurally checked on 2026-11-30; no model request or tool-calling verification has run for them.
+
 ## Target and published evidence
 
 Use MahumTech LLC AWS the MahumTech AWS account, primary region `us-west-2`, and an EC2 `g7e.2xlarge` Spot worker. AWS describes one RTX PRO 6000 GPU with 96 GiB VRAM, 8 vCPUs, 64 GiB RAM and 1.9 TB instance store. Instance store is a disposable model cache. Store configuration and any necessary durable artifacts outside it. Confirm the account identity, Spot vCPU quota, regional offering, available capacity, current Spot price and credit applicability before launching. AWS's offering list is not a capacity guarantee. The latest Oregon prices observed on 2026-11-30 ranged by Availability Zone from $0.5222 to $2.1011 per hour, so do not use the attachment's single price as a budget guarantee.
@@ -37,7 +51,7 @@ docker run -d --name inkling-inference --restart unless-stopped \
 
 4. Verify worker health and `/v1/models`, then verify a text completion, streamed completion, structured tool call, image input and representative context sizes. Record the image digest, checkpoint revision, GPU, driver, results and actual cost. The published numerical benchmark is not an acceptance result for this instance.
 5. Establish the encrypted worker-to-gateway route, register `inkling-mini` in LiteLLM pointing at the verified worker and grant the existing coding-agent virtual key access to that alias. Preserve other aliases and the media tool. Keep credentials in the existing secret store. Confirm authenticated `/v1/models`, chat completions and the `/v1/responses` behavior required by Codex. If the gateway cannot provide a protocol or model feature, keep the corresponding client disabled until it can.
-6. Enable the opt-in client entries only after gateway tests pass. Confirm the normal coding-agent entry points, including tool calling and vision where supported. Verify failed or interrupted workers are removed from routing and that recovery restores the new route. DNS remains on the gateway throughout.
+6. Use the prepared opt-in client entries after gateway tests pass. Confirm the normal coding-agent entry points, including tool calling and vision where supported. Verify failed or interrupted workers are removed from routing and that recovery restores the new route. DNS remains on the gateway throughout.
 
 ## Recovery
 
