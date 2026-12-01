@@ -6,12 +6,17 @@ outside the checkout. A mutex coalesces concurrent connects. The directory and
 files are owner-only (0700/0600 on Unix, protected current-user ACLs on Windows);
 Windows values are additionally DPAPI-encrypted for the current user. Cache
 misses, expiry and corruption re-read 1Password; failed or empty reads are not
-cached. Delete that directory to refresh immediately after key rotation.
+cached. If that re-read fails because 1Password is rate-limited, unreachable or
+slow (a timeout, or an error naming a rate limit or network fault), the helper
+reuses the expired entry for up to 7 days after its last successful read,
+without renewing it. A removed item, revoked access or an empty value never
+falls back. Delete that directory to refresh immediately
+after key rotation, or to cut off the fallback.
 Process environment overrides bypass the cache, and policy is checked on every
 connect. Devin Cloud session actions continue to resolve credentials without
 the MCP disk cache.
 
-Version 0.13.12 (the root `plugin.json` is the single version authority; `SKILL.md`
+Version 0.13.14 (the root `plugin.json` is the single version authority; `SKILL.md`
 metadata and every host projection carry the same number and
 `tests/validate-dispatch.ps1` enforces parity). The package is a full plugin:
 `.claude-plugin`, `.codex-plugin`, `.cursor-plugin`, `.devin-plugin` and
