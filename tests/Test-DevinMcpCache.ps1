@@ -86,12 +86,42 @@ function Get-DevinCloudFleet {
     [IO.File]::WriteAllText($cache, ($entry | ConvertTo-Json -Compress))
     $c = Connect
     Check '12-hour TTL expiry rereads op' ($c.Code -eq 0 -and (OpCalls) -eq 2)
+    # Stale fallback: an expired entry is reused only when op fails transiently.
+    function Set-CacheAge([double]$Hours) {
+        $e = Get-Content $cache -Raw -Encoding UTF8 | ConvertFrom-Json
+        $e.created = [DateTimeOffset]::UtcNow.AddHours(-$Hours).ToUnixTimeSeconds()
+        [IO.File]::WriteAllText($cache, ($e | ConvertTo-Json -Compress))
+        return $e.created
+    }
+    $stamp = Set-CacheAge 13
+    [IO.File]::WriteAllText((Join-Path $fixture 'error'), '')
+    $before = OpCalls
+    $c = Connect
+    Check 'op failure with a 13-hour-old entry serves the stale key' ($c.Code -eq 0 -and $c.Out -eq $a.Out -and $c.Err -eq '' -and (OpCalls) -eq ($before + 1))
+    Check 'stale fallback does not renew the entry' ((Get-Content $cache -Raw -Encoding UTF8 | ConvertFrom-Json).created -eq $stamp)
+    $null = Set-CacheAge (24 * 8)
+    $c = Connect
+    Check 'op failure with an entry older than 7 days is refused' ($c.Code -ne 0 -and $c.Out -eq '' -and $c.Err -notmatch 'sensitive|cog_')
+    Remove-Item (Join-Path $fixture 'error')
+    $null = Set-CacheAge 13
+    [IO.File]::WriteAllText((Join-Path $fixture 'empty'), '')
+    $c = Connect
+    Check 'empty op result does not fall back to the stale key' ($c.Code -ne 0 -and $c.Out -eq '')
+    Remove-Item (Join-Path $fixture 'empty')
+    [IO.File]::WriteAllText((Join-Path $fixture 'disabled'), '')
+    [IO.File]::WriteAllText((Join-Path $fixture 'error'), '')
+    $before = OpCalls
+    $c = Connect
+    Check 'disabled policy refuses even with a stale entry and failing op' ($c.Code -eq 3 -and $c.Out -eq '' -and (OpCalls) -eq $before)
+    Remove-Item (Join-Path $fixture 'disabled'), (Join-Path $fixture 'error')
+    $c = Connect
+    $baseline = OpCalls
     [IO.File]::WriteAllText($cache, '{broken')
     $c = Connect
-    Check 'corrupt cache rereads op' ($c.Code -eq 0 -and (OpCalls) -eq 3)
+    Check 'corrupt cache rereads op' ($c.Code -eq 0 -and (OpCalls) -eq ($baseline + 1))
     [IO.File]::WriteAllText((Join-Path $fixture 'disabled'), '')
     $c = Connect
-    Check 'disabled policy refuses even with warm cache' ($c.Code -eq 3 -and $c.Out -eq '' -and (OpCalls) -eq 3)
+    Check 'disabled policy refuses even with warm cache' ($c.Code -eq 3 -and $c.Out -eq '' -and (OpCalls) -eq ($baseline + 1))
     Remove-Item (Join-Path $fixture 'disabled')
     Remove-Item $cache
     [IO.File]::WriteAllText((Join-Path $fixture 'error'), '')
