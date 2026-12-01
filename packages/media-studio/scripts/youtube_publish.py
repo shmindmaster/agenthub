@@ -704,7 +704,9 @@ def cmd_publish(args, ctx_factory):
             result["left"] = left
             result["quota_stopped"] = True
             result["published"] = report
+            result["quota_error"] = str(e)
             say(args, f"quotaExceeded at n={it['n']}: ledger saved. Left: {', '.join(left)}. Re-run after midnight Pacific.")
+            say(args, f"API said: {e}")
             return finish(args, result, 3, None)
         except Exception as e:  # report and continue to the next film
             code = 1

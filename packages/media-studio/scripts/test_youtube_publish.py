@@ -249,6 +249,7 @@ class QuotaTests(Base):
         self.assertEqual(code, 3)
         res = json.loads(out)
         self.assertTrue(res["quota_stopped"])
+        self.assertIn("quotaExceeded", res["quota_error"])
         self.assertEqual(res["left"], ["1", "2"])
         entry = json.loads(led.read_text())["1"]
         self.assertTrue(entry["link"].startswith("https://youtu.be/"))
