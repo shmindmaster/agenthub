@@ -273,7 +273,9 @@ Resources:
                 - 'if ! blkid "$device" >/dev/null 2>&1; then mkfs -t ext4 "$device"; fi'
                 - 'uuid=$(blkid -s UUID -o value "$device")'
                 - 'mkdir -p "$target"'
-                - 'grep -q "UUID=$uuid " /etc/fstab || echo "UUID=$uuid $target ext4 defaults,nofail,noatime 0 2" >> /etc/fstab'
+                # A replaced volume leaves the old entry behind, and mount would use the first one.
+                - 'sed -i "\|[[:space:]]$target[[:space:]]|d" /etc/fstab'
+                - 'echo "UUID=$uuid $target ext4 defaults,nofail,noatime 0 2" >> /etc/fstab'
                 - 'mountpoint -q "$target" || mount "$target"'
                 - '[ "$(findmnt -n -o UUID "$target")" = "$uuid" ] || { echo "$target holds another filesystem"; exit 1; }'
                 - 'mkdir -p "$target/postgres" "$target/run" "$target/valkey"'
