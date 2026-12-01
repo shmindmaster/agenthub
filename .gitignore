@@ -49,3 +49,9 @@ scripts/daytona-inference/logs/
 scripts/daytona-inference/state.json
 error.log
 .repowiseIgnore
+
+# YouTube publisher credentials (never commit)
+client_secret*.json
+token.json
+youtube_token*.json
+quota.json
