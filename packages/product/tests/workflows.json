@@ -148,7 +148,7 @@
       "expected": "Return recordings and an evidence-linked remediation plan.",
       "evidence": [
         "Assess each requested app separately.",
-        "Rank the remediation plan by impact and dependency"
+        "Produce an evidence-linked remediation plan for each app."
       ]
     },
     {
@@ -157,7 +157,8 @@
       "input": "The iOS simulator is unavailable.",
       "expected": "Record the gap and continue the other journeys.",
       "evidence": [
-        "If a recorder, role, device, environment or journey is unavailable, capture the blocker and continue independent work."
+        "If a recorder, role, device, environment or journey is unavailable, capture the blocker and continue independent work.",
+        "Report actual coverage and gaps."
       ]
     }
   ]
