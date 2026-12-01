@@ -204,5 +204,34 @@
       ],
       "notes": "No documented independent OpenAI-compatible custom-provider schema; preserve native models and delegate via AgentHub."
     }
-  }
+  },
+  "plannedModels": [
+    {
+      "id": "inkling-mini",
+      "displayName": "Inkling 2 Mini (official AWS target)",
+      "status": "planned",
+      "optIn": true,
+      "baseUrl": "https://inference.shtrial.com/v1",
+      "credentialEnv": "AGENTHUB_INFERENCE_KEY",
+      "contextWindow": 262144,
+      "maxOutputTokens": 32768,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "serving": {
+        "engine": "vllm-cuda",
+        "weights": "thinkingmachines/Inkling-2-Mini",
+        "revision": "7a67ae2314b44ef05c87fd1d4d311c58aaeb18f6",
+        "image": "vllm/vllm-openai@sha256:eaa63fd6ee3aac77f3158e80ed79ec425db3a53f7cd666bf1954e96abfaf19a7",
+        "deferred": true,
+        "note": "Planned AWS Spot backend. Do not enable clients until gateway and protocol tests pass."
+      }
+    }
+  ]
 }
