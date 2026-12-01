@@ -119,20 +119,14 @@ function run(action, template, settings) {
   const app = template.Resources.AppTask.Properties.Family.replace(/-app$/, '');
   const names = Object.keys(TASKS).filter(key => template.Resources[TASKS[key]]);
   if (action === 'down') {
-    for (const name of names) {
-      const task = template.Resources[TASKS[name]].Properties;
-      const prefix = `${app}-${name}`;
-      for (const container of task.ContainerDefinitions) spawnSync(DOCKER, [...DOCKER_ARGS, 'rm', '-f', `${prefix}-${container.Name}`]);
-      for (const volume of task.Volumes ?? []) {
-        if (!volume.Host) spawnSync(DOCKER, [...DOCKER_ARGS, 'volume', 'rm', '-f', `${prefix}-${volume.Name}`]);
-      }
-    }
+    for (const name of names) remove(template.Resources[TASKS[name]].Properties, `${app}-${name}`);
     return;
   }
   const task = template.Resources[TASKS[action]].Properties;
   const prefix = `${app}-${action}`;
   const containers = order(containersOf(TASKS[action], settings, template));
-  if (action !== 'up') run_cleanup(containers, task, prefix);
+  // A one-off task starts from new containers and empty scratch space every time.
+  if (action !== 'up') remove(task, prefix);
   for (const container of containers) {
     for (const need of container.DependsOn ?? []) waitFor(`${prefix}-${need.ContainerName}`, need.Condition);
     docker(dockerArguments(container, task, settings, prefix, app));
@@ -150,9 +144,9 @@ function run(action, template, settings) {
   }
 }
 
-// A one-off task starts from empty containers and scratch space every time.
-function run_cleanup(containers, task, prefix) {
-  for (const container of containers) spawnSync(DOCKER, [...DOCKER_ARGS, 'rm', '-f', `${prefix}-${container.Name}`]);
+/** Removes a task's containers and its task-scoped volumes; host paths stay. */
+function remove(task, prefix) {
+  for (const container of task.ContainerDefinitions) spawnSync(DOCKER, [...DOCKER_ARGS, 'rm', '-f', `${prefix}-${container.Name}`]);
   for (const volume of task.Volumes ?? []) {
     if (!volume.Host) spawnSync(DOCKER, [...DOCKER_ARGS, 'volume', 'rm', '-f', `${prefix}-${volume.Name}`]);
   }

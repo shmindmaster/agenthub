@@ -82,7 +82,9 @@ CloudFront reaches the host on the app's port; the host rule admits the CloudFro
 
 ## Restore
 
-The data volume and buckets are retained when a stack is deleted. To restore a backup into a clean stack, deploy the data and service stacks, stop the web container's writers (`DesiredCount=0` after the first start has created the roles), then restore the chosen object with `pg_restore --clean --if-exists` as the owner role. The `restore-check` task proves the newest backup restores into a scratch database without touching the live one.
+The data volume and buckets are retained when a stack is deleted. The `restore-check` task proves the newest backup restores into a scratch database without touching the live one.
+
+To restore into a clean stack: deploy the data and service stacks and let the service start once, so the database roles exist. Before the app takes traffic, run the `<app>-restore-check` task with a command override on its `restore` container: `pg_restore -d <database> --clean --if-exists --exit-on-error /backup/restore.dump`. It restores the newest object; override the `fetch` container's command to choose another. Restart the service so the app reconnects. PostgreSQL runs inside the app's task, so it has to be running during a restore.
 
 ## Cost
 
