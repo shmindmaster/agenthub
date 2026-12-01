@@ -20,4 +20,6 @@ Runs standalone: start from the bare repository; no earlier files are needed.
 
 Read when the checkout is a portfolio product and you need its domain, boundary and check command: `docs/architecture/portfolio-routes.md` in the AgentHub checkout.
 
+For architecture, hosting, provider, storage or email work, read the [portfolio standard](../../references/portfolio-standard.md) and the operator's applicable product policy. Confirm the product's current runtime before selecting a change lane. Treat pilots and cutovers as separate scopes.
+
 Next: the skill named in the lane you picked.
