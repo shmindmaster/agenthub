@@ -59,7 +59,7 @@ Resources:
   DocumentsBucket:
     Type: AWS::S3::Bucket
     Condition: Documents
-    DeletionPolicy: Retain
+    DeletionPolicy: RetainExceptOnCreate
     UpdateReplacePolicy: Retain
     Properties:
       BucketName: !Sub "${App}-documents-${AWS::AccountId}-${AWS::Region}${BucketSuffix}"
@@ -106,7 +106,7 @@ Resources:
   BackupsBucket:
     Type: AWS::S3::Bucket
     Condition: Volume
-    DeletionPolicy: Retain
+    DeletionPolicy: RetainExceptOnCreate
     UpdateReplacePolicy: Retain
     Properties:
       BucketName: !Sub "${App}-backups-${AWS::AccountId}-${AWS::Region}${BucketSuffix}"
@@ -231,7 +231,7 @@ Resources:
   DataVolume:
     Type: AWS::EC2::Volume
     Condition: Volume
-    DeletionPolicy: Retain
+    DeletionPolicy: RetainExceptOnCreate
     UpdateReplacePolicy: Retain
     Properties:
       AvailabilityZone: !Ref AvailabilityZone

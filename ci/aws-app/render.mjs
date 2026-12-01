@@ -191,6 +191,8 @@ export function render(app) {
       Properties: {
         ServiceName: `${name}-app`, Cluster: ref('ClusterName'), TaskDefinition: ref('AppTask'),
         LaunchType: 'EC2', DesiredCount: ref('DesiredCount'),
+        // One instance and stop-before-start; rebalancing needs room for a second task.
+        AvailabilityZoneRebalancing: 'DISABLED',
         PlacementConstraints: [onHost],
         // Stop before start: one task owns the data directory and the host port.
         DeploymentConfiguration: {

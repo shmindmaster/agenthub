@@ -60,7 +60,15 @@ Every command takes `--region` and the profile of the account that owns the host
 
    The mount step runs through SSM. Check it succeeded before continuing: the service refuses to start PostgreSQL without the volume's marker file.
 
-5. **Service stack**, first with `DesiredCount=0`, then `1`:
+5. **Web stack**, before the service: the app needs its address. `OriginType` defaults to `none`, which sends nothing to the app. A static site also takes the app's `SpaDocument`, `SpaPathRegex` and `ApiPathPattern`.
+
+   ```powershell
+   aws cloudformation deploy --stack-name <app>-web --template-file ci/aws-app/web.template.yaml --parameter-overrides App=<app> Mode=static OriginType=vpc OriginDomain=<instance-private-dns> OriginInstanceArn=<instance-arn> OriginPort=<hostPort>
+   ```
+
+   The `DistributionDomain` output is the `AppUrl` below unless a custom domain is already set.
+
+6. **Service stack**. Add every name under `parameters` in `app.json` to the overrides.
 
    ```powershell
    node ci/aws-app/render.mjs <app-repo>/infra/aws/app.json --out <app>-service.template.json
@@ -70,8 +78,18 @@ Every command takes `--region` and the profile of the account that owns the host
    aws cloudformation deploy --stack-name <app>-service --template-file <app>-service.template.json --capabilities CAPABILITY_IAM --parameter-overrides ClusterName=<cluster> InstanceId=<instance> RuntimeSecretArn=<arn> AppImage=<digest> PostgresImage=<digest> ValkeyImage=<digest> ToolsImage=<digest> AppUrl=https://<origin> DesiredCount=1
    ```
 
-6. **Backup and restore check.** Run the `<app>-backup` task, then the `<app>-restore-check` task, with `aws ecs run-task`; both must exit 0. Then set `BackupScheduleState=ENABLED`.
-7. **Web.** Deploy `web.template.yaml`. DNS and certificates change only after the app passes its own checks on the CloudFront domain.
+7. **Backup and restore check.** Run the `<app>-backup` task, then the `<app>-restore-check` task, with `aws ecs run-task`; both must exit 0. Then set `BackupScheduleState=ENABLED`.
+8. **Site files** (static mode). Upload the built site, including any runtime configuration file it reads, to the `WebBucketName` output and invalidate the distribution.
+
+   ```powershell
+   aws s3 sync <built-site> s3://<web-bucket> --delete
+   ```
+
+   ```powershell
+   aws cloudfront create-invalidation --distribution-id <distribution-id> --paths "/*"
+   ```
+
+DNS and certificates change only after the app passes its own checks on the CloudFront domain.
 
 ## Ingress
 
@@ -79,14 +97,15 @@ CloudFront reaches the host on the app's port; the host rule admits the CloudFro
 
 - `OriginType=vpc` uses a CloudFront VPC origin on the instance, so no certificate or DNS name is needed. AWS documents VPC origins for instances in private subnets; check that it deploys and connects on your host before relying on it.
 - `OriginType=public` needs a public DNS name with a trusted certificate and a listener that terminates TLS and checks `X-Origin-Verify`. The template does not create that listener.
+- On a host with a public address, the prefix-list rule lets any CloudFront distribution reach the app ports, and a VPC origin sends no verification header. Settle that (no public address, or a narrower rule source) before real data goes there.
 
 ## Restore
 
-The data volume and buckets are retained when a stack is deleted. The `restore-check` task proves the newest backup restores into a scratch database without touching the live one.
+The data volume and buckets are retained when a stack is deleted (a failed first create removes them). A retained backups bucket still expires objects after `BackupRetentionDays`, so copy what you need, or remove its lifecycle rule, when tearing an app down. The `restore-check` task proves the newest backup restores into a scratch database without touching the live one.
 
 To rebuild a deleted app, first delete the service stack, run `umount /var/lib/apps/<app>` on the host and delete the data stack. The retained buckets keep their names, so deploy the data stack again with a new `BucketSuffix` (for example `-2`) and copy the old objects over with `aws s3 sync s3://<old-bucket> s3://<new-bucket>`, for backups and documents.
 
-To restore into a clean stack: deploy the data and service stacks and let the service start once, so the database roles exist. Before the app takes traffic, run the `<app>-restore-check` task with a command override on its `restore` container: `pg_restore -d <database> --clean --if-exists --exit-on-error /backup/restore.dump`. It restores the newest object; override the `fetch` container's command to choose another. Restart the service so the app reconnects. PostgreSQL runs inside the app's task, so it has to be running during a restore.
+To restore into a clean stack: deploy the data and service stacks and let the service start once, so the database roles exist. Before the app takes traffic, run the `<app>-restore-check` task with a command override on its `restore` container. The entrypoint is `sh -ec`, so the override is a one-element array: `["pg_restore -d <database> --clean --if-exists --exit-on-error /backup/restore.dump"]`. It restores the newest object; override the `fetch` container's command, in the same form, to choose another. Restart the service so the app reconnects. PostgreSQL runs inside the app's task, so it has to be running during a restore.
 
 ## Cost
 
