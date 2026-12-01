@@ -1,6 +1,6 @@
 # Inkling 2 Mini AWS inference worker
 
-Status: planned. No AWS worker or `inkling-mini` gateway backend has been deployed or verified. The endpoint and existing models continue to use the gateway described in [daytona-inference-gateway.md](daytona-inference-gateway.md).
+Status: The AWS Spot worker, `inkling-mini` gateway alias, and core API capabilities were verified on 2026-12-01. Live instance, lease, spend, and rollback state remain in private operations tracking. The endpoint and existing models continue to use the gateway described in [daytona-inference-gateway.md](daytona-inference-gateway.md).
 
 ## Existing hosting
 
@@ -10,15 +10,20 @@ The Daytona engineering worker previously served Qwen on a spot MI355X. Its sepa
 
 ## Additional opt-in host routes
 
-These routes select `inkling-mini` only when explicitly invoked. They are prepared configuration and still require a working backend and host-specific inference verification. Keep native host defaults and credentials intact.
+These routes select `inkling-mini` only when explicitly invoked. They preserve each host's normal model and credential defaults. The owner workstation received the one-shot inference checks recorded below on 2026-12-01.
 
-| Host | Route |
-| --- | --- |
-| Claude Code | `pwsh -File <AgentHub>/scripts/Invoke-ClaudeInkling.ps1` sets the gateway and credential in that process and invokes Claude with `--model inkling-mini --effort medium`. The gateway must support Anthropic Messages. |
-| Grok CLI | The local `agenthub-inkling-mini` entry uses chat completions and references `AGENTHUB_INFERENCE_KEY` by name. Select it with `grok -m agenthub-inkling-mini`. |
-| GitHub Copilot CLI | The separate `agenthub-inkling-planned` provider uses `apiKeyCommand` to read the Windows user environment at request time. Select `agenthub-inkling-planned/inkling-mini`. |
-| VS Code Insiders | The separate `AgentHub Inkling Mini (planned)` custom-endpoint group uses the existing secret-input reference. Select it in the model picker. |
-| Amp | The inactive `AgentHub Inkling Mini planned` custom URL router maps `openai/inkling-mini` to `inkling-mini`. Activate explicitly when needed and deactivate after use. |
+| Host | Explicit route | Verification |
+| --- | --- | --- |
+| Claude Code | `pwsh -File <AgentHub>/scripts/Invoke-ClaudeInkling.ps1` sets the gateway and credential in that process and invokes Claude with `--model inkling-mini --effort medium`. The launcher uses the process-only `ANTHROPIC_AUTH_TOKEN` bearer credential for the gateway. | Text request passed through Anthropic Messages on 2026-12-01. |
+| Codex CLI | `pwsh -File <AgentHub>/scripts/Invoke-CodexInkling.ps1 <prompt>` uses an isolated `%LOCALAPPDATA%\AgentHub\codex-inkling` `CODEX_HOME` with the gateway's Responses API and existing `AGENTHUB_INFERENCE_KEY` environment reference. It does not alter the user's normal Codex settings, plugins, or default model. | Text request passed on 2026-12-01. |
+| OpenCode CLI | Select the existing per-user `agenthub-daytona/inkling-mini` entry for a run, for example `opencode run --model agenthub-daytona/inkling-mini "<prompt>"`. | Text request passed on 2026-12-01. |
+| Factory Droid | Select the opt-in `custom:inkling-mini` model with `droid exec --model custom:inkling-mini`. The canonical custom-model entry references `AGENTHUB_INFERENCE_KEY`. | Text request passed on 2026-12-01. |
+| Kilo Code | Select `agenthub-daytona/inkling-mini` with `kilo run --model agenthub-daytona/inkling-mini`. | Text request passed on 2026-12-01. |
+| Cline CLI | Select the installed OpenAI-compatible gateway provider with `cline -P openai-compatible -m inkling-mini`. | Text request passed on 2026-12-01. |
+| Grok CLI | The local `agenthub-inkling-mini` entry uses chat completions and references `AGENTHUB_INFERENCE_KEY` by name. Select it with `grok -m agenthub-inkling-mini`. | Text request passed on 2026-12-01. |
+| GitHub Copilot CLI | The separate `agenthub-inkling-planned` provider uses `apiKeyCommand` to read the Windows user environment at request time. Select `agenthub-inkling-planned/inkling-mini`. | Text request passed on 2026-12-01. |
+| VS Code Insiders | The separate `AgentHub Inkling Mini (planned)` custom-endpoint group uses the existing secret-input reference. Select it in the model picker. | Not checked; requires selecting the model in the GUI. |
+| Amp | The inactive `AgentHub Inkling Mini planned` custom URL router maps `openai/inkling-mini` to `inkling-mini`. Activate explicitly when needed and deactivate after use. | Not checked; a different custom URL provider is active. |
 
 Gemini CLI and Kiro do not document a native OpenAI-compatible custom-provider route. Cursor's provider-wide base URL override affects its existing model routing, so an isolated opt-in entry is not configured. These host configurations were structurally checked on 2026-11-30; no model request or tool-calling verification has run for them.
 
