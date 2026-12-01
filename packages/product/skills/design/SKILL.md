@@ -58,4 +58,5 @@ Next: `build`.
 
 Read for architecture, storage, workers, caching, email or product copy: [portfolio standard](../../references/portfolio-standard.md).
 Read when the change has a UI: [UI standard](../../references/ui-standard.md). Apply its control and density rules in the contract; the repository's design system wins.
+For analysis and chart prototypes, use [E2B analysis](../../references/e2b-analysis.md).
 Read when applying the detailed example. [Workflow detail](references/workflow-detail.md)

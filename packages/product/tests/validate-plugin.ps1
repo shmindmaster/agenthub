@@ -7,7 +7,7 @@ $cursorManifestPath = Join-Path $pluginRoot '.cursor-plugin\plugin.json'
 $portableManifestPath = Join-Path $pluginRoot 'plugin.json'
 $expectedAgents = @('reviewer.agent.md')
 $expectedSkills = @('audit', 'design', 'build', 'verify', 'demo', 'engineer', 'route')
-$expectedReferences = @('agentic.md', 'authenticated-acceptance.md', 'demo-handoff.md', 'portfolio-standard.md', 'surfaces.md', 'ui-standard.md')
+$expectedReferences = @('agentic.md', 'authenticated-acceptance.md', 'demo-handoff.md', 'e2b-analysis.md', 'portfolio-standard.md', 'surfaces.md', 'ui-standard.md')
 $maxSkillWords = 560
 $maxSkillBytes = 5120
 $maxDescriptionLength = 300
@@ -165,7 +165,7 @@ Assert-True ($demoText -match '(?i)DEFERRED[^\r\n]*DO-NOT-RECORD') 'Demo must ma
 Assert-True ($demoText -notmatch '(?i)demo around') 'Demo must not tell the agent to demo around a deferred feature.'
 
 $actualReferences = @(Get-ChildItem -LiteralPath (Join-Path $pluginRoot 'references') -File | Select-Object -ExpandProperty Name | Sort-Object)
-Assert-True (($actualReferences -join '|') -eq (($expectedReferences | Sort-Object) -join '|')) 'Reference set does not match the expected six files.'
+Assert-True (($actualReferences -join '|') -eq (($expectedReferences | Sort-Object) -join '|')) 'Reference set does not match the expected files.'
 foreach ($reference in $expectedReferences) {
     Assert-True ($linkedReferences.Contains($reference)) "No skill loads this reference: $reference"
     $referenceLines = @(Get-Content -LiteralPath (Join-Path $pluginRoot "references\$reference") -Encoding UTF8)

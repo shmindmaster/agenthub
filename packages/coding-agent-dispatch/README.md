@@ -16,7 +16,7 @@ Process environment overrides bypass the cache, and policy is checked on every
 connect. Devin Cloud session actions continue to resolve credentials without
 the MCP disk cache.
 
-Version 0.13.14 (the root `plugin.json` is the single version authority; `SKILL.md`
+Version 0.13.15 (the root `plugin.json` is the single version authority; `SKILL.md`
 metadata and every host projection carry the same number and
 `tests/validate-dispatch.ps1` enforces parity). The package is a full plugin:
 `.claude-plugin`, `.codex-plugin`, `.cursor-plugin`, `.devin-plugin` and
