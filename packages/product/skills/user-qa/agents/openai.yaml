@@ -1,0 +1,4 @@
+interface:
+  display_name: "Representative User QA"
+  short_description: "Record and assess web and mobile user journeys"
+  default_prompt: "Use $user-qa to exercise this app as its users, record the journeys, and produce a prioritized remediation plan."
