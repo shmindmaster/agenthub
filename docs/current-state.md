@@ -26,7 +26,7 @@ What is true of AgentHub now. Keep this page to one screen: replace a line when 
 
 ## Compute and CI
 
-- Heavy work runs on Daytona: `node scripts/daytona-run.mjs --owner <project> -- <command>`.
+- Heavy work prefers E2B: `node scripts/e2b-run.mjs --owner <project> -- <command>`. Use `--archive` for a committed snapshot without Git history, with the source revision available as `E2B_SOURCE_REVISION`. Use Daytona for workloads E2B cannot satisfy.
 - Inference gateway: `registry/inference-providers.json` lists its two model aliases (`qwen3.8-27b-unc-q8`, `inkling2-min-26b-unc-q8-128k`) and hosts; `scripts/daytona-inference` deploys it.
 - Pull-request CI runs on GitHub-hosted runners (`.github/workflows/ci.yml`). [`ci/codebuild`](./runbooks/codebuild-pr-ci.md) is an unadopted template (CORE-26).
 

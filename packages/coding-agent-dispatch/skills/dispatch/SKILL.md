@@ -2,7 +2,7 @@
 name: dispatch
 description: Runs a task on another coding-agent host and returns its output. Use when asked to delegate, hand off or run work on another agent, or to list callable hosts.
 metadata:
-  version: "0.13.10"
+  version: "0.13.11"
 ---
 
 # Dispatch to another coding agent
@@ -30,8 +30,10 @@ the missing installation; do not search credentials or guess a cache version.
 ## Steps
 
 Heavy work (test suites, builds, renders) does not run on this PC and is not
-dispatched to a remote operator droplet. Run it on Daytona:
-`node <AgentHub>/scripts/daytona-run.mjs --owner <project> -- <command>`.
+dispatched to a remote operator droplet. Prefer E2B:
+`node <AgentHub>/scripts/e2b-run.mjs --owner <project> -- <command>`.
+The runner sends committed HEAD only and needs `E2B_API_KEY`. Use `--template`
+for required tooling. Use Daytona when E2B cannot satisfy the workload.
 Dispatch only chooses which coding agent does the task.
 
 Plan routes (Qwen, Z.ai, MiMo) for opencode, kilo, cline and factory are in
