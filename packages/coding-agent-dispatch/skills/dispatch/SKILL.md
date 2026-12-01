@@ -2,7 +2,7 @@
 name: dispatch
 description: Runs a task on another coding-agent host and returns its output. Use when asked to delegate, hand off or run work on another agent, or to list callable hosts.
 metadata:
-  version: "0.13.14"
+  version: "0.13.15"
 ---
 
 # Dispatch to another coding agent
@@ -29,12 +29,14 @@ the missing installation; do not search credentials or guess a cache version.
 
 ## Steps
 
-Heavy work (test suites, builds, renders) does not run on this PC and is not
-dispatched to a remote operator droplet. Prefer E2B:
-`node <AgentHub>/scripts/e2b-run.mjs --owner <project> -- <command>`.
-The runner sends committed HEAD only and needs `E2B_API_KEY`. Use `--template`
-for required tooling. Use Daytona when E2B cannot satisfy the workload.
-Dispatch only chooses which coding agent does the task.
+Use E2B for supported coding-agent sessions, builds and tests. For the personal
+workspace use `pwsh -NoProfile -File C:/Repos/shmindmaster/agenthub-private/scripts/e2b-run.ps1`
+with `--owner <project> --template <template>`. The runner sends committed HEAD,
+retrieves requested artifacts and terminates the sandbox. The sandbox route,
+agent templates, paused and resumed sessions and reviewable code handoff are described
+in `references/e2b-agents.md`. The E2B MCP gateway and persistent storage route
+is in `references/e2b-gateway-storage.md`. Use Daytona for a required capability
+E2B does not provide. `Invoke-CodingAgent.ps1` remains the local host dispatcher.
 
 Plan routes (Qwen, Z.ai, MiMo) for opencode, kilo, cline and factory are in
 `references/hosts.md` -> Plan routes. On Windows, keep Claude and Codex on
@@ -104,19 +106,9 @@ Exit codes: 0 child succeeded; 2 launch failure; 3 refusal (policy, autonomy, in
 
 ## Rules
 
-- Concurrent hosts require separate claims and non-overlapping write scopes.
-  Before starting another host, check free RAM; below 4 GiB, finish or pause work
-  first. Shared history never authorizes overlapping edits.
-- Assigning backlog work to the fleet (owner direction, 2026-11-10): spread it
-  over hosts instead of loading one. Default to two sessions per host that has
-  allowance and RAM for them (for example two Grok, two OpenCode, two
-  Antigravity CLI), fewer when free RAM is under 4 GiB or a plan is near its
-  limit. Give each session a batch of several related backlog items of real
-  size, not one small item. Batches never share files: split by repository or
-  by area inside one, and give each session its own worktree under
-  `C:\wt\<repo>\<task>`. Claim every item in Linear (`agent:<host>`, In
-  Progress) before launch. The session that wrote a change never gives its
-  final review; a different host reviews it.
+- Use one local coding host at a time. Parallel remote work needs separate
+  claims and non-overlapping write scopes. Claim actionable work before launch.
+  An independent reviewer reviews the change.
 - Every brief ends with the pull-request rule: open as draft, mark it ready for
   review (`gh pr ready`) when the work and tests are done, because that starts
   the Sentry Seer review and a draft is never reviewed, then fix or answer

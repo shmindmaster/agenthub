@@ -502,7 +502,7 @@
         "browser-operate",
         "browser-verify"
       ],
-      "contentHash": "57B707BA51DAFAC74C72EDBE680CC5EE40BA7881EEA4C6E495F0FB181A7E8ED8",
+      "contentHash": "002CD330CF5D95D5E2EFD36BD9EE0FD916673B78D26E39402CAD208B1B6E44E9",
       "hashBasis": "packages/browser-workflows",
       "status": "active-canonical",
       "hostMappings": [
@@ -622,7 +622,7 @@
       "owner": "handoff",
       "capabilityType": "plugin+skills",
       "canonicalSource": "packages/product",
-      "contentHash": "07E5B1EF27C9F2B96789FEAA0F366513FE1B645F9E75342DE2E706520C3614A0",
+      "contentHash": "38A4C17A587C2AB16F845DA4E9C24E60468F013A8C5404CE58752A0F9A0136F9",
       "hashBasis": "packages/product",
       "status": "active-canonical",
       "notes": "Owns the product skills audit, design, build, verify, demo, engineer and route, and the reviewer agent (2.1.2, no hooks). route reads the checkout instructions and docs/architecture/portfolio-routes.md, then picks one existing lane. Product names stay out of this package. design, build and verify (and the reviewer) load references/ui-standard.md, the UI rules (controls, density, layout, hero and 3D checks; the repository design system wins) with scripts/check-ui-rules.mjs as its static check. verify and demo load references/authenticated-acceptance.md, which carries the session, role, denial and data-boundary evidence an authenticated journey needs; the fleet's provider-specific contract stays in docs/runbooks/clerk-auth.md. Also owns the cross-portfolio execution-controls kit (kits/execution-controls: approval-capsule/v1 and receipt/v1 with OpenTelemetry GenAI span mapping; TypeScript and Python reference implementations held to shared vectors) and the demo-harness/v1 contract (kits/demo-harness: demo/harness.json, one-command reset, synthetic-data label, deployed-SHA endpoint, product-owned smoke spec; scripts/demo-stack.mjs windowless runner; scripts/validate-demo-harness.mjs). Products vendor the kit with scripts/vendor-execution-controls.mjs and check drift with --check. Capture code stays in media-studio, whose scaffold reads harness.json read-only.",
@@ -699,7 +699,7 @@
         "mobile-device-lab",
         "mobile-platform-standard"
       ],
-      "contentHash": "92051B72F4D78ADEFA9EE60D074900FF7399E4BD17C2B0AD96E5869EC70AE383",
+      "contentHash": "0959B41197C31D8911EA1C5E309EBD07B5CF1EC3A7CA16084C92214503B3701A",
       "hashBasis": "packages/mobile-development",
       "status": "active-canonical",
       "catalogEntrypoint": "packages/mobile-development/mobile.ps1 catalog",
@@ -869,7 +869,7 @@
         "produce",
         "finish"
       ],
-      "contentHash": "5B678D4EBAC57FB04079F4B83F4634C8B9E44CD685A8525658EFD960F1A3C909",
+      "contentHash": "9F2AFACA04D90851D529BDB2517B47837D22FC10A0FEB49107168F85CBF4E550",
       "hashBasis": "packages/media-studio",
       "status": "active-canonical",
       "hostMappings": [
@@ -1005,7 +1005,7 @@
       "managedSkillNames": [
         "dispatch"
       ],
-      "contentHash": "9D744FCFE1450290C3BAB8CC4EE2A2F48B9EC82D673D127511D0A3F1D18BBE12",
+      "contentHash": "8677878EC7736866E190832CA347C9722E7A1745F434C1BB22A863BAE8DD2EAA",
       "hashBasis": "packages/coding-agent-dispatch",
       "status": "active-canonical",
       "hostMappings": [

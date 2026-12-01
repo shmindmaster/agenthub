@@ -1,0 +1,72 @@
+name: E2B reusable Linux job
+
+on:
+  workflow_call:
+    inputs:
+      command:
+        description: Shell command to execute inside the sandbox
+        required: true
+        type: string
+      template:
+        description: E2B sandbox template
+        required: false
+        default: agenthub-work-v1
+        type: string
+      minutes:
+        description: Sandbox lifetime in minutes
+        required: false
+        default: 20
+        type: number
+      owner:
+        description: Project label for sandbox metadata
+        required: true
+        type: string
+      git_history:
+        description: Transfer a Git bundle instead of a source archive
+        required: false
+        default: false
+        type: boolean
+    secrets:
+      E2B_API_KEY:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  sandbox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out caller revision
+        uses: actions/checkout@v5
+        with:
+          path: source
+          fetch-depth: ${{ fromJSON(inputs.git_history && '0' || '1') }}
+          persist-credentials: false
+      - name: Check out the reviewed AgentHub runner
+        uses: actions/checkout@v5
+        with:
+          repository: shmindmaster/agenthub
+          ref: f2b8c087917838e4fed94d13d2830a64b2425b13
+          path: runner
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Execute in E2B
+        env:
+          E2B_API_KEY: ${{ secrets.E2B_API_KEY }}
+          E2B_COMMAND: ${{ inputs.command }}
+          E2B_TEMPLATE: ${{ inputs.template }}
+          E2B_MINUTES: ${{ inputs.minutes }}
+          E2B_OWNER: ${{ inputs.owner }}
+          E2B_GIT_HISTORY: ${{ inputs.git_history }}
+        run: |
+          if ! [[ "$E2B_MINUTES" =~ ^[0-9]+$ ]] || [ "$E2B_MINUTES" -lt 1 ] || [ "$E2B_MINUTES" -gt 25 ]; then
+            echo 'minutes must be an integer between 1 and 25' >&2
+            exit 1
+          fi
+          source_args=(--archive)
+          if [ "$E2B_GIT_HISTORY" = true ]; then source_args=(); fi
+          node runner/scripts/e2b-run.mjs --repo source --owner "$E2B_OWNER" --template "$E2B_TEMPLATE" --minutes "$E2B_MINUTES" "${source_args[@]}" -- "$E2B_COMMAND"

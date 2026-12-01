@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { classify, hashOnlyForPackages, packageMatrix } from './ci-plan.mjs';
+import { classify, hashOnlyForPackages, packageMatrix, routeMatrices } from './ci-plan.mjs';
 
 test('routes changes and unions independent checks', () => {
   assert.deepEqual(classify(['docs/readme.md']), {core:false,doctor:false,docs:true,packages:[]});
@@ -25,4 +25,13 @@ test('platform specific packages retain Windows checks', () => {
     assert.ok(packageMatrix([pkg]).some(row => row.os === 'windows-latest'));
   }
   assert.equal(packageMatrix(['media-studio']).length, 4);
+});
+
+test('E2B routing moves each Linux shard once and preserves other platforms', () => {
+  const hosted = routeMatrices(['media-studio', 'mobile-development'], false);
+  const routed = routeMatrices(['media-studio', 'mobile-development'], true);
+  assert.deepEqual(routed.core, hosted.core.filter(row => row.os !== 'ubuntu-latest'));
+  assert.deepEqual(routed.packages, hosted.packages.filter(row => row.os !== 'ubuntu-latest'));
+  assert.deepEqual(routed.e2bPackages, hosted.packages.filter(row => row.os === 'ubuntu-latest'));
+  assert.deepEqual(routed.docs, hosted.docs.filter(row => row.os !== 'ubuntu-latest'));
 });
