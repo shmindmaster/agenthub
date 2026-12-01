@@ -1,5 +1,7 @@
 # Opt-in Claude Code session through the AgentHub Anthropic-compatible gateway.
 # The Inkling backend must be available before invoking this launcher.
+$ErrorActionPreference = 'Stop'
+
 $names = @('ANTHROPIC_BASE_URL', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_MAX_CONTEXT_TOKENS')
 $previous = @{}
 foreach ($name in $names) {
