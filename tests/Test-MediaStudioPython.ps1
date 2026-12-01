@@ -15,5 +15,5 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = [IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
 $scriptsDir = Join-Path (Join-Path (Join-Path $repoRoot 'packages') 'media-studio') 'scripts'
 exit (Invoke-PythonUnitTests -Directory $scriptsDir -Discover -Required @(
-    'test_content_host_controls', 'test_content_runtime', 'test_elevenlabs_cli', 'test_governed_azure_speech',
+    'test_abandon_unknown', 'test_content_host_controls', 'test_content_runtime', 'test_elevenlabs_cli', 'test_governed_azure_speech',
     'test_governed_deepgram', 'test_governed_elevenlabs'))

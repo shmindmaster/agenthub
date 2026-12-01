@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import contextlib
 import ctypes
+import datetime
 import hashlib
 import hmac
 import json
@@ -24,6 +25,8 @@ from functools import lru_cache
 # Speaker identity is no longer a required acceptance gate. A manifest may still carry an "identity" entry for
 # information; it is never required, never inspected and cannot reject an acceptance.
 ADVISORY_GATES = frozenset({"identity"})
+ABANDON_MIN_AGE_SECONDS = 600
+ABANDON_MAX_ROWS = 20
 VOICE_GATES = ("content", "pronunciation", "listening", "artifact")
 MAX_INTEGER = 2 ** 53 - 1
 
@@ -751,6 +754,73 @@ class Ledger:
                                   (namespace, key, time.time())).rowcount
             if changed != 1:
                 raise RuntimeError("Release requires an expired, never-submitted reservation")
+
+    def list_unknown(self, min_age_seconds=0, now=None):
+        """Read-only: unresolved rows an owner may choose to abandon. Age counts from lease expiry."""
+        now = time.time() if now is None else now
+        with self.connect() as con:
+            rows = con.execute("SELECT namespace,key,bucket,maximum,actual,receipt,lease FROM requests "
+                               "WHERE state='unknown' ORDER BY lease").fetchall()
+        return [{"namespace": r["namespace"], "key": r["key"], "bucket": r["bucket"],
+                 "reserved": r["actual"] if r["actual"] is not None else r["maximum"],
+                 "receipt": r["receipt"], "age_seconds": int(now - r["lease"])}
+                for r in rows if now - r["lease"] >= min_age_seconds]
+
+    def abandon_unknown(self, requests, ack_total, reason, min_age_seconds=ABANDON_MIN_AGE_SECONDS,
+                        dry_run=False, now=None):
+        """Owner-operated write-off of exact `unknown` rows; never deletes and never lowers spend.
+
+        The provider may have charged, so each row keeps its reserved amount in the bucket total. The row
+        moves to terminal state `abandoned` under a tombstone key, which frees (namespace, original key)
+        for one fresh purchase. Age is measured from the submission lease, the earliest moment the row
+        could have become unknown. `ack_total` must equal the summed reserved amounts.
+        """
+        integer(ack_total, True)
+        min_age_seconds = float(min_age_seconds)
+        if min_age_seconds < ABANDON_MIN_AGE_SECONDS:
+            raise ValueError("Minimum age cannot be lower than %d seconds" % ABANDON_MIN_AGE_SECONDS)
+        if not isinstance(reason, str) or not reason.strip() or len(reason) > 500:
+            raise ValueError("A written reason of 1-500 characters is required")
+        pairs = [tuple(pair) for pair in requests]
+        if (not pairs or len(pairs) > ABANDON_MAX_ROWS or len(set(pairs)) != len(pairs)
+                or not all(len(pair) == 2 and all(isinstance(v, str) and re.fullmatch("[0-9A-Za-z._:-]{1,150}", v)
+                                                  for v in pair) for pair in pairs)):
+            raise ValueError("1 to %d distinct explicit namespace and key pairs required" % ABANDON_MAX_ROWS)
+        now = time.time() if now is None else now
+        moves = []
+        with self.connect(True) as con:
+            rows = []
+            for namespace, key in pairs:
+                row = con.execute("SELECT * FROM requests WHERE namespace=? AND key=?", (namespace, key)).fetchone()
+                if not row or row["state"] != "unknown":
+                    raise RuntimeError("Only an existing request in state unknown can be abandoned")
+                if now - row["lease"] < min_age_seconds:
+                    raise RuntimeError("Request is younger than the %d second minimum age" % min_age_seconds)
+                rows.append(row)
+            total = sum(r["actual"] if r["actual"] is not None else r["maximum"] for r in rows)
+            if total != ack_total:
+                raise RuntimeError("Acknowledged write-off %d does not match the reserved total %d; "
+                                   "the provider may already have charged it" % (ack_total, total))
+            stamp = datetime.datetime.fromtimestamp(now, datetime.timezone.utc).isoformat(timespec="seconds")
+            for row in rows:
+                tombstone = "abandoned-%s-%s" % (row["key"], uuid.uuid4().hex[:12])
+                record = json.dumps({"abandoned_at": stamp, "reason": reason.strip(), "original_key": row["key"],
+                                     "reserved": row["actual"] if row["actual"] is not None else row["maximum"],
+                                     "receipt": row["receipt"]}, sort_keys=True)
+                moves.append({"namespace": row["namespace"], "key": row["key"], "new_key": tombstone,
+                              "reserved": row["actual"] if row["actual"] is not None else row["maximum"]})
+                if not dry_run:
+                    con.execute("UPDATE requests SET state='abandoned',key=?,acceptance=? WHERE namespace=? AND key=? AND state='unknown'",
+                                (tombstone, record, row["namespace"], row["key"]))
+        if not dry_run:
+            for move in moves:  # Keep forensic evidence from being overwritten by the fresh attempt.
+                old = self.root / "response-evidence" / move["namespace"] / move["key"]
+                try:
+                    if old.is_dir() and not linked_path(old):
+                        os.replace(old, old.with_name(move["new_key"]))
+                except OSError:
+                    pass
+        return {"dry_run": bool(dry_run), "total_reserved": total, "abandoned": moves}
 
     def freeze(self, bucket):
         with self.connect(True) as con:
