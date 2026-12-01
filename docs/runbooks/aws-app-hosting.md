@@ -6,7 +6,7 @@ Apps differ only by two things: an `app.json` file kept in the app's repository,
 
 | File in `ci/aws-app/` | Scope | What it creates |
 | --- | --- | --- |
-| `host.template.yaml` | once per host | one security group rule: CloudFront to the app port range |
+| `host.template.yaml` | per app | one security group rule: CloudFront VPC origin service to the app port |
 | `data.template.yaml` | per app | buckets, task and execution roles, log group, data volume, mount step |
 | `render.mjs` | per app | the service stack from `app.json`: tasks, service, backup, restore check, schedule |
 | `web.template.yaml` | per app | CloudFront, with a private S3 static site or a proxy to the app |
@@ -46,11 +46,7 @@ Every command takes `--region` and the profile of the account that owns the host
 
 1. **Secret.** Create one Secrets Manager secret, `<app>/runtime`, holding a JSON object. It needs `OWNER_PASSWORD` for PostgreSQL plus every key `app.json` names. Generate new values; never print them or put them in a file in the repository.
 2. **Image.** Build away from the host, push to the app's ECR repository and note the digest. Pin the PostgreSQL (pgvector), Valkey and AWS CLI images by digest too.
-3. **Host rule** (first app only):
-
-   ```powershell
-   aws cloudformation deploy --stack-name app-host --template-file ci/aws-app/host.template.yaml --parameter-overrides SecurityGroupId=<sg> CloudFrontPrefixListId=<pl>
-   ```
+3. Reserve a unique host port for the app. The host rule is installed after the web stack creates the VPC origin.
 
 4. **Data stack.** `DeviceName` differs for every app on the host.
 
@@ -66,7 +62,13 @@ Every command takes `--region` and the profile of the account that owns the host
    aws cloudformation deploy --stack-name <app>-web --template-file ci/aws-app/web.template.yaml --parameter-overrides App=<app> Mode=static OriginType=vpc OriginDomain=<instance-private-dns> OriginInstanceArn=<instance-arn> OriginPort=<hostPort>
    ```
 
-   The `DistributionDomain` output is the `AppUrl` below unless a custom domain is already set.
+   The `DistributionDomain` output is the `AppUrl` below unless a custom domain is already set. After the first VPC origin creates `CloudFront-VPCOrigins-Service-SG`, find its ID in the host VPC and install the rule for this app's port:
+
+   ```powershell
+   aws cloudformation deploy --stack-name <app>-host-ingress --template-file ci/aws-app/host.template.yaml --parameter-overrides SecurityGroupId=<host-sg> VpcOriginSecurityGroupId=<vpc-origin-service-sg> AppPort=<hostPort>
+   ```
+
+   Remove any pre-existing broad CloudFront prefix-list ingress rule only after confirming no other workload depends on it.
 
 6. **Service stack**. Add every name under `parameters` in `app.json` to the overrides.
 
@@ -93,11 +95,10 @@ DNS and certificates change only after the app passes its own checks on the Clou
 
 ## Ingress
 
-CloudFront reaches the host on the app's port; the host rule admits the CloudFront prefix list and nothing else.
+For a VPC origin, the per-app host rule admits the CloudFront VPC origin service security group on that app's port. The origin receives `X-Forwarded-Proto: https` and the viewer Host header.
 
 - `OriginType=vpc` uses a CloudFront VPC origin on the instance, so no certificate or DNS name is needed. AWS documents VPC origins for instances in private subnets; check that it deploys and connects on your host before relying on it.
-- `OriginType=public` needs a public DNS name with a trusted certificate and a listener that terminates TLS and checks `X-Origin-Verify`. The template does not create that listener.
-- On a host with a public address, the prefix-list rule lets any CloudFront distribution reach the app ports, and a VPC origin sends no verification header. Settle that (no public address, or a narrower rule source) before real data goes there.
+- `OriginType=public` needs a public DNS name with a trusted certificate and a listener that terminates TLS and checks `X-Origin-Verify`. The template does not create that listener or its ingress rule. A CloudFront prefix-list rule permits requests from other distributions, so the listener must enforce the verification header.
 
 ## Restore
 

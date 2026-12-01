@@ -221,8 +221,9 @@ Resources:
                   OriginReadTimeout: 60
               OriginCustomHeaders: !If
                 - Verify
-                - - { HeaderName: X-Origin-Verify, HeaderValue: !Ref OriginVerifyHeader }
-                - !Ref "AWS::NoValue"
+                - - { HeaderName: X-Forwarded-Proto, HeaderValue: https }
+                  - { HeaderName: X-Origin-Verify, HeaderValue: !Ref OriginVerifyHeader }
+                - - { HeaderName: X-Forwarded-Proto, HeaderValue: https }
             - !Ref "AWS::NoValue"
         DefaultCacheBehavior: !If
           - Static
@@ -240,7 +241,7 @@ Resources:
             Compress: true
             AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
             CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # Managed-CachingDisabled
-            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac # Managed-AllViewerExceptHostHeader
+            OriginRequestPolicyId: 216adef6-5c7f-47e4-b989-5492eafa07d3 # Managed-AllViewer
             ResponseHeadersPolicyId: !Ref ResponseHeaders
         CacheBehaviors:
           - !If
@@ -251,7 +252,7 @@ Resources:
               Compress: true
               AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
               CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # Managed-CachingDisabled
-              OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac # Managed-AllViewerExceptHostHeader
+              OriginRequestPolicyId: 216adef6-5c7f-47e4-b989-5492eafa07d3 # Managed-AllViewer
               ResponseHeadersPolicyId: !Ref ResponseHeaders
             - !Ref "AWS::NoValue"
           - !If
