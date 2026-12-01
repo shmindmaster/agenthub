@@ -6,7 +6,7 @@ Look: the owner's reference film `hero-recording.mp4` (style reference only; it 
 
 ## Capture
 
-- CDP `Page.startScreencast` at the browser's own device scale, real frame timestamps, no `recordVideo`. Headless, on Daytona.
+- CDP `Page.startScreencast` at the browser's own device scale, real frame timestamps, no `recordVideo`. Headless, preferring E2B when its template supports the capture.
 - Viewport by delivered ratio, at its own responsive layout, filling its frame edge to edge: `16:9` 1280x720 @2.5 (3200x1800 frames), `9:16` 405x720 @4 (touch), `4:5` 432x540 @4, `1:1` 720x720 @3. Zoom default 1.5 (range 1.3 to 1.8; portrait and square 1.15 to 1.35).
 - 2.5x is the 16:9 default because the browser then delivers 60 unique frames a second while the page animates; 3x manages 37 to 50. The gate fails a capture under 50 unique fps (median) or under a 30 fps floor.
 - A capture fails at record time when the document scrolls sideways at the recorded viewport (`horizontalOverflow` after every navigation and before the take ends), so a page that does not fit 405x720 never reaches a film.
@@ -42,7 +42,7 @@ No burned-in captions. Subtitles stay a sidecar `.srt` (`treatments.md`).
 
 ## Render
 
-One Remotion composition (`ScreenStage`), one WebGL2 pass per frame, 60 fps in every ratio. The page frame is an sRGB texture; each output pixel averages 48 to 96 jittered samples (at least 2.5 per px of blur) across a 170 degree shutter in float, in linear light, and converts to sRGB once. The cursor is blurred separately, on its own on-screen path. A still view is a fixed 4x4 anti-aliasing filter, so a hold is the same picture every frame. Colour is tagged BT.709. Renders run on Daytona (`render-lanes.md`); on a box with no GPU use `--gl=swangle` (the default there).
+One Remotion composition (`ScreenStage`), one WebGL2 pass per frame, 60 fps in every ratio. The page frame is an sRGB texture; each output pixel averages 48 to 96 jittered samples (at least 2.5 per px of blur) across a 170 degree shutter in float, in linear light, and converts to sRGB once. The cursor is blurred separately, on its own on-screen path. A still view is a fixed 4x4 anti-aliasing filter, so a hold is the same picture every frame. Colour is tagged BT.709. Renders follow `render-lanes.md`; on a box with no GPU use `--gl=swangle` (the default there).
 
 ## Sound
 
