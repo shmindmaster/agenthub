@@ -2,11 +2,11 @@
 
 Priority: enablement, features, functionality, speed. Ship the working capability; security and privacy are built-in engineering defaults, never a reason to stop or defer shipping.
 
-Owner direction, 13 November 2026. Applies to every current and future product in the portfolio. A repository's own `AGENTS.md`, docs and tests stay authoritative for that product; this standard guides choices and audits, it does not override a repository's documented rules.
+Applies to current and future portfolio products. Use the product's `AGENTS.md`, docs and tests for its requirements and the operator's private policy for ownership, approved providers and workload routing. Establish current deployment from deployed evidence and apply the architecture guidance below when planning new work.
 
 ## 1. Production-grade products
 
-Every product is a complete application meant for real customers, real workflows and persistent customer data. Synthetic data and demo environments are capabilities inside the product, not what the product is.
+Design products for real customers, real workflows and persistent customer data. Size and isolate infrastructure according to the deployment stage. Lightweight experiments can use synthetic data and modest shared compute. Production deployments keep their own data, security, release and recovery controls.
 
 - Remove wording, docs and assumptions that wrongly call a product synthetic-only, demo-only, a prototype, a mock or a temporary showcase. Where such a description is still true for a product or feature, keep it until the work is actually done.
 - Ship working features fast. Record three things separately as you go: the intended architecture, what is implemented, and demo fixtures.
@@ -47,6 +47,7 @@ Every applicable product sends reliable transactional email: invitations, authen
 
 - **Choose the provider by compliance need.** Resend is the default for ordinary transactional email, including for new products choosing a provider. Email that carries protected health information, or other regulated data, must use a provider that signs the required agreement (for PHI, a HIPAA Business Associate Agreement). Resend does not offer a BAA, so a healthcare product that emails patient information to parents or guardians uses a BAA-covered provider. Keep each product on the provider its compliance needs; do not standardise one provider across products that have different obligations.
 - **Resend domain capacity** (for products that use Resend): inventory the registered domains and the account's domain allowance; map each domain to its product; check verification, DNS and sending use; find unused, obsolete or duplicate domains; consolidate sender identities on verified domains and subdomains where supported. Never delete or reconfigure an active sending domain without checking its dependencies and getting the owner's approval.
+- Amazon SES is a candidate for future AWS workloads after sender-domain, delivery, bounce and complaint handling are verified. Resend remains the default for ordinary transactional email.
 - Use a consistent sender-domain naming scheme so each product gets a sender identity without unnecessary domain registrations.
 - Keep API keys in secret stores; configure SPF, DKIM and DMARC; monitor delivery; handle bounces and complaints.
 
@@ -65,6 +66,29 @@ Record meaningful remediation as Linear issues with implementation detail, depen
 We build real, differentiated, production-grade products, not collections of demos. Demo tenants, synthetic data, walkthroughs and videos show real capability. Architecture supports real customers from the start without paying for infrastructure sized for thousands of customers we do not have yet.
 
 Optimise for: production readiness, exceptional UX, durable data, secure architecture, operational simplicity, efficient scaling and product differentiation.
+
+## 11. Hosting and provider evolution
+
+### Hosting and delivery
+
+- Use the operator-approved AWS account for new application workloads. Cloudflare is the preferred lane for DNS, eligible static delivery and suitable edge controls. Add edge execution or object storage when a measured workload warrants it. Railway is the secondary hosting option where the operator permits it. Keep existing hosting and deliberate exceptions through verified, authorized cutover.
+- Pilot ECS on EC2 for light nonproduction applications. Measure host headroom before adding workloads. Give each app its own release, task role, private data, durable volumes, backup set and rollback path. Treat the shared host as one failure and security boundary. Use a dedicated runtime for workloads that need stronger isolation and preserve production's existing release and recovery controls.
+- Keep Docker Compose for local development. Use E2B for supported temporary coding sandboxes, builds and tests and Daytona for required capabilities E2B lacks. Keep economical GitHub Actions checks, consider CodeBuild for AWS-local image builds, and promote the same image digest. Keep untrusted CI away from persistent product hosts and deployment credentials.
+- Preserve offline and local-first workflows and required payment, payer, source API, telephony and other product integrations. Evaluate replacements by the behavior they need to preserve. Keep retained data and the source recovery path available through deployed acceptance, restore and authorized retirement.
+
+### Identity
+
+- Keep deployed Clerk sessions and current backend controls during unrelated changes. For AWS identity work, pilot Cognito user pools through OIDC with Google sign-in first under the fleet's [authentication migration runbook](https://github.com/shmindmaster/agenthub/blob/main/docs/runbooks/clerk-auth.md). Pick a low-risk app with a reusable OIDC path before considering sensitive apps.
+- Use authorization code with PKCE and verified issuer and subject mapped to a stable internal user. Keep memberships, roles, tenancy, ownership and resource authorization in the application backend.
+- Verify genuine sessions on the deployed candidate, allowed and denied roles, tenant and resource boundaries, invitations and suspension where applicable, account linking, logout and expiry. Preserve required mobile and MFA behavior. Retain the previous provider through application-specific acceptance and approved retirement.
+
+### Models and document processing
+
+- Evaluate Bedrock in an app-local task adapter with workload IAM. Compare against the working provider with representative fixtures, validated structured outputs, citations where applicable, latency, reliability and cost per accepted result. Bound retries, concurrency and usage. Verify the model, endpoint, Region, retention and any fallback before routing live data.
+- Scope acceptance separately for generation and tools, search, embeddings, batch and speech. Preserve source attribution, tool argument behavior and durable job reconciliation where applicable. Build a versioned index and re-embed retained source material before switching embedding models. Exercise streaming, interruption and reconnection when evaluating realtime speech.
+- Extract embedded document text locally first. Evaluate Textract on scanned pages that need OCR and verify any required form or table extraction. Preserve source bytes, page coordinates, provenance and reviewer corrections. Keep calculations, authorization and other deterministic decisions in application code.
+- Keep an existing provider when it supplies required behavior or when the replacement is still being evaluated. Apply product-specific rules for sensitive data. Remove fallback paths and provider resources through the authorized cutover process.
+
 ## 12. GitHub repository portfolio ceiling
 
 Owner direction, 27 November 2026 (portfolio compliance mission).
