@@ -4,6 +4,21 @@ Priority: enablement, features, functionality, speed. Ship the working capabilit
 
 Applies to current and future portfolio products. Use the product's `AGENTS.md`, docs and tests for its requirements and the operator's private policy for ownership, approved providers and workload routing. Establish current deployment from deployed evidence and apply the architecture guidance below when planning new work.
 
+## Contents
+
+- [Production-grade products](#1-production-grade-products)
+- [Web, mobile, API and workers](#2-web-mobile-api-and-workers)
+- [Persistent storage](#3-persistent-storage)
+- [RAG, semantic search and vectors](#4-rag-semantic-search-and-vectors)
+- [Caching and Valkey](#5-caching-and-valkey)
+- [Marketing sites](#6-marketing-sites-are-static)
+- [Transactional email](#7-transactional-email)
+- [Shared patterns](#8-shared-patterns-not-shared-complexity)
+- [Audit and remediation](#9-audit-and-remediation)
+- [Governing principle](#10-governing-principle)
+- [Hosting and provider evolution](#11-hosting-and-provider-evolution)
+- [GitHub repository portfolio ceiling](#12-github-repository-portfolio-ceiling)
+
 ## 1. Production-grade products
 
 Design products for real customers, real workflows and persistent customer data. Size and isolate infrastructure according to the deployment stage. Lightweight experiments can use synthetic data and modest shared compute. Production deployments keep their own data, security, release and recovery controls.
