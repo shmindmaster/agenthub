@@ -1,0 +1,3 @@
+# Install for packages/media-studio/scripts/youtube_publish.py (tests need neither)
+google-api-python-client>=2.100
+google-auth-oauthlib>=1.2
