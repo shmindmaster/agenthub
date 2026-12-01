@@ -84,6 +84,8 @@ CloudFront reaches the host on the app's port; the host rule admits the CloudFro
 
 The data volume and buckets are retained when a stack is deleted. The `restore-check` task proves the newest backup restores into a scratch database without touching the live one.
 
+To rebuild a deleted app, first delete the service stack, run `umount /var/lib/apps/<app>` on the host and delete the data stack. The retained buckets keep their names, so deploy the data stack again with a new `BucketSuffix` (for example `-2`) and copy the old objects over with `aws s3 sync s3://<old-bucket> s3://<new-bucket>`, for backups and documents.
+
 To restore into a clean stack: deploy the data and service stacks and let the service start once, so the database roles exist. Before the app takes traffic, run the `<app>-restore-check` task with a command override on its `restore` container: `pg_restore -d <database> --clean --if-exists --exit-on-error /backup/restore.dump`. It restores the newest object; override the `fetch` container's command to choose another. Restart the service so the app reconnects. PostgreSQL runs inside the app's task, so it has to be running during a restore.
 
 ## Cost

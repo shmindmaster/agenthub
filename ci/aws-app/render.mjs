@@ -173,11 +173,14 @@ export function render(app) {
     LogConfiguration: logs('app'),
   });
 
+  const onHost = { Type: 'memberOf', Expression: sub('ec2InstanceId == ${InstanceId}') };
   const task = (family, definition) => ({
     Type: 'AWS::ECS::TaskDefinition',
     Properties: {
       Family: `${name}-${family}`, NetworkMode: 'bridge', RequiresCompatibilities: ['EC2'],
-      ExecutionRoleArn: imported('execution-role'), ...definition,
+      ExecutionRoleArn: imported('execution-role'),
+      // The data directory is on one instance; this covers scheduled and manual runs too.
+      PlacementConstraints: [onHost], ...definition,
     },
   });
 
@@ -188,7 +191,7 @@ export function render(app) {
       Properties: {
         ServiceName: `${name}-app`, Cluster: ref('ClusterName'), TaskDefinition: ref('AppTask'),
         LaunchType: 'EC2', DesiredCount: ref('DesiredCount'),
-        PlacementConstraints: [{ Type: 'memberOf', Expression: sub('ec2InstanceId == ${InstanceId}') }],
+        PlacementConstraints: [onHost],
         // Stop before start: one task owns the data directory and the host port.
         DeploymentConfiguration: {
           MaximumPercent: 100, MinimumHealthyPercent: 0,
@@ -230,7 +233,7 @@ function backupResources(name, database, { logs, socket, task, root }) {
     'test "$local" -eq "$remote"; echo "uploaded $key $remote bytes"; done',
   ].join('; ');
   const fetch = [
-    'key=$(aws s3api list-objects-v2 --bucket "$BACKUP_BUCKET" --prefix postgres/ --query "sort_by(Contents,&LastModified)[-1].Key" --output text)',
+    'key=$(aws s3api list-objects-v2 --bucket "$BACKUP_BUCKET" --prefix postgres/ --query "sort_by(Contents,&Key)[-1].Key" --output text)',
     'aws s3 cp "s3://$BACKUP_BUCKET/$key" /backup/restore.dump --only-show-errors',
     'echo "fetched $key"',
   ].join('; ');
