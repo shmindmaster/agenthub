@@ -762,6 +762,18 @@
       }
     },
     {
+      "model": "inkling-mini",
+      "displayName": "Inkling 2 Mini [AWS] (AgentHub)",
+      "baseUrl": "https://inference.shtrial.com/v1",
+      "apiKey": "${AGENTHUB_INFERENCE_KEY}",
+      "provider": "generic-chat-completion-api",
+      "maxOutputTokens": 32768,
+      "maxContextLimit": 262144,
+      "extraArgs": {
+        "model": "inkling-mini"
+      }
+    },
+    {
       "model": "inkling2-min-26b-unc-q8-128k",
       "displayName": "Inkling 2 Mini 26B Q8 (128K)",
       "baseUrl": "https://inference.shtrial.com/v1",
