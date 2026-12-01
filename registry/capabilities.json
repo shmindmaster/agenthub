@@ -502,7 +502,7 @@
         "browser-operate",
         "browser-verify"
       ],
-      "contentHash": "002CD330CF5D95D5E2EFD36BD9EE0FD916673B78D26E39402CAD208B1B6E44E9",
+      "contentHash": "7A528D353B203217E0E104470039BFF62EA4319C408044A93664F2DFE5731552",
       "hashBasis": "packages/browser-workflows",
       "status": "active-canonical",
       "hostMappings": [
@@ -869,7 +869,7 @@
         "produce",
         "finish"
       ],
-      "contentHash": "9F2AFACA04D90851D529BDB2517B47837D22FC10A0FEB49107168F85CBF4E550",
+      "contentHash": "B573AAD94C2A65C24818074D5AD2CE1042436CAA4465D0ECD4D8B8CFD76E2FF6",
       "hashBasis": "packages/media-studio",
       "status": "active-canonical",
       "hostMappings": [
