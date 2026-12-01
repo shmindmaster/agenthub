@@ -24,6 +24,10 @@ Assert-True ($spec.provider.baseUrl -eq 'https://inference.shtrial.com/v1') 'bas
 Assert-True (-not $spec.provider.default) 'provider.default must be false'
 Assert-True ($spec.provider.preserveExistingDefaults) 'preserveExistingDefaults must be true'
 $aliases = @($spec.models | ForEach-Object id)
+$plannedInkling = @($spec.plannedModels | Where-Object { $_.id -eq 'inkling-mini' })
+Assert-True ($plannedInkling.Count -eq 1 -and $plannedInkling[0].status -eq 'planned' -and $plannedInkling[0].serving.deferred) 'AWS Inkling must remain planned until gateway verification'
+Assert-True ($plannedInkling[0].baseUrl -eq $spec.provider.baseUrl -and $plannedInkling[0].serving.weights -eq 'thinkingmachines/Inkling-2-Mini') 'planned Inkling must use the stable gateway and official checkpoint'
+Assert-True (@($spec.models | Where-Object { $_.id -eq 'inkling-mini' }).Count -eq 0) 'planned Inkling must not enter active model rollout'
 foreach ($expected in @('qwen3.8-27b-unc-q8', 'inkling2-min-26b-unc-q8-128k')) {
     Assert-True ($aliases -contains $expected) "Missing canonical alias $expected"
 }
