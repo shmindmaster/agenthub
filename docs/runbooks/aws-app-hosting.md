@@ -1,0 +1,103 @@
+# Shared AWS app hosting (ECS on one EC2 host)
+
+One template for experiment apps: containers on a shared ECS-on-EC2 host, each app with its own PostgreSQL on its own encrypted volume, private S3 buckets, task roles and nightly backups, and CloudFront in front. Applying this repository change creates nothing in AWS.
+
+Apps differ only by two things: an `app.json` file kept in the app's repository, and CloudFormation parameters. An app that needs anything else records the exception and its reason in the table at the end of this page.
+
+| File in `ci/aws-app/` | Scope | What it creates |
+| --- | --- | --- |
+| `host.template.yaml` | once per host | one security group rule: CloudFront to the app port range |
+| `data.template.yaml` | per app | buckets, task and execution roles, log group, data volume, mount step |
+| `render.mjs` | per app | the service stack from `app.json`: tasks, service, backup, restore check, schedule |
+| `web.template.yaml` | per app | CloudFront, with a private S3 static site or a proxy to the app |
+| `local-run.mjs` | proof | the rendered tasks on a plain Docker host |
+
+## app.json
+
+`ci/aws-app/examples/web-api.app.json` is a complete example.
+
+- `name`, `hostPort` (inside the host's port range, unique per host) and `web` are required.
+- `database` adds PostgreSQL, the data volume checks, backups and the restore check. Without it the app is containers only.
+- `valkey` adds Valkey on a Unix socket at `/run/valkey/valkey.sock`; `persist` keeps its append-only file on the data volume.
+- `prepare` is a command run in the app image before the web container starts, for migrations and database roles.
+- Environment values may use `${AppUrl}`, `${DocumentsBucket}`, `${AWS::Region}` and any parameter declared under `parameters`.
+- `secrets` map an environment variable to a key of the app's one Secrets Manager secret. Literal values are refused.
+
+PostgreSQL listens only on a Unix socket, mounted at `/var/run/postgresql` into the prepare and web containers. Connection strings use `?host=/var/run/postgresql`.
+
+## Host requirements
+
+Check these on the host before the first app. They are read-only checks.
+
+| Requirement | Check |
+| --- | --- |
+| ECS-optimized x86 or ARM instance, registered in one cluster | `aws ecs list-container-instances` |
+| Task IAM roles for bridge networking | `ECS_ENABLE_TASK_IAM_ROLE` is not `false` in `/etc/ecs/ecs.config` |
+| Containers cannot reach instance credentials | IMDSv2 required with hop limit 1, and `curl -m 3 http://169.254.169.254/` fails from a bridge container |
+| No task uses host networking | a host-network container can read instance metadata |
+| SSM agent with permission to run commands | the mount step needs it |
+| Memory | the sum of every app's reservations, plus what already runs, leaves headroom |
+
+Containers on one host are not a security boundary against each other. Move sensitive workloads to their own host or to Fargate.
+
+## Deploy one app
+
+Every command takes `--region` and the profile of the account that owns the host.
+
+1. **Secret.** Create one Secrets Manager secret, `<app>/runtime`, holding a JSON object. It needs `OWNER_PASSWORD` for PostgreSQL plus every key `app.json` names. Generate new values; never print them or put them in a file in the repository.
+2. **Image.** Build away from the host, push to the app's ECR repository and note the digest. Pin the PostgreSQL (pgvector), Valkey and AWS CLI images by digest too.
+3. **Host rule** (first app only):
+
+   ```powershell
+   aws cloudformation deploy --stack-name app-host --template-file ci/aws-app/host.template.yaml --parameter-overrides SecurityGroupId=<sg> CloudFrontPrefixListId=<pl>
+   ```
+
+4. **Data stack.** `DeviceName` differs for every app on the host.
+
+   ```powershell
+   aws cloudformation deploy --stack-name <app>-data --template-file ci/aws-app/data.template.yaml --capabilities CAPABILITY_IAM --parameter-overrides App=<app> RuntimeSecretArn=<arn> InstanceId=<instance> AvailabilityZone=<az> DeviceName=/dev/sdf DocumentsPrefix=<prefix>
+   ```
+
+   The mount step runs through SSM. Check it succeeded before continuing: the service refuses to start PostgreSQL without the volume's marker file.
+
+5. **Service stack**, first with `DesiredCount=0`, then `1`:
+
+   ```powershell
+   node ci/aws-app/render.mjs <app-repo>/infra/aws/app.json --out <app>-service.template.json
+   ```
+
+   ```powershell
+   aws cloudformation deploy --stack-name <app>-service --template-file <app>-service.template.json --capabilities CAPABILITY_IAM --parameter-overrides ClusterName=<cluster> InstanceId=<instance> RuntimeSecretArn=<arn> AppImage=<digest> PostgresImage=<digest> ValkeyImage=<digest> ToolsImage=<digest> AppUrl=https://<origin> DesiredCount=1
+   ```
+
+6. **Backup and restore check.** Run the `<app>-backup` task, then the `<app>-restore-check` task, with `aws ecs run-task`; both must exit 0. Then set `BackupScheduleState=ENABLED`.
+7. **Web.** Deploy `web.template.yaml`. DNS and certificates change only after the app passes its own checks on the CloudFront domain.
+
+## Ingress
+
+CloudFront reaches the host on the app's port; the host rule admits the CloudFront prefix list and nothing else.
+
+- `OriginType=vpc` uses a CloudFront VPC origin on the instance, so no certificate or DNS name is needed. AWS documents VPC origins for instances in private subnets; check that it deploys and connects on your host before relying on it.
+- `OriginType=public` needs a public DNS name with a trusted certificate and a listener that terminates TLS and checks `X-Origin-Verify`. The template does not create that listener.
+
+## Restore
+
+The data volume and buckets are retained when a stack is deleted. To restore a backup into a clean stack, deploy the data and service stacks, stop the web container's writers (`DesiredCount=0` after the first start has created the roles), then restore the chosen object with `pg_restore --clean --if-exists` as the owner role. The `restore-check` task proves the newest backup restores into a scratch database without touching the live one.
+
+## Cost
+
+On the existing host, an app adds its data volume (gp3 per GiB-month), one Secrets Manager secret, ECR and S3 storage and CloudWatch log ingestion. CloudFront has a free allowance. Resizing the host is the large step. Price these for the Region before deploying.
+
+## Prove a change
+
+```powershell
+node --test ci/aws-app/*.test.mjs
+```
+
+`cfn-lint` and `aws cloudformation validate-template` cover the templates. `local-run.mjs` starts a rendered app on a Docker host, with an S3-compatible server for the backup and restore-check tasks.
+
+## Exceptions
+
+| App | Difference | Reason |
+| --- | --- | --- |
+| none | | |

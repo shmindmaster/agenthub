@@ -1,0 +1,32 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  One per shared host: let CloudFront, and nothing else, reach the apps' ports.
+  The prefix list counts as about 55 rules against the default limit of 60 per
+  security group, so this is one rule for the whole port range.
+
+Parameters:
+  SecurityGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+  CloudFrontPrefixListId:
+    Type: String
+    AllowedPattern: "^pl-[0-9a-f]+$"
+    Description: >-
+      Managed prefix list com.amazonaws.global.cloudfront.origin-facing in this
+      Region (aws ec2 describe-managed-prefix-lists)
+  FromPort:
+    Type: Number
+    Default: 8100
+  ToPort:
+    Type: Number
+    Default: 8199
+
+Resources:
+  CloudFrontIngress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref SecurityGroupId
+      IpProtocol: tcp
+      FromPort: !Ref FromPort
+      ToPort: !Ref ToPort
+      SourcePrefixListId: !Ref CloudFrontPrefixListId
+      Description: CloudFront to app ports

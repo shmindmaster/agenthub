@@ -1,0 +1,300 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  CloudFront in front of one app: either a static site on private S3 with /api sent
+  to the app ("static"), or everything sent to the app ("proxy").
+
+Parameters:
+  App:
+    Type: String
+    AllowedPattern: "^[a-z][a-z0-9-]{1,20}$"
+  Mode:
+    Type: String
+    Default: static
+    AllowedValues: [static, proxy]
+  OriginType:
+    Type: String
+    Default: none
+    AllowedValues: [none, vpc, public]
+    Description: >-
+      vpc: a CloudFront VPC origin on the host instance (AWS documents these for
+      private subnets). public: HTTPS to a public DNS name with a trusted certificate.
+      none: static files only.
+  OriginDomain:
+    Type: String
+    Default: ""
+    Description: vpc - the instance's private DNS name; public - the origin's public DNS name
+  OriginPort:
+    Type: Number
+    Default: 8100
+    Description: vpc - the app's host port (HTTP); public - the HTTPS port
+  OriginInstanceArn:
+    Type: String
+    Default: ""
+    Description: Required when OriginType is vpc
+  OriginVerifyHeader:
+    Type: String
+    Default: ""
+    NoEcho: true
+    Description: >-
+      public only: sent as X-Origin-Verify; the origin must reject requests without
+      it, because the CloudFront prefix list admits any distribution
+  ApiPathPattern:
+    Type: String
+    Default: /api/*
+    Description: static mode - paths sent to the app
+  CachedPathPattern:
+    Type: String
+    Default: ""
+    Description: proxy mode - paths the app serves with immutable names, for example /_next/static/*
+  SpaDocument:
+    Type: String
+    Default: /index.html
+    AllowedPattern: "^/[A-Za-z0-9._/-]+$"
+    Description: static mode - served for any path without a dot
+  SpaPathRegex:
+    Type: String
+    Default: "/$^/"
+    AllowedPattern: "^/.*/$"
+    Description: static mode - JavaScript regex literal of paths served by SpaDocument even with a dot
+  NoIndex:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+  DomainName:
+    Type: String
+    Default: ""
+    Description: Custom domain, set together with CertificateArn at DNS cutover
+  CertificateArn:
+    Type: String
+    Default: ""
+    Description: ACM certificate in us-east-1 for DomainName
+
+Conditions:
+  Static: !Equals [!Ref Mode, static]
+  Proxy: !Equals [!Ref Mode, proxy]
+  HasOrigin: !Not [!Equals [!Ref OriginType, none]]
+  Vpc: !Equals [!Ref OriginType, vpc]
+  Verify: !Not [!Equals [!Ref OriginVerifyHeader, ""]]
+  ApiBehavior: !And [!Condition Static, !Condition HasOrigin]
+  CachedBehavior: !And
+    - !Condition Proxy
+    - !Not [!Equals [!Ref CachedPathPattern, ""]]
+  HideFromSearch: !Equals [!Ref NoIndex, "true"]
+  HasDomain: !And
+    - !Not [!Equals [!Ref DomainName, ""]]
+    - !Not [!Equals [!Ref CertificateArn, ""]]
+
+Rules:
+  ProxyNeedsAnOrigin:
+    RuleCondition: !Equals [!Ref Mode, proxy]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref OriginType, none]]
+        AssertDescription: proxy mode needs OriginType vpc or public
+  OriginNeedsADomain:
+    RuleCondition: !Not [!Equals [!Ref OriginType, none]]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref OriginDomain, ""]]
+        AssertDescription: OriginDomain is required with an origin
+  VpcNeedsTheInstance:
+    RuleCondition: !Equals [!Ref OriginType, vpc]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref OriginInstanceArn, ""]]
+        AssertDescription: OriginInstanceArn is required for a VPC origin
+
+Resources:
+  WebBucket:
+    Type: AWS::S3::Bucket
+    Condition: Static
+    Properties:
+      BucketName: !Sub "${App}-web-${AWS::AccountId}-${AWS::Region}"
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      Tags:
+        - { Key: App, Value: !Ref App }
+
+  OriginAccess:
+    Type: AWS::CloudFront::OriginAccessControl
+    Condition: Static
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub "${AWS::StackName}-web"
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  # Tested by ci/aws-app/router.test.mjs.
+  Router:
+    Type: AWS::CloudFront::Function
+    Condition: Static
+    Properties:
+      Name: !Sub "${AWS::StackName}-router"
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Index page and single-page-app fallback
+        Runtime: cloudfront-js-2.0
+      FunctionCode: !Sub |
+        function handler(event) {
+          var request = event.request;
+          var uri = request.uri;
+          if (uri === '/') {
+            request.uri = '/index.html';
+          } else if (${SpaPathRegex}.test(uri) || uri.indexOf('.') === -1) {
+            request.uri = '${SpaDocument}';
+          }
+          return request;
+        }
+
+  VpcOrigin:
+    Type: AWS::CloudFront::VpcOrigin
+    Condition: Vpc
+    Properties:
+      VpcOriginEndpointConfig:
+        Name: !Sub "${AWS::StackName}-app"
+        Arn: !Ref OriginInstanceArn
+        HTTPPort: !Ref OriginPort
+        OriginProtocolPolicy: http-only
+
+  ResponseHeaders:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub "${AWS::StackName}-headers"
+        SecurityHeadersConfig:
+          ContentTypeOptions: { Override: true }
+          FrameOptions: { FrameOption: SAMEORIGIN, Override: true }
+          ReferrerPolicy: { ReferrerPolicy: strict-origin-when-cross-origin, Override: true }
+          StrictTransportSecurity: { AccessControlMaxAgeSec: 31536000, Override: true }
+        CustomHeadersConfig: !If
+          - HideFromSearch
+          - Items:
+              - { Header: X-Robots-Tag, Value: "noindex, nofollow", Override: true }
+          - !Ref "AWS::NoValue"
+
+  Distribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub "${App} web"
+        HttpVersion: http2and3
+        PriceClass: PriceClass_100
+        Aliases: !If [HasDomain, [!Ref DomainName], !Ref "AWS::NoValue"]
+        ViewerCertificate: !If
+          - HasDomain
+          - AcmCertificateArn: !Ref CertificateArn
+            SslSupportMethod: sni-only
+            MinimumProtocolVersion: TLSv1.2_2021
+          - CloudFrontDefaultCertificate: true
+        Origins:
+          - !If
+            - Static
+            - Id: web
+              DomainName: !GetAtt WebBucket.RegionalDomainName
+              OriginAccessControlId: !GetAtt OriginAccess.Id
+              S3OriginConfig: { OriginAccessIdentity: "" }
+            - !Ref "AWS::NoValue"
+          - !If
+            - HasOrigin
+            - Id: app
+              DomainName: !Ref OriginDomain
+              VpcOriginConfig: !If
+                - Vpc
+                - VpcOriginId: !GetAtt VpcOrigin.Id
+                  OriginReadTimeout: 60
+                - !Ref "AWS::NoValue"
+              CustomOriginConfig: !If
+                - Vpc
+                - !Ref "AWS::NoValue"
+                - OriginProtocolPolicy: https-only
+                  HTTPSPort: !Ref OriginPort
+                  OriginSSLProtocols: [TLSv1.2]
+                  OriginReadTimeout: 60
+              OriginCustomHeaders: !If
+                - Verify
+                - - { HeaderName: X-Origin-Verify, HeaderValue: !Ref OriginVerifyHeader }
+                - !Ref "AWS::NoValue"
+            - !Ref "AWS::NoValue"
+        DefaultCacheBehavior: !If
+          - Static
+          - TargetOriginId: web
+            ViewerProtocolPolicy: redirect-to-https
+            Compress: true
+            AllowedMethods: [GET, HEAD]
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # Managed-CachingOptimized
+            ResponseHeadersPolicyId: !Ref ResponseHeaders
+            FunctionAssociations:
+              - EventType: viewer-request
+                FunctionARN: !GetAtt Router.FunctionMetadata.FunctionARN
+          - TargetOriginId: app
+            ViewerProtocolPolicy: redirect-to-https
+            Compress: true
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # Managed-CachingDisabled
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac # Managed-AllViewerExceptHostHeader
+            ResponseHeadersPolicyId: !Ref ResponseHeaders
+        CacheBehaviors:
+          - !If
+            - ApiBehavior
+            - PathPattern: !Ref ApiPathPattern
+              TargetOriginId: app
+              ViewerProtocolPolicy: https-only
+              Compress: true
+              AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+              CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # Managed-CachingDisabled
+              OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac # Managed-AllViewerExceptHostHeader
+            - !Ref "AWS::NoValue"
+          - !If
+            - CachedBehavior
+            - PathPattern: !Ref CachedPathPattern
+              TargetOriginId: app
+              ViewerProtocolPolicy: redirect-to-https
+              Compress: true
+              AllowedMethods: [GET, HEAD]
+              CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # Managed-CachingOptimized
+              ResponseHeadersPolicyId: !Ref ResponseHeaders
+            - !Ref "AWS::NoValue"
+
+  WebBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Condition: Static
+    Properties:
+      Bucket: !Ref WebBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: CloudFrontRead
+            Effect: Allow
+            Principal: { Service: cloudfront.amazonaws.com }
+            Action: s3:GetObject
+            Resource: !Sub "${WebBucket.Arn}/*"
+            Condition:
+              StringEquals:
+                "AWS:SourceArn": !Sub "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Distribution}"
+          # With ListBucket a missing file is a 404 rather than a 403.
+          - Sid: CloudFrontList
+            Effect: Allow
+            Principal: { Service: cloudfront.amazonaws.com }
+            Action: s3:ListBucket
+            Resource: !GetAtt WebBucket.Arn
+            Condition:
+              StringEquals:
+                "AWS:SourceArn": !Sub "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Distribution}"
+
+Outputs:
+  WebBucketName:
+    Condition: Static
+    Value: !Ref WebBucket
+  DistributionId:
+    Value: !Ref Distribution
+  DistributionDomain:
+    Value: !GetAtt Distribution.DomainName

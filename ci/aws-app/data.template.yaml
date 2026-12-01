@@ -1,0 +1,318 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  One app on a shared ECS-on-EC2 host: private S3 buckets, task roles, log group and
+  its own encrypted data volume, mounted at /var/lib/apps/<App>.
+
+Parameters:
+  App:
+    Type: String
+    Description: Short lowercase app name; must equal "name" in the app's app.json
+    AllowedPattern: "^[a-z][a-z0-9-]{1,20}$"
+  RuntimeSecretArn:
+    Type: String
+    Description: ARN of the app's one Secrets Manager secret (a JSON object); created before this stack
+    AllowedPattern: "^arn:aws[a-z-]*:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:.+$"
+  InstanceId:
+    Type: AWS::EC2::Instance::Id
+    Description: The shared host
+  AvailabilityZone:
+    Type: AWS::EC2::AvailabilityZone::Name
+    Description: The host's Availability Zone
+  VolumeSizeGiB:
+    Type: Number
+    Default: 10
+    MinValue: 0
+    Description: Size of the app's data volume; 0 for an app with no database
+  DeviceName:
+    Type: String
+    Default: /dev/sdf
+    AllowedPattern: "^/dev/sd[f-p]$"
+    Description: Attachment name, different for every app on the same host
+  HasDocuments:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+  DocumentsPrefix:
+    Type: String
+    Default: app
+    AllowedPattern: "^[a-z0-9][a-z0-9_-]*$"
+    Description: The task role reads and writes only under <DocumentsPrefix>/
+  BackupRetentionDays:
+    Type: Number
+    Default: 14
+    MinValue: 1
+  LogRetentionDays:
+    Type: Number
+    Default: 14
+    AllowedValues: [1, 3, 5, 7, 14, 30, 60, 90]
+
+Conditions:
+  Documents: !Equals [!Ref HasDocuments, "true"]
+  Volume: !Not [!Equals [!Ref VolumeSizeGiB, 0]]
+
+Resources:
+  DocumentsBucket:
+    Type: AWS::S3::Bucket
+    Condition: Documents
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub "${App}-documents-${AWS::AccountId}-${AWS::Region}"
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration:
+        Status: Enabled
+      LifecycleConfiguration:
+        Rules:
+          - Id: BoundOldVersionsAndPartUploads
+            Status: Enabled
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 30
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 2
+      Tags:
+        - { Key: App, Value: !Ref App }
+
+  DocumentsBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Condition: Documents
+    Properties:
+      Bucket: !Ref DocumentsBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyPlaintextTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource: [!GetAtt DocumentsBucket.Arn, !Sub "${DocumentsBucket.Arn}/*"]
+            Condition: { Bool: { "aws:SecureTransport": "false" } }
+
+  BackupsBucket:
+    Type: AWS::S3::Bucket
+    Condition: Volume
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub "${App}-backups-${AWS::AccountId}-${AWS::Region}"
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration:
+        Status: Enabled
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireOldBackups
+            Status: Enabled
+            ExpirationInDays: !Ref BackupRetentionDays
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 7
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 2
+      Tags:
+        - { Key: App, Value: !Ref App }
+
+  BackupsBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Condition: Volume
+    Properties:
+      Bucket: !Ref BackupsBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyPlaintextTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource: [!GetAtt BackupsBucket.Arn, !Sub "${BackupsBucket.Arn}/*"]
+            Condition: { Bool: { "aws:SecureTransport": "false" } }
+
+  TaskRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ecs-tasks.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition: { StringEquals: { "aws:SourceAccount": !Ref "AWS::AccountId" } }
+      Policies: !If
+        - Documents
+        - - PolicyName: Documents
+            PolicyDocument:
+              Version: "2012-10-17"
+              Statement:
+                - Effect: Allow
+                  Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+                  Resource: !Sub "${DocumentsBucket.Arn}/${DocumentsPrefix}/*"
+                - Effect: Allow
+                  Action: s3:ListBucket
+                  Resource: !GetAtt DocumentsBucket.Arn
+                  Condition: { StringLike: { "s3:prefix": !Sub "${DocumentsPrefix}/*" } }
+        - !Ref "AWS::NoValue"
+
+  BackupRole:
+    Type: AWS::IAM::Role
+    Condition: Volume
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ecs-tasks.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition: { StringEquals: { "aws:SourceAccount": !Ref "AWS::AccountId" } }
+      Policies:
+        - PolicyName: Backups
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # No delete: retention is the bucket lifecycle.
+              - Effect: Allow
+                Action: [s3:PutObject, s3:GetObject]
+                Resource: !Sub "${BackupsBucket.Arn}/postgres/*"
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt BackupsBucket.Arn
+                Condition: { StringLike: { "s3:prefix": "postgres/*" } }
+
+  ExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ecs-tasks.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition: { StringEquals: { "aws:SourceAccount": !Ref "AWS::AccountId" } }
+      ManagedPolicyArns:
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
+      Policies:
+        - PolicyName: RuntimeSecret
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref RuntimeSecretArn
+
+  LogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/apps/${App}"
+      RetentionInDays: !Ref LogRetentionDays
+
+  DataVolume:
+    Type: AWS::EC2::Volume
+    Condition: Volume
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      AvailabilityZone: !Ref AvailabilityZone
+      Size: !Ref VolumeSizeGiB
+      VolumeType: gp3
+      Encrypted: true
+      Tags:
+        - { Key: App, Value: !Ref App }
+        - { Key: Name, Value: !Sub "${App}-data" }
+
+  DataVolumeAttachment:
+    Type: AWS::EC2::VolumeAttachment
+    Condition: Volume
+    Properties:
+      InstanceId: !Ref InstanceId
+      VolumeId: !Ref DataVolume
+      Device: !Ref DeviceName
+
+  # Formats the volume only when it has no filesystem, mounts it by UUID and writes
+  # the marker the service checks before PostgreSQL may start.
+  MountDocument:
+    Type: AWS::SSM::Document
+    Condition: Volume
+    Properties:
+      DocumentType: Command
+      DocumentFormat: YAML
+      UpdateMethod: NewVersion
+      Content:
+        schemaVersion: "2.2"
+        description: !Sub "Mount the ${App} data volume"
+        mainSteps:
+          - action: aws:runShellScript
+            name: mount
+            inputs:
+              timeoutSeconds: "300"
+              runCommand:
+                - "set -eu"
+                - !Sub "volume=${DataVolume}"
+                - !Sub "target=/var/lib/apps/${App}"
+                - 'serial=$(echo "$volume" | tr -d -)'
+                - 'device=/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_$serial'
+                - 'for i in $(seq 60); do [ -b "$device" ] && break; sleep 2; done'
+                - '[ -b "$device" ] || { echo "volume $volume is not attached"; exit 1; }'
+                - 'if ! blkid "$device" >/dev/null 2>&1; then mkfs -t ext4 "$device"; fi'
+                - 'uuid=$(blkid -s UUID -o value "$device")'
+                - 'mkdir -p "$target"'
+                - 'grep -q "UUID=$uuid " /etc/fstab || echo "UUID=$uuid $target ext4 defaults,nofail,noatime 0 2" >> /etc/fstab'
+                - 'mountpoint -q "$target" || mount "$target"'
+                - '[ "$(findmnt -n -o UUID "$target")" = "$uuid" ] || { echo "$target holds another filesystem"; exit 1; }'
+                - 'mkdir -p "$target/postgres" "$target/run" "$target/valkey"'
+                - 'touch "$target/.app-volume"'
+                - 'echo "mounted $volume at $target"'
+
+  MountAssociation:
+    Type: AWS::SSM::Association
+    Condition: Volume
+    DependsOn: DataVolumeAttachment
+    Properties:
+      Name: !Ref MountDocument
+      Targets:
+        - Key: InstanceIds
+          Values: [!Ref InstanceId]
+      WaitForSuccessTimeoutSeconds: 360
+
+Outputs:
+  DocumentsBucketName:
+    Condition: Documents
+    Value: !Ref DocumentsBucket
+    Export: { Name: !Sub "${AWS::StackName}-documents-bucket" }
+  BackupsBucketName:
+    Condition: Volume
+    Value: !Ref BackupsBucket
+    Export: { Name: !Sub "${AWS::StackName}-backups-bucket" }
+  TaskRoleArn:
+    Value: !GetAtt TaskRole.Arn
+    Export: { Name: !Sub "${AWS::StackName}-task-role" }
+  BackupRoleArn:
+    Condition: Volume
+    Value: !GetAtt BackupRole.Arn
+    Export: { Name: !Sub "${AWS::StackName}-backup-role" }
+  ExecutionRoleArn:
+    Value: !GetAtt ExecutionRole.Arn
+    Export: { Name: !Sub "${AWS::StackName}-execution-role" }
+  LogGroupName:
+    Value: !Ref LogGroup
+    Export: { Name: !Sub "${AWS::StackName}-log-group" }
+  DataVolumeId:
+    Condition: Volume
+    Value: !Ref DataVolume

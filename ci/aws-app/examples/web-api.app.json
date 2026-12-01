@@ -1,0 +1,28 @@
+{
+  "name": "sample",
+  "hostPort": 8100,
+  "parameters": {
+    "OidcIssuer": { "Description": "Token issuer the API trusts" }
+  },
+  "database": { "name": "sample", "ownerRole": "sample_owner", "memory": 512, "reservation": 256 },
+  "valkey": { "memory": 96 },
+  "prepare": {
+    "command": ["node", "scripts/migrate.mjs"],
+    "environment": { "NODE_ENV": "production" },
+    "secrets": { "DATABASE_URL": "OWNER_DATABASE_URL", "APP_DB_PASSWORD": "APP_DB_PASSWORD" }
+  },
+  "web": {
+    "port": 3000,
+    "memory": 512,
+    "reservation": 256,
+    "healthCheck": ["CMD", "node", "scripts/healthcheck.mjs"],
+    "environment": {
+      "APP_URL": "${AppUrl}",
+      "OIDC_ISSUER": "${OidcIssuer}",
+      "DOCUMENTS_BUCKET": "${DocumentsBucket}",
+      "AWS_REGION": "${AWS::Region}",
+      "VALKEY_URL": "unix:///run/valkey/valkey.sock"
+    },
+    "secrets": { "DATABASE_URL": "APP_DATABASE_URL" }
+  }
+}
