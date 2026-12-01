@@ -19,6 +19,6 @@
   "agents": [
     "./agents/claude/coding-agent.md"
   ],
-  "version": "0.13.13",
+  "version": "0.13.14",
   "icon": "./assets/icon.svg"
 }

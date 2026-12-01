@@ -38,7 +38,8 @@ try {
         $op = @'
 @echo off
 echo call>>"%DEVIN_MCP_FIXTURE%\calls"
-if exist "%DEVIN_MCP_FIXTURE%\error" (echo sensitive diagnostic must not escape 1>&2 & exit /b 1)
+if exist "%DEVIN_MCP_FIXTURE%\error" (echo Too many requests: sensitive diagnostic must not escape 1>&2 & exit /b 1)
+if exist "%DEVIN_MCP_FIXTURE%\gone" (echo "key" isn't an item: sensitive diagnostic must not escape 1>&2 & exit /b 1)
 if exist "%DEVIN_MCP_FIXTURE%\empty" exit /b 0
 echo cog_SYNTHETICfixtureOnly
 '@
@@ -47,7 +48,8 @@ echo cog_SYNTHETICfixtureOnly
         $op = @'
 #!/bin/sh
 echo call >> "$DEVIN_MCP_FIXTURE/calls"
-if [ -f "$DEVIN_MCP_FIXTURE/error" ]; then echo 'sensitive diagnostic must not escape' >&2; exit 1; fi
+if [ -f "$DEVIN_MCP_FIXTURE/error" ]; then echo 'Too many requests: sensitive diagnostic must not escape' >&2; exit 1; fi
+if [ -f "$DEVIN_MCP_FIXTURE/gone" ]; then echo 'key is not an item: sensitive diagnostic must not escape' >&2; exit 1; fi
 if [ -f "$DEVIN_MCP_FIXTURE/empty" ]; then exit 0; fi
 echo cog_SYNTHETICfixtureOnly
 '@
@@ -108,6 +110,11 @@ function Get-DevinCloudFleet {
     $c = Connect
     Check 'empty op result does not fall back to the stale key' ($c.Code -ne 0 -and $c.Out -eq '')
     Remove-Item (Join-Path $fixture 'empty')
+    $null = Set-CacheAge 13
+    [IO.File]::WriteAllText((Join-Path $fixture 'gone'), '')
+    $c = Connect
+    Check 'removed 1Password item does not fall back to the stale key' ($c.Code -ne 0 -and $c.Out -eq '' -and $c.Err -notmatch 'sensitive|cog_')
+    Remove-Item (Join-Path $fixture 'gone')
     [IO.File]::WriteAllText((Join-Path $fixture 'disabled'), '')
     [IO.File]::WriteAllText((Join-Path $fixture 'error'), '')
     $before = OpCalls

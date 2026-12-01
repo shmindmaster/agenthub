@@ -142,9 +142,10 @@ function Read-DevinCloudKeyFromOp {
         $process.StandardInput.Close()
         $stdout = $process.StandardOutput.ReadToEndAsync()
         $stderr = $process.StandardError.ReadToEndAsync()
-        # A timeout or a non-zero exit is marked Transient: 1Password may be
-        # rate-limited or unreachable. An empty value on exit 0 is not, because
-        # that is what a cleared credential field looks like.
+        # A timeout is marked Transient, and so is a non-zero exit whose stderr
+        # names a rate limit or a network fault. Anything else (a removed item,
+        # vault or field, revoked access, an empty value) is not: that is what
+        # a withdrawn credential looks like. stderr is matched, never emitted.
         if (-not $process.WaitForExit($TimeoutSec * 1000)) {
             try { $process.Kill() } catch { }
             $timedOut = New-DevinCloudRefusal (Get-DevinCloudKeyRefusalText $Config "op read did not finish within $TimeoutSec s")
@@ -152,10 +153,11 @@ function Read-DevinCloudKeyFromOp {
             throw $timedOut
         }
         $key = ([string]$stdout.GetAwaiter().GetResult()).Trim()
-        $null = $stderr.GetAwaiter().GetResult()
+        $diagnostic = [string]$stderr.GetAwaiter().GetResult()
         if ($process.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($key)) {
             $failed = New-DevinCloudRefusal (Get-DevinCloudKeyRefusalText $Config "op read exited $($process.ExitCode) without a value; the item is probably absent")
-            if ($process.ExitCode -ne 0) { $failed.Data['Transient'] = $true }
+            $transientPattern = 'too many requests|rate.?limit|\b429\b|\b50[0-9]\b|timed? ?out|deadline exceeded|connection|network|dial tcp|no such host|temporar|unavailable'
+            if ($process.ExitCode -ne 0 -and $diagnostic -match $transientPattern) { $failed.Data['Transient'] = $true }
             throw $failed
         }
         return $key
