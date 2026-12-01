@@ -98,7 +98,7 @@ AgentHub was built by Sarosh Hussain as the control plane for his own machine. T
 
 ## Sync engine quickstart
 
-You need [PowerShell 7+](https://aka.ms/powershell) (`pwsh`), Git, [ripgrep](https://github.com/BurntSushi/ripgrep#installation) (`rg`, used by `validate`) and Python 3.11+ (`python3`, or `py`/`python` on Windows; `sync --apply` parses the TOML it writes for Codex and Grok with `tomllib`). Node 20+ is optional and provides the `agenthub` wrapper. The sync engine runs from a clone; the npm package `@shmindmaster/agenthub` carries only `doctor`, so in a clone run the wrapper through the repository's npm scripts (or `npm install -g .` for an `agenthub` command that points at the clone).
+You need [PowerShell 7+](https://aka.ms/powershell) (`pwsh`), Git, [ripgrep](https://github.com/BurntSushi/ripgrep#installation) (`rg`, used by `validate`) and Python 3.11+ (`python3`, or `py`/`python` on Windows; `sync --apply` parses the TOML it writes for Codex and Grok with `tomllib`). Node 20+ is optional and provides the `agenthub` wrapper. The sync engine runs from a clone; the published npm package `@shmindmaster/agenthub` carries only `doctor`, so in a clone run the wrapper through the repository's npm scripts (or `npm install -g .` for an `agenthub` command that points at the clone).
 
 ```bash
 git clone https://github.com/shmindmaster/agenthub
