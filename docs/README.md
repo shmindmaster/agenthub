@@ -59,6 +59,8 @@ stranger-safe first run. For this private fleet checkout, also use
 - [runbooks/aws-inkling-inference.md](./runbooks/aws-inkling-inference.md) — verified AWS Spot worker and existing stable gateway.
 - [runbooks/hosting-routing.md](./runbooks/hosting-routing.md) — deployment
   provider selection and retained-integration rules.
+- [runbooks/aws-app-hosting.md](./runbooks/aws-app-hosting.md) — shared
+  ECS-on-EC2 template for experiment apps (`ci/aws-app/`).
 - [runbooks/codebuild-pr-ci.md](./runbooks/codebuild-pr-ci.md) — reusable
   CodeBuild pull-request CI template, read-only preflight, and IAM boundary.
 - [runbooks/do-interim-release.md](./runbooks/do-interim-release.md) — DigitalOcean
