@@ -3,7 +3,11 @@
 Owner direction, 2026-11-30: personal portfolio applications use AWS authentication
 with Google sign-in first. Amazon Cognito user pools are the default candidate;
 Microsoft account sign-in follows where supported. This is migration policy, not
-proof that any application has migrated. Client systems remain separate.
+proof that any application has migrated. Keep deployed Clerk active during
+hosting-only moves. Pilot Cognito Essentials with Google sign-in in a low-risk
+experimental application with an existing OIDC boundary, then retire Clerk
+app by app after deployed acceptance and the retirement checks below.
+Production and client systems follow their own release and acceptance requirements.
 
 Authentication proves identity. Each application backend continues to enforce
 organization membership, roles, tenant membership, ownership, financial approval,
