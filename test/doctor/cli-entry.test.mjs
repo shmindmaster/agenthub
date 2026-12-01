@@ -60,7 +60,7 @@ for (const command of ['sync', 'sync --apply', 'validate', 'init', 'drift', 'inv
     assert.equal(r.error, undefined, `did not exit within ${TIMEOUT_MS} ms`);
     assert.equal(r.status, 1, r.stderr);
     assert.match(r.stderr, /git clone https:\/\/github\.com\/shmindmaster\/agenthub/);
-    assert.match(r.stderr, /'npx @shmindmaster\/agenthub doctor' works from anywhere/);
+    assert.match(r.stderr, /'npx agenthub doctor' works from anywhere/);
   });
 }
 
