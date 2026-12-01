@@ -39,6 +39,7 @@ Read when the task matches its row.
 | Splitting a large file, reducing complexity, designing an interface | `references/a-philosophy-of-software-design.md` |
 | Changing poorly tested code, risky refactor | `references/untested-code.md` |
 | Timeouts, retries, jobs, deploys, health, degraded modes | `references/release-it.md` |
+| Hosting, identity or inference architecture and provider cutovers | [Portfolio standard](../../references/portfolio-standard.md) |
 | Naming, functions, comments, everyday readability | `references/clean-code.md` |
 | Layers, dependency direction, monorepo boundaries | `references/clean-architecture.md` |
 | PostgreSQL schemas, migrations, queues, consistency, caching | `references/designing-data-intensive-applications.md` |
