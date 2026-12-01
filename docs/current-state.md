@@ -27,7 +27,7 @@ What is true of AgentHub now. Keep this page to one screen: replace a line when 
 ## Compute and CI
 
 - Heavy work prefers E2B: `node scripts/e2b-run.mjs --owner <project> -- <command>`. Use `--archive` for a committed snapshot without Git history, with the source revision available as `E2B_SOURCE_REVISION`. Use Daytona for workloads E2B cannot satisfy.
-- Inference gateway: `registry/inference-providers.json` lists its two model aliases (`qwen3.8-27b-unc-q8`, `inkling2-min-26b-unc-q8-128k`) and hosts; `scripts/daytona-inference` deploys it. The official `inkling-mini` AWS backend is planned in [aws-inkling-inference.md](./runbooks/aws-inkling-inference.md), with no active rollout until verified.
+- Inference gateway: `registry/inference-providers.json` lists its two model aliases (`qwen3.8-27b-unc-q8`, `inkling2-min-26b-unc-q8-128k`) and hosts; `scripts/daytona-inference` deploys it. The official `inkling-mini` AWS backend and stable gateway were verified on 2026-12-01; see [aws-inkling-inference.md](./runbooks/aws-inkling-inference.md) for host routes and current operating limits.
 - Pull-request CI runs on GitHub-hosted runners (`.github/workflows/ci.yml`). [`ci/codebuild`](./runbooks/codebuild-pr-ci.md) is an unadopted template (CORE-26).
 
 ## Known constraints
