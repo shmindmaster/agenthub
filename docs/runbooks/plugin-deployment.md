@@ -180,11 +180,11 @@ active listener or use the client's callback input when supported. Keep the
 listener private; never put the callback URL in chat, logs, or an issue. Verify
 the resulting session by reading a Linear issue from the client that signed in.
 
-Heavy work (test suites, builds, renders) runs on Daytona, not on a client
-session here: `node scripts/daytona-run.mjs --owner <project> -- <command>`.
-Use the
-AgentHub project in ABACARE
-for Linux tool isolation and code review acceptance work.
+Run supported Linux builds, tests and software renders on E2B. With a workspace
+key in the controller environment, run
+`node scripts/e2b-run.mjs --owner <project> --template agenthub-work-v1 --archive -- <command>`.
+Personal work uses the credited-workspace launcher in the private overlay.
+Use a macOS or GPU provider when the job requires those capabilities.
 
 ## Provider removal and presentation
 

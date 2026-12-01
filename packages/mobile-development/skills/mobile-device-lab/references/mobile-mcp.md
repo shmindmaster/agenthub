@@ -9,7 +9,7 @@ Read when driving a **real** iPhone or Android device, or when an iOS build, tes
 | Target | Where it runs | State on 2026-11-11 |
 | --- | --- | --- |
 | iPhone on USB | the owner PC (Apple Mobile Device Service must be running) | Device list and app launch verified. Reading or tapping the screen needs the on-device agent, below |
-| Android device or emulator | the PC with `adb` (no remote emulator exists: Daytona has no KVM) | Not yet exercised |
+| Android device or emulator | E2B `android-16` for supported synthetic tests, or a physical Android device with `adb` when required | E2B Android version probe passed |
 | iOS Simulator | the macOS VM (`references/forge-mac.md`) | Not yet exercised |
 
 **On-device agent for a real iPhone (one time).** `mobilecli agent install --device <udid> --provisioning-profile <file>` re-signs the agent with `/usr/bin/security`, which exists only on macOS, so the Windows CLI cannot do it. Re-sign it on a Mac with the owner's signing identity and a development profile that lists the phone, copy the signed agent back, and install it over USB from the PC. An AdHoc distribution profile (the Rexa study builds) does not allow a debuggable agent. Record the profile used; never commit it.

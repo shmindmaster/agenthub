@@ -11,6 +11,7 @@ pwsh -NoProfile -File C:\Repos\shmindmaster\agenthub\packages\mobile-development
 pwsh -NoProfile -File C:\Repos\shmindmaster\agenthub\packages\mobile-development\mobile.ps1 scope <productId>
 pwsh -NoProfile -File C:\Repos\shmindmaster\agenthub\packages\mobile-development\mobile.ps1 check files both
 pwsh -NoProfile -File C:\Repos\shmindmaster\agenthub\packages\mobile-development\mobile.ps1 check runtime both
+pwsh -NoProfile -File C:\Repos\shmindmaster\agenthub\packages\mobile-development\mobile.ps1 remote <productId> -Apk <synthetic.apk> -Package <app.package> -Screenshot <screen.png>
 ```
 
 The paths above are the canonical source contract for repository development.

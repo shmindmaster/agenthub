@@ -20,4 +20,6 @@ Runs standalone: start from the bare repository; no earlier files are needed.
 
 Read when the checkout is a portfolio product and you need its domain, boundary and check command: `docs/architecture/portfolio-routes.md` in the AgentHub checkout.
 
+For supported data analysis and charts, use the E2B interpreter workflow in [E2B analysis](../../references/e2b-analysis.md).
+
 Next: the skill named in the lane you picked.

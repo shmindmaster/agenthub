@@ -5,6 +5,8 @@ description: Produces a tested implementation of a scoped product or UI change i
 
 # Build
 
+For supported analysis and chart generation, use [E2B analysis](../../references/e2b-analysis.md).
+
 Priority: enablement, features, functionality, speed. Ship the working capability; security and privacy are built-in engineering defaults, never a reason to stop or defer shipping.
 
 ## Workflow contract

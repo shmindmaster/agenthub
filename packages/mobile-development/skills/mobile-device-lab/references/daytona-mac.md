@@ -39,4 +39,4 @@ Things Daytona's documentation does not cover, so treat them as unknown until a 
 
 ## No Android emulator on Daytona
 
-Daytona has no `/dev/kvm`: the older platform answered "KVM sandboxes are not enabled for this organization", and v2 sandboxes have no `/dev/kvm` (documented as an Enterprise-plan feature). There is no remote Android emulator lane. Android Gradle and APK builds are expected to work on a v2 Linux box (`node scripts/daytona-run.mjs --owner <project> -- <command>`) but have not been run. Emulator and Maestro runs use the Windows emulator (`mobile.ps1 start android`) or a USB device.
+Daytona's previously tested sandboxes lacked `/dev/kvm`. Use E2B's `android-16` template for supported Android testing. It runs Android in a container with adb and does not depend on Daytona KVM. Use a physical device when required by the test. See [E2B Android](https://docs.e2b.dev/use-cases/android).
