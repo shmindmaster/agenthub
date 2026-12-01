@@ -21,11 +21,22 @@ function check(app) {
   if (!/^[a-z][a-z0-9-]{1,20}$/.test(app.name ?? '')) fail('"name" must be 2-21 lowercase characters');
   if (!Number.isInteger(app.hostPort) || app.hostPort < 1024 || app.hostPort > 65535) fail('"hostPort" must be 1024-65535');
   if (!app.web) fail('"web" is required');
+  if (!Number.isInteger(app.web.port) || app.web.port < 1 || app.web.port > 65535) fail('"web.port" must be 1-65535');
+  if (!Number.isInteger(app.web.memory) || app.web.memory < 1) fail('"web.memory" must be a positive integer');
   if (app.prepare && !app.database) fail('"prepare" needs "database"');
   if (app.database && !/^[a-z][a-z0-9_]*$/.test(app.database.name ?? '')) fail('"database.name" is required');
   if (app.database && !/^[a-z][a-z0-9_]*$/.test(app.database.ownerRole ?? '')) fail('"database.ownerRole" is required');
-  for (const [label, part] of [['database', app.database], ['prepare', app.prepare], ['web', app.web]]) {
-    if (part?.reservation && part.reservation > part.memory) fail(`"${label}.reservation" exceeds its memory`);
+  for (const [label, part, defaultMemory, defaultReservation] of [
+    ['database', app.database, 512, 256],
+    ['prepare', app.prepare, 512, 128],
+    ['web', app.web, app.web.memory, app.web.memory],
+  ]) {
+    if (!part) continue;
+    const memory = part.memory ?? defaultMemory;
+    const reservation = part.reservation ?? defaultReservation;
+    if (!Number.isInteger(memory) || memory < 1) fail(`"${label}.memory" must be a positive integer`);
+    if (!Number.isInteger(reservation) || reservation < 1) fail(`"${label}.reservation" must be a positive integer`);
+    if (reservation > memory) fail(`"${label}.reservation" exceeds its memory`);
   }
 }
 

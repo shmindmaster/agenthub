@@ -16,5 +16,5 @@ test('both app origin header variants assert the viewer protocol as HTTPS', () =
   const headers = web.match(/OriginCustomHeaders: !If[\s\S]*?\n            - !Ref "AWS::NoValue"/)[0];
   assert.equal((headers.match(/HeaderName: X-Forwarded-Proto, HeaderValue: https/g) ?? []).length, 2);
   assert.match(headers, /HeaderName: X-Origin-Verify, HeaderValue: !Ref OriginVerifyHeader/);
-  assert.equal((web.match(/OriginRequestPolicyId: 216adef6-5c7f-47e4-b989-5492eafa07d3/g) ?? []).length, 2);
+  assert.equal((web.match(/OriginRequestPolicyId: !If \[Vpc, 216adef6-5c7f-47e4-b989-5492eafa07d3, b689b0a8-53d0-40ab-baf2-68738e2966ac\]/g) ?? []).length, 2);
 });

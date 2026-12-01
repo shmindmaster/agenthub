@@ -98,7 +98,7 @@ DNS and certificates change only after the app passes its own checks on the Clou
 For a VPC origin, the per-app host rule admits the CloudFront VPC origin service security group on that app's port. The origin receives `X-Forwarded-Proto: https` and the viewer Host header.
 
 - `OriginType=vpc` uses a CloudFront VPC origin on the instance, so no certificate or DNS name is needed. AWS documents VPC origins for instances in private subnets; check that it deploys and connects on your host before relying on it.
-- `OriginType=public` needs a public DNS name with a trusted certificate and a listener that terminates TLS and checks `X-Origin-Verify`. The template does not create that listener or its ingress rule. A CloudFront prefix-list rule permits requests from other distributions, so the listener must enforce the verification header.
+- `OriginType=public` needs a public DNS name with a trusted certificate and a listener that terminates TLS and checks `X-Origin-Verify`. CloudFront sends the origin hostname as `Host` for public origins so TLS also works on the distribution domain. The template does not create that listener or its ingress rule. A CloudFront prefix-list rule permits requests from other distributions, so the listener must enforce the verification header.
 
 ## Restore
 

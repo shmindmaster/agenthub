@@ -68,6 +68,11 @@ test('mistakes in app.json are refused', () => {
   assert.throws(broken(app => { app.extra = 1; }), /unknown key/);
   assert.throws(broken(app => { app.name = 'Bad Name'; }), /name/);
   assert.throws(broken(app => { app.web.reservation = 4096; }), /reservation/);
+  assert.throws(broken(app => { delete app.web.port; }), /web.port/);
+  assert.throws(broken(app => { delete app.web.memory; }), /web.memory/);
+  assert.throws(broken(app => { app.web.port = 65536; }), /web.port/);
+  assert.throws(broken(app => { app.database.memory = 100; delete app.database.reservation; }), /database.reservation/);
+  assert.throws(broken(app => { app.prepare.memory = 100; delete app.prepare.reservation; }), /prepare.reservation/);
   assert.throws(broken(app => { app.web.environment.X = '${Undeclared}'; }), /unknown placeholder/);
   assert.throws(broken(app => { delete app.database; }), /prepare/);
 });

@@ -262,6 +262,10 @@ Resources:
       Content:
         schemaVersion: "2.2"
         description: !Sub "Mount the ${App} data volume"
+        parameters:
+          VolumeId:
+            type: String
+            allowedPattern: '^vol-[0-9a-f]+$'
         mainSteps:
           - action: aws:runShellScript
             name: mount
@@ -269,7 +273,7 @@ Resources:
               timeoutSeconds: "300"
               runCommand:
                 - "set -eu"
-                - !Sub "volume=${DataVolume}"
+                - 'volume={{ VolumeId }}'
                 - !Sub "target=/var/lib/apps/${App}"
                 - 'serial=$(echo "$volume" | tr -d -)'
                 - 'device=/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_$serial'
@@ -293,8 +297,10 @@ Resources:
     DependsOn: DataVolumeAttachment
     Properties:
       Name: !Ref MountDocument
-      # A replaced volume writes a new document version; run that one, not the first.
       DocumentVersion: "$LATEST"
+      # Changing the volume ID updates and reruns the association after attachment.
+      Parameters:
+        VolumeId: [!Ref DataVolume]
       Targets:
         - Key: InstanceIds
           Values: [!Ref InstanceId]
