@@ -472,6 +472,8 @@ def load_manifest(path, check_files=True):
         if it.get("privacy") not in PRIVACY:
             errors.append(f"{where}: privacy must be one of {', '.join(PRIVACY)}")
         it["made_for_kids"] = bool(it.get("made_for_kids", False))
+        if it.get("category") is not None and not re.fullmatch(r"\d{1,3}", str(it["category"])):
+            errors.append(f"{where}: category must be a numeric YouTube category id (Education is 27)")
         pos = it.get("position")
         if pos is not None and (not isinstance(pos, int) or isinstance(pos, bool) or pos < 0):
             errors.append(f"{where}: position must be a non-negative integer")
@@ -602,7 +604,10 @@ def publish_item(ctx, ledger, item, report):
     vid = video_id_from_link(entry["link"]) if resumed else None
 
     if "upload" in steps:
-        body = {"snippet": {"title": item["title"], "description": item["description"]},
+        snippet = {"title": item["title"], "description": item["description"]}
+        if item.get("category") is not None:
+            snippet["categoryId"] = str(item["category"])
+        body = {"snippet": snippet,
                 "status": {"privacyStatus": item["privacy"], "selfDeclaredMadeForKids": item["made_for_kids"]}}
         req = ctx.svc.videos().insert(part="snippet,status", body=body, media_body=media_file(item["file"]))
         resp = ctx.upload(req, label=f"n={n}")

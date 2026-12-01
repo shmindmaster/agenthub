@@ -73,6 +73,8 @@ class FakeYT:
         if (res, method) == ("videos", "insert"):
             vid = self.nid("V")
             self.add_video(vid, kw["body"]["status"]["privacyStatus"])
+            if "categoryId" in kw["body"]["snippet"]:
+                self.videos_db[vid]["snippet"]["categoryId"] = kw["body"]["snippet"]["categoryId"]
             return {"id": vid}
         if (res, method) == ("videos", "list"):
             ids = kw["id"].split(",")
@@ -255,6 +257,15 @@ class QuotaTests(Base):
 
 
 class PublishFlowTests(Base):
+    def test_category_is_sent_and_validated(self):
+        led = self.dir / "c.json"
+        m = self.manifest([self.item(1, category=27)])
+        self.assertEqual(self.run_cli(["publish", m, "--ledger", str(led)])[0], 0)
+        vid = json.loads(led.read_text())["1"]["link"].rsplit("/", 1)[1]
+        self.assertEqual(self.fake.videos_db[vid]["snippet"]["categoryId"], "27")
+        with self.assertRaises(yp.Usage):
+            yp.load_manifest(self.manifest([self.item(2, category="edu")]))
+
     def test_full_item_flow_and_ledger_fields(self):
         srt = self.film("a.srt")
         led = self.dir / "l.json"
