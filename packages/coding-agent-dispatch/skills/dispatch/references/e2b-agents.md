@@ -8,24 +8,23 @@ committed HEAD only, creates a fresh sandbox, streams output, retrieves files
 named by `--get`, checks their hashes and kills the sandbox at the end.
 
 E2B documents templates for [Amp](https://docs.e2b.dev/agents/amp) (`amp`),
-[Antigravity CLI](https://docs.e2b.dev/agents/antigravity-cli) (`antigravity`),
+[Antigravity CLI](https://docs.e2b.dev/agents/antigravity-cli) (`antigravity` template, `agy` executable),
 [Claude Code](https://docs.e2b.dev/agents/claude-code) (`claude`),
 [Codex](https://docs.e2b.dev/agents/codex) (`codex`),
+[GitHub Copilot CLI](https://docs.e2b.dev/agents/copilot-cli) (`copilot`),
 [Devin for Terminal](https://docs.e2b.dev/agents/devin) (`devin`),
 [Grok Build](https://docs.e2b.dev/agents/grok) (`grok`) and
 [Kiro](https://docs.e2b.dev/agents/kiro) (`kiro`). Provider sign-in and inference
 access are separate from E2B access. Do not copy host login files or credentials
-into a sandbox. E2B documents [Copilot CLI](https://docs.e2b.dev/agents/copilot-cli)
-and [ACP](https://docs.e2b.dev/agents/acp); verify the live integration and its
-authentication before use. See `e2b-acp.md` for the E2B ACP route. The separate
+into a sandbox. E2B also documents [ACP](https://docs.e2b.dev/agents/acp);
+verify the live integration and its authentication before use. See `e2b-acp.md` for the E2B ACP route. The separate
 Cline ACP client in this package targets a local child.
 
-[Cursor Self-Hosted Machines](https://docs.e2b.dev/agents/cursor) use a
+[Cursor Self-Hosted Machines](https://docs.e2b.dev/agents/cursor) use the `cursor-agents` template for a
 dispatcher and separate workers and require Cursor Enterprise and an eligible
 service account. They are not the existing local Cursor CLI dispatch route.
-[Claude Toolsets](https://docs.e2b.dev/agents/claude-toolsets) provide sandbox
-tools for an API application, and [e2e](https://docs.e2b.dev/agents/e2e)
-provides E2B-backed Android and browser test providers. Neither is a drop-in
+[Claude Toolsets](https://docs.e2b.dev/agents/claude-toolsets) provide Claude SDK toolsets backed by an E2B desktop sandbox, and [e2e](https://docs.e2b.dev/agents/e2e)
+provides E2B-backed Android (`android-16`) and browser test providers, with a custom Playwright-based browser template. Neither is a drop-in
 replacement for `Invoke-CodingAgent.ps1`.
 
 ## Return code changes
