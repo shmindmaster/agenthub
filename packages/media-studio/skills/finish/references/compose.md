@@ -24,12 +24,12 @@ One renderer per job:
 - Archetype kit, parametrised templates: Remotion via the official `remotion-dev/skills` (board 1600×1000, 30 fps). Render only after `validate-picture-inputs.mjs` passes.
 - Viewer-facing explainer or training film: the `Explainer` composition in `kit/explainer/`. Props come from `build-explainer.mjs` (never hand-written), which refuses words that would be cut and arrows that would cross a box; `still-explainer.mjs` draws a sheet of frames before the film is rendered; the picture is measured by `measure-explainer-frames.mjs`, and `validate-explainer-release.mjs --require-metrics` must pass. `Briefing` is for decks and legacy jobs, not for a new film.
 - Paused GSAP timeline HTML: HyperFrames, when the job names it.
-- Captured product: the screen stage (`kit/screencast/render-stage.mjs`, one Remotion render per run on Daytona; Recast for `mobileLayout` jobs), composed by `compose-screencast.mjs`.
+- Captured product: the screen stage (`kit/screencast/render-stage.mjs`, one remote Remotion render per run; Recast for `mobileLayout` jobs), composed by `compose-screencast.mjs`.
 - Concat, mux, format: FFmpeg, finished by `Finish-Media.ps1`.
 
 ## Placement
 
-Capture stays local. Renders run on Daytona (`render-lanes.md`); report lane and cost.
+Capture stays local. Renders follow `render-lanes.md`; report lane and cost.
 
 ## Delivery
 
