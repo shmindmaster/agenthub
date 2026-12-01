@@ -119,7 +119,7 @@ Media modes are not chat-model picker entries: agents use `daytona_media_client.
 
 ## YouTube channel publishing (`scripts/youtube_publish.py`)
 
-A command-line tool over the YouTube Data API v3 that replaces YouTube Studio browser automation. It is not tied to any channel: a profile (`--profile`, default `abacare`) names the credential directory `%LOCALAPPDATA%\AgentHub\youtube\<profile>\`, which holds `client_secret.json` and `token.json`. Only the `https://www.googleapis.com/auth/youtube.force-ssl` scope is requested; secrets and tokens are never printed or logged (all output is redacted) and `token.json` is written user-only.
+A command-line tool over the YouTube Data API v3 that replaces YouTube Studio browser automation. It is not tied to any channel: a profile (`--profile`, default `abacare`) names the credential directory `%LOCALAPPDATA%\AgentHub\youtube\<profile>\`, which holds `client_secret.json` and `token.json`. Two scopes are requested together in one sign-in: `https://www.googleapis.com/auth/youtube.force-ssl` (upload, update, delete, captions, playlists, channel setup, comments) and `https://www.googleapis.com/auth/yt-analytics.readonly` (`stats`). A token saved before the analytics scope existed still works for everything else, and `stats` then says to re-run `auth`. Also enable the YouTube Analytics API in the Cloud project; secrets and tokens are never printed or logged (all output is redacted) and `token.json` is written user-only.
 
 **One-time setup (the channel owner):**
 
@@ -139,7 +139,7 @@ python scripts\youtube_publish.py playlist-order PLAYLIST_ID 05 06 17      # ids
 python scripts\youtube_publish.py update-meta VIDEO_ID --title "New" --privacy unlisted
 python scripts\youtube_publish.py delete VIDEO_ID --yes
 python scripts\youtube_publish.py verify --ledger ledger.json --playlist PLAYLIST_ID=order.json
-python -B -m unittest test_youtube_publish          # offline, from scripts\
+python -B -m unittest test_youtube_publish test_youtube_manage   # offline, from scripts\
 ```
 
 Every command accepts `--profile`, `--profile-dir` and `--json`. Exit codes: 0 ok, 1 failure or verify mismatch, 2 bad input, 3 stopped on `quotaExceeded`.
@@ -156,3 +156,43 @@ Every command accepts `--profile`, `--profile-dir` and `--json`. Exit codes: 0 o
 | `captions.insert` | 400 |
 
 Quotas reset at midnight Pacific. The local meter lives in `quota.json` beside the token and is an estimate; the API remains the authority. Since 2026-11-02 uploads from unaudited projects are no longer forced private, so `public` and `unlisted` work.
+
+
+**Analytics (`stats`).** Uses the YouTube Analytics API v2 (`reports.query`, `ids=channel==MINE`). It has its own quota and does not draw on the Data API's 10,000 units. Analytics data lags by about 1-2 days, so the last two days read low.
+
+```powershell
+python scripts\youtube_publish.py stats --ledger ledger.json                     # per video, last 28 days: views, minutes, avg duration, avg %, subscribers gained
+python scripts\youtube_publish.py stats --start 2026-11-01 --end 2026-11-28 --by day
+python scripts\youtube_publish.py stats --by traffic --playlist PLAYLIST_ID
+python scripts\youtube_publish.py stats --video VIDEO_ID --retention --json      # audienceWatchRatio by elapsedVideoTimeRatio
+```
+
+**Routine channel management (no Studio needed).** All of it uses the `youtube.force-ssl` scope. Every write command prints its estimated quota before writing, accepts `--dry-run` (no write calls) and refuses to run past the remaining daily estimate unless `--force`; deletes need `--yes`. Put `--profile`, `--profile-dir` and `--json` after the command name (for example `captions list VIDEO --json`).
+
+```powershell
+python scripts\youtube_publish.py captions list VIDEO_ID
+python scripts\youtube_publish.py captions replace VIDEO_ID fixed.srt --lang en --name English   # updates the track in place; no re-upload
+python scripts\youtube_publish.py captions delete CAPTION_ID --yes
+python scripts\youtube_publish.py playlists create --title "Introductions" --description "..." --privacy public
+python scripts\youtube_publish.py playlists update PLAYLIST_ID --title "New title"                # idempotent
+python scripts\youtube_publish.py playlists delete PLAYLIST_ID --yes
+python scripts\youtube_publish.py playlists cover PLAYLIST_ID cover.png
+python scripts\youtube_publish.py thumbnail VIDEO_ID thumb.png                                    # png/jpg/gif, up to 2 MB; also a `thumbnail` field per publish manifest item
+python scripts\youtube_publish.py update-meta --from meta.json --dry-run                          # bulk: [{id, title?, description?, privacy?, made_for_kids?}], skips videos already correct
+python scripts\youtube_publish.py channel show
+python scripts\youtube_publish.py channel sync channel.json --dry-run                             # prints the diff first, then writes
+python scripts\youtube_publish.py comments list --video VIDEO_ID --since 2026-11-01
+python scripts\youtube_publish.py comments moderate COMMENT_ID --status heldForReview             # published | heldForReview | rejected; there is no posting command
+```
+
+`channel.json` declares state; omitted keys are left alone: `branding` (`description`, `keywords` as a list, `defaultLanguage`, `country`, `unsubscribedTrailer` video id), `banner` (image path), `watermark` (`{image, timing, position}` or `null` to unset) and `sections` (an ordered list such as `{"type": "singlePlaylist", "playlist": "PL..."}` shelves; types: singlePlaylist, multiplePlaylists, allPlaylists, recentUploads, popularUploads, completedEvents, liveEvents, upcomingEvents). The API cannot read back a banner image or watermark, so what `sync` last applied is remembered by file hash in `channel_state.json` next to the token and the diff is computed against that. Sections are matched by type and playlist, deleted, reordered with the fewest moves and added.
+
+| Extra call | Quota |
+| --- | --- |
+| `captions.list`, `captions.delete` | 50 |
+| `captions.update` | 450 |
+| `playlists.update`/`delete`, `playlistImages.insert`/`update`, `channels.update`, `channelBanners.insert`, `watermarks.set`/`unset`, `channelSections.insert`/`update`/`delete`, `comments.setModerationStatus` | 50 |
+| `playlistImages.list`, `channelSections.list`, `commentThreads.list` | 1 |
+| Analytics `reports.query` | separate Analytics quota |
+
+Costs for the newer calls follow Google's quota table; the local meter is an estimate, the API remains the authority.
