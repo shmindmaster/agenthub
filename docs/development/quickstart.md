@@ -15,7 +15,7 @@ node ./scripts/agenthub-cli.mjs --help
 ```
 
 The commands below use the repository's npm scripts, which run this clone's
-wrapper. The published npm package (`npx agenthub`) carries only
+wrapper. The published npm package (`npx @shmindmaster/agenthub`) carries only
 `doctor`, not the sync engine.
 
 ## 2. Initialize a local overlay
