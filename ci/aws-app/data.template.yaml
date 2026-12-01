@@ -286,6 +286,8 @@ Resources:
     DependsOn: DataVolumeAttachment
     Properties:
       Name: !Ref MountDocument
+      # A replaced volume writes a new document version; run that one, not the first.
+      DocumentVersion: "$LATEST"
       Targets:
         - Key: InstanceIds
           Values: [!Ref InstanceId]
