@@ -145,6 +145,9 @@ $secret = '(?i)(AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|
 $userPath = '(?i)(C:\\Users\\[^\\\s%$<]+|/Users/[a-z]|/home/[a-z])'
 $username = [Environment]::GetEnvironmentVariable('USERNAME')
 if ([string]::IsNullOrWhiteSpace($username)) { $username = [Environment]::GetEnvironmentVariable('USER') }
+# The E2B image logs in as "user", which also occurs in UserProfile and ordinary prose.
+# Its home path is still covered by the path scan below.
+$scanUsername = $username -and $username.Length -gt 3 -and -not ($env:E2B_SANDBOX_ID -and $username -eq 'user')
 # The test file holds the patterns themselves, so it is not scanned.
 $files = @(Get-ChildItem $openCode -Recurse -File)
 $hits = @()
@@ -152,7 +155,7 @@ foreach ($f in $files) {
     $t = Get-Content $f.FullName -Raw -Encoding utf8
     if ($t -match $secret) { $hits += "secret-like: $($f.Name)" }
     if ($t -match $userPath) { $hits += "user path: $($f.Name)" }
-    if ($username -and $username.Length -gt 3 -and $t -match [regex]::Escape($username)) { $hits += "user name: $($f.Name)" }
+    if ($scanUsername -and $t -match [regex]::Escape($username)) { $hits += "user name: $($f.Name)" }
 }
 Check 'no secret-looking string, user name or user path' ($hits.Count -eq 0) ($hits -join '; ')
 
