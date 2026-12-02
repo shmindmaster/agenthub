@@ -166,6 +166,42 @@ $claudeMarketplace = Read-Json (Join-Path $root '.claude-plugin\marketplace.json
 if ((@($claudeMarketplace.plugins.name | Sort-Object) -join '|') -ne ($catalogNames -join '|')) {
   Fail 'Claude-compatible marketplace does not match the canonical plugin catalog'
 }
+
+# Cursor installs ah-* only from its own marketplace (owner direction 2026-12-01:
+# no Claude import). Cursor indexes .cursor-plugin/marketplace.json from GitHub
+# and resolves each source to <source>/.cursor-plugin/plugin.json, so a package
+# missing from this file, or without that manifest, never reaches Cursor or
+# Cursor Agent. The private overlay ships its own Cursor marketplace beside its
+# Claude one and is held to the same rule.
+function Test-CursorMarketplace([string]$CatalogRoot, [string]$ExpectedName, [string[]]$ExpectedPlugins) {
+  $path = Join-Path $CatalogRoot '.cursor-plugin\marketplace.json'
+  if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { Fail "Cursor marketplace missing: $path"; return }
+  $catalog = Read-Json $path
+  if (-not $catalog) { return }
+  if ($catalog.name -ne $ExpectedName -or -not $catalog.owner.name) { Fail "Cursor marketplace $path must be named '$ExpectedName' and declare owner.name" }
+  if ((@($catalog.plugins.name | Sort-Object) -join '|') -ne (@($ExpectedPlugins | Sort-Object) -join '|')) {
+    Fail "Cursor marketplace $path does not list the same plugins as its Claude marketplace"
+  }
+  foreach ($entry in @($catalog.plugins)) {
+    $folder = [string]$entry.source -replace '^packages/', ''
+    if ([string]$entry.source -ne "packages/$folder" -or $entry.name -ne "ah-$folder") {
+      Fail "Cursor marketplace entry '$($entry.name)' must be ah-<folder> with source packages/<folder>, found '$($entry.source)'"
+      continue
+    }
+    $manifestPath = Join-Path $CatalogRoot "packages\$folder\.cursor-plugin\plugin.json"
+    if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { Fail "installable package missing .cursor-plugin/plugin.json: $($entry.name)"; continue }
+    $manifest = Read-Json $manifestPath
+    if ($manifest -and $manifest.name -ne $entry.name) { Fail "manifest name mismatch in $manifestPath" }
+  }
+}
+Test-CursorMarketplace $root 'agenthub' $catalogNames
+if ($overlayRoot) {
+  $overlayClaudeMarketplace = Join-Path $overlayRoot '.claude-plugin\marketplace.json'
+  if (Test-Path -LiteralPath $overlayClaudeMarketplace -PathType Leaf) {
+    $overlayCatalog = Read-Json $overlayClaudeMarketplace
+    if ($overlayCatalog) { Test-CursorMarketplace $overlayRoot ([string]$overlayCatalog.name) @($overlayCatalog.plugins.name) }
+  }
+}
 foreach ($hostId in @(
   'claude','codex','cursor','factory','vscode-insiders','copilot',
   'antigravity','devin','grok','opencode','amp','cline',

@@ -1235,6 +1235,102 @@ function Set-CodexManagedMarketplaceSources {
     throw 'Codex AgentHub marketplace is missing while the connector registry records an installed AgentHub plugin. Restore it through Codex plugin management before synchronizing.'
 }
 
+function ConvertTo-GitHubHttpsUrl {
+    param([string]$Url)
+    $value = ([string]$Url).Trim()
+    if ($value -match '^git@github\.com:(?<repo>.+?)(?:\.git)?/?$') { return "https://github.com/$($Matches.repo)" }
+    if ($value -match '^(?:https?|ssh)://(?:[^@/]+@)?github\.com/(?<repo>.+?)(?:\.git)?/?$') { return "https://github.com/$($Matches.repo)" }
+    return ($value.TrimEnd('/') -replace '\.git$', '')
+}
+
+# Cursor's native plugin route (owner direction 2026-12-01: Cursor no longer
+# imports Claude's plugins). A Cursor marketplace is an account-side record that
+# indexes a GitHub repository's .cursor-plugin/marketplace.json, so the public
+# row comes from managedMarketplaces and the private overlay contributes its own
+# manifest and origin when it is present. Nothing private is named in the
+# public registry.
+function Get-CursorManagedMarketplaces {
+    param(
+        [object]$ConnectorRegistry,
+        [string]$OverlayRoot
+    )
+    $rows = @()
+    if ($ConnectorRegistry -and $ConnectorRegistry.PSObject.Properties['managedMarketplaces']) {
+        foreach ($row in @($ConnectorRegistry.managedMarketplaces | Where-Object {
+            [string]$_.hostId -eq 'cursor' -and -not [string]::IsNullOrWhiteSpace([string]$_.gitUrl)
+        })) {
+            $rows += [pscustomobject]@{ name = [string]$row.name; gitUrl = ConvertTo-GitHubHttpsUrl ([string]$row.gitUrl) }
+        }
+    }
+    if ($OverlayRoot) {
+        $manifestPath = Join-Path $OverlayRoot '.cursor-plugin/marketplace.json'
+        if (Test-Path -LiteralPath $manifestPath -PathType Leaf) {
+            $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            $origin = @(& git -C $OverlayRoot remote get-url origin 2>$null) | Select-Object -First 1
+            if ($LASTEXITCODE -eq 0 -and $origin -and $manifest.name) {
+                $rows += [pscustomobject]@{ name = [string]$manifest.name; gitUrl = ConvertTo-GitHubHttpsUrl ([string]$origin) }
+            }
+        }
+    }
+    return @($rows)
+}
+
+function Sync-CursorMarketplaces {
+    param(
+        [object[]]$Marketplaces,
+        [switch]$WhatIf,
+        [switch]$AlternateProfile
+    )
+    $results = @()
+    if (-not $Marketplaces -or $Marketplaces.Count -eq 0) { return $results }
+    $new = { param($m, $status, $detail) [pscustomobject]@{ target = "cursor-marketplace:$($m.name)"; gitUrl = $m.gitUrl; status = $status; detail = $detail } }
+    if ($AlternateProfile) {
+        foreach ($m in $Marketplaces) { $results += & $new $m 'skipped' 'Cursor marketplaces are account-side. Register them from the invoking profile.' }
+        return $results
+    }
+    $cli = Get-Command cursor-agent -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $cli) {
+        foreach ($m in $Marketplaces) { $results += & $new $m 'blocked' 'cursor-agent CLI unavailable.' }
+        return $results
+    }
+    $readListed = {
+        $text = (@(& $cli plugin marketplace list --format json 2>$null) -join "`n")
+        if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($text)) { return $null }
+        return ,@($text | ConvertFrom-Json)
+    }
+    $listed = & $readListed
+    if ($null -eq $listed) {
+        foreach ($m in $Marketplaces) { $results += & $new $m 'blocked' 'cursor-agent plugin marketplace list failed. Run cursor-agent login in the owner terminal.' }
+        return $results
+    }
+    foreach ($m in $Marketplaces) {
+        $registered = @($listed | Where-Object { $_.gitUrl -and (ConvertTo-GitHubHttpsUrl ([string]$_.gitUrl)) -ieq $m.gitUrl })
+        if ($registered.Count) {
+            $results += & $new $m 'unchanged' "Registered as '$($registered[0].name)' at $($registered[0].gitRef)."
+            continue
+        }
+        $clash = @($listed | Where-Object { [string]$_.name -eq $m.name })
+        if ($clash.Count) {
+            $results += & $new $m 'unmanaged' "A Cursor marketplace named '$($m.name)' points at $($clash[0].gitUrl). Remove it with cursor-agent plugin marketplace remove before AgentHub registers its own."
+            continue
+        }
+        if ($WhatIf) {
+            $results += & $new $m 'drift' 'Not registered. Sync-AgentHub -Apply runs cursor-agent plugin marketplace add.'
+            continue
+        }
+        $null = @(& $cli plugin marketplace add $m.gitUrl 2>&1)
+        $addExit = $LASTEXITCODE
+        $after = & $readListed
+        $verified = $addExit -eq 0 -and $after -and @($after | Where-Object { $_.gitUrl -and (ConvertTo-GitHubHttpsUrl ([string]$_.gitUrl)) -ieq $m.gitUrl }).Count
+        if ($verified) {
+            $results += & $new $m 'updated' 'Registered. Install each ah-* plugin once from Cursor Plugins at user scope; cursor-agent has no plugin install command.'
+        } else {
+            $results += & $new $m 'failed' "cursor-agent plugin marketplace add exited $addExit and the marketplace did not read back."
+        }
+    }
+    return $results
+}
+
 function ConvertTo-HostEnvironmentReference {
     param(
         [string]$Value,
@@ -2202,6 +2298,7 @@ function Sync-HostMcp-Windsurf {
 # read `$Audit -or (-not $Apply -and -not $Validate)`, so a bare -Validate run
 # merged canonical MCP entries into every live host config on the machine.
 $whatIfMode = -not $Apply
+$script:marketplaceFailures = @()
 
 $onDemandLocalMcpKeys = @($mcpsReg.mcpServers | Where-Object {
     [string]$_.activationMode -eq 'on-demand-local'
@@ -2340,6 +2437,12 @@ foreach ($agent in $agentsToSync) {
         'cursor' {
             $r = Sync-HostMcp-ConvertedJsonFile -Path $agent.nativePaths.mcp -McpEntries $hostMcpEntries -Converter ${function:ConvertTo-CursorMcpEntry} -SuppressedKeys $suppressedKeys -ReplaceExistingEntries -WhatIf:$whatIfMode -Prune:$Prune
             $hostDrift.mcp += $r
+            $alternateProfile = [bool]($invokingUserProfile -and -not $targetUserProfile.Equals($invokingUserProfile, [StringComparison]::OrdinalIgnoreCase))
+            $hostDrift.marketplaces = @(Sync-CursorMarketplaces `
+                -Marketplaces (Get-CursorManagedMarketplaces -ConnectorRegistry $connectorReg -OverlayRoot $overlayRoot) `
+                -WhatIf:$whatIfMode `
+                -AlternateProfile:$alternateProfile)
+            $script:marketplaceFailures += @($hostDrift.marketplaces | Where-Object status -EQ 'failed')
         }
         'vscode-insiders' {
             $r = Sync-HostMcp-JsonFile -Path $agent.nativePaths.mcp -McpEntries $hostMcpEntries -JsonProperty 'servers' -SuppressedKeys $suppressedKeys -WhatIf:$whatIfMode -Prune:$Prune
@@ -2463,6 +2566,9 @@ if ($validationErrors.Count -gt 0) {
 $driftReport.hosts | ForEach-Object {
     $mcpStatus = ($_.mcp | ForEach-Object { $_.status }) -join ', '
     Write-Host "[$($_.host)] mcp=$mcpStatus"
+    foreach ($marketplace in @($_.marketplaces | Where-Object { $_ })) {
+        Write-Host "[$($_.host)] $($marketplace.target)=$($marketplace.status) $($marketplace.detail)"
+    }
 }
 
-if ($validationErrors.Count -gt 0) { exit 1 }
+if ($validationErrors.Count -gt 0 -or $script:marketplaceFailures.Count -gt 0) { exit 1 }

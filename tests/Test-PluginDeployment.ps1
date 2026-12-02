@@ -136,9 +136,10 @@ try {
         if ([string]$researchRow.status -ne 'current') { throw "Funding skill install did not audit current on $researchHost" }
     }
 
-    # --- Surface routing: cursor and cursor-agent observe Claude's install,
-    # which Cursor imports, and vscode-insiders observes Copilot's; one owner
-    # install satisfies every row and no second Cursor copy is made. ---
+    # --- Surface routing: cursor owns a native install from the agenthub Cursor
+    # marketplace (Cursor's Claude import is off since 2026-12-01) and
+    # cursor-agent observes that account-synced install; vscode-insiders
+    # observes Copilot's. One owner install satisfies every row. ---
     $aliasHome = Join-Path $testRoot.FullName 'aliashome'
     [void][IO.Directory]::CreateDirectory($aliasHome)
     $dispatchReport = (& pwsh -NoProfile -File $cli plugins -RepositoryRoot $root -UserProfile $aliasHome -PluginId coding-agent-dispatch -Json | ConvertFrom-Json)
@@ -146,21 +147,33 @@ try {
     $cursorRow = @($dispatchReport.mappings | Where-Object host -EQ 'cursor')
     $insiderRow = @($dispatchReport.mappings | Where-Object host -EQ 'vscode-insiders')
     foreach ($aliasRow in $surfaceRow, $cursorRow) {
-        if ([string]$aliasRow.nativeOwnerHost -ne 'claude' -or [string]$aliasRow.status -ne 'blocked') { throw "$($aliasRow.host) should stay blocked on the absent Claude registration, got status=$($aliasRow.status) owner=$($aliasRow.nativeOwnerHost)" }
+        if ([string]$aliasRow.nativeOwnerHost -ne 'cursor' -or [string]$aliasRow.route -ne 'native-plugin-installed' -or [string]$aliasRow.status -ne 'missing' -or [string]$aliasRow.detail -notmatch 'no headless plugin install') {
+            throw "$($aliasRow.host) should report the missing Cursor marketplace install and its one-time step, got status=$($aliasRow.status) owner=$($aliasRow.nativeOwnerHost) route=$($aliasRow.route)"
+        }
     }
     if ([string]$insiderRow.nativeOwnerHost -ne 'copilot' -or [string]$insiderRow.status -ne 'blocked') { throw "vscode-insiders should stay blocked on the absent copilot registration, got status=$($insiderRow.status) owner=$($insiderRow.nativeOwnerHost)" }
-    $claudePlugin = Join-Path $aliasHome '.claude/plugins/cache/agenthub/ah-coding-agent-dispatch'
-    Copy-Item -LiteralPath (Join-Path $root 'packages/coding-agent-dispatch') -Destination $claudePlugin -Recurse
-    $dispatchVersion = (Get-Content -Raw -Encoding utf8 (Join-Path $root 'packages/coding-agent-dispatch/plugin.json') | ConvertFrom-Json).version
-    $installedRegistry = @{ version = 2; plugins = @{ 'ah-coding-agent-dispatch@agenthub' = @(@{ scope = 'user'; version = $dispatchVersion; installPath = $claudePlugin }) } }
-    [IO.File]::WriteAllText((Join-Path $aliasHome '.claude/plugins/installed_plugins.json'), ($installedRegistry | ConvertTo-Json -Depth 6))
-    $dispatchReport = (& pwsh -NoProfile -File $cli plugins -RepositoryRoot $root -UserProfile $aliasHome -PluginId coding-agent-dispatch -Json | ConvertFrom-Json)
-    foreach ($aliasHost in 'claude', 'cursor', 'cursor-agent') {
-        $aliasRow = @($dispatchReport.mappings | Where-Object host -EQ $aliasHost)
-        if ([string]$aliasRow.status -ne 'current') { throw "Claude install not observed by $aliasHost, got $($aliasRow.status)" }
-    }
     if (Test-Path -LiteralPath (Join-Path $aliasHome '.cursor')) { throw 'Read-only audit created a Cursor copy' }
-    [IO.File]::WriteAllText((Join-Path $claudePlugin 'skills/dispatch/SKILL.md'), '# foreign')
+    # Cursor keeps an installed marketplace plugin as a complete copy per indexed commit.
+    $cursorCache = Join-Path $aliasHome '.cursor/plugins/cache/agenthub/ah-coding-agent-dispatch'
+    $staleCopy = Join-Path $cursorCache 'stale0000'
+    [void][IO.Directory]::CreateDirectory($staleCopy)
+    [IO.File]::WriteAllText((Join-Path $staleCopy 'plugin.json'), '{"name":"ah-coding-agent-dispatch","version":"0.0.1"}')
+    $cursorCopy = Join-Path $cursorCache 'a1b2c3d4'
+    Copy-Item -LiteralPath (Join-Path $root 'packages/coding-agent-dispatch') -Destination $cursorCopy -Recurse
+    $dispatchReport = (& pwsh -NoProfile -File $cli plugins -RepositoryRoot $root -UserProfile $aliasHome -PluginId coding-agent-dispatch -Json | ConvertFrom-Json)
+    foreach ($aliasHost in 'cursor', 'cursor-agent') {
+        $aliasRow = @($dispatchReport.mappings | Where-Object host -EQ $aliasHost)
+        if ([string]$aliasRow.status -ne 'missing') { throw "An incomplete Cursor cache copy was treated as installed on $aliasHost, got $($aliasRow.status)" }
+    }
+    [IO.File]::WriteAllText((Join-Path $cursorCopy '.cache-complete'), '')
+    $dispatchReport = (& pwsh -NoProfile -File $cli plugins -RepositoryRoot $root -UserProfile $aliasHome -PluginId coding-agent-dispatch -Json | ConvertFrom-Json)
+    foreach ($aliasHost in 'cursor', 'cursor-agent') {
+        $aliasRow = @($dispatchReport.mappings | Where-Object host -EQ $aliasHost)
+        if ([string]$aliasRow.status -ne 'current') { throw "Cursor marketplace install not observed by $aliasHost, got $($aliasRow.status)" }
+    }
+    $claudeRow = @($dispatchReport.mappings | Where-Object host -EQ 'claude')
+    if ([string]$claudeRow.status -eq 'current') { throw 'A Cursor install satisfied the Claude row' }
+    [IO.File]::WriteAllText((Join-Path $cursorCopy 'skills/dispatch/SKILL.md'), '# foreign')
     $dispatchReport = (& pwsh -NoProfile -File $cli plugins -RepositoryRoot $root -UserProfile $aliasHome -PluginId coding-agent-dispatch -Json | ConvertFrom-Json)
     foreach ($aliasHost in 'cursor', 'cursor-agent') {
         $aliasRow = @($dispatchReport.mappings | Where-Object host -EQ $aliasHost)
@@ -241,6 +254,27 @@ try {
         $script:ownerInstalled = $true
     }
     if ($installs -ne 1) { throw "two rows sharing an owner triggered $installs installs" }
+
+    # --- A failed Cursor marketplace refresh fails every row of that marketplace;
+    # no later row reports a re-index that never ran, and the CLI runs once. ---
+    $function = $ast.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Update-CursorMarketplaceRow' }, $true) | Select-Object -First 1
+    Invoke-Expression $function.Extent.Text
+    $cursorRefreshed = @{}
+    $cursorRefreshFailure = @{}
+    $script:cursorCalls = 0
+    function Invoke-Client([string]$Command, [string[]]$Arguments) {
+        $script:cursorCalls++
+        if ($Arguments[2] -eq 'list') { return '[{"name":"agenthub"}]' }
+        throw 'synthetic update failure'
+    }
+    $script:ownerInstalled = $false
+    foreach ($n in 1, 2) {
+        $failRow = [pscustomobject]@{ host = 'cursor'; marketplace = 'agenthub'; status = 'missing'; detail = $null }
+        $threw = $null
+        try { Update-CursorMarketplaceRow $failRow } catch { $threw = $_.Exception.Message }
+        if ($threw -ne 'synthetic update failure') { throw "row $n of a failed marketplace refresh did not fail with the cached error: $threw / $($failRow.detail)" }
+    }
+    if ($script:cursorCalls -ne 2) { throw "a failed marketplace refresh re-ran the CLI: $($script:cursorCalls) calls" }
 
     # --- A Copilot plugin installed but disabled is reported blocked, never
     # current; wrong-marketplace handling is preserved. ---

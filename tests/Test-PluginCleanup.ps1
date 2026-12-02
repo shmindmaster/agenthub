@@ -139,10 +139,14 @@ try {
     [void][IO.Directory]::CreateDirectory($local)
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $claudeRegistry))
     [IO.File]::WriteAllText($claudeRegistry, '{"plugins":{"ah-media-studio@agenthub":[{"scope":"user"}]}}')
-    $row = [pscustomobject]@{host='cursor';nativeOwnerHost='claude';plugin='ah-media-studio';marketplace='agenthub';expected='2.0.0';status='current'}
-    if ((Get-PluginCleanupPlan @($row) -Execute).status -ne 'unmanaged' -or $script:calls -ne 1) {
-        throw 'An unverified Cursor import should preserve the local copy.'
+    $row = [pscustomobject]@{host='cursor';nativeOwnerHost='cursor';route='native-plugin-installed';plugin='ah-media-studio';marketplace='agenthub';expected='2.0.0';status='current'}
+    $cursorPlan = @(Get-PluginCleanupPlan @($row) -Execute)
+    if ($cursorPlan.kind -ne 'cursor-local-duplicate' -or $cursorPlan.status -ne 'unmanaged' -or -not (Test-Path -LiteralPath $local) -or $script:calls -ne 1) {
+        throw 'A local Cursor copy beside the marketplace install should be reported and preserved.'
     }
+    $aliasRow = [pscustomobject]@{host='cursor-agent';nativeOwnerHost='cursor';route='native-plugin-installed';plugin='ah-media-studio';marketplace='agenthub';expected='2.0.0';status='current'}
+    if (@(Get-PluginCleanupPlan @($aliasRow)).Count) { throw 'The Cursor Agent alias reported the owner duplicate twice.' }
+    $row = [pscustomobject]@{host='claude';nativeOwnerHost='claude';plugin='ah-media-studio';marketplace='agenthub';expected='2.0.0';status='current'}
     [IO.File]::WriteAllText($claudeRegistry, '{invalid json')
     if ((Get-PluginCleanupPlan @($row) -Execute).status -ne 'unmanaged') { throw 'Corrupt Claude registry did not fail safely.' }
     $node = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Invoke-PluginCleanup' }, $true)
