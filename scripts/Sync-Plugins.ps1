@@ -609,7 +609,8 @@ function Update-CursorMarketplaceRow($Row) {
                 # re-register it; installed plugins and their caches survive the remove.
                 $head = ''
                 if ($entry.gitUrl -and $entry.gitRef) {
-                    $head = ([string](Invoke-Client git @('ls-remote',[string]$entry.gitUrl,'HEAD')) -split '\s+')[0]
+                    # An unreadable remote (no credentials, offline) falls back to a plain re-index.
+                    try { $head = ([string](Invoke-Client git @('ls-remote',[string]$entry.gitUrl,'HEAD')) -split '\s+')[0] } catch { $head = '' }
                 }
                 if ($head -match '^[0-9a-f]{40}$' -and $head -ne [string]$entry.gitRef) {
                     Invoke-Client cursor-agent @('plugin','marketplace','remove',$market) | Out-Null
