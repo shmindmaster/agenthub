@@ -78,6 +78,14 @@
         "repo": "shmindmaster/agenthub",
         "note": "Sole AgentHub product remote is the public shmindmaster/agenthub repo. Codex Sync keeps sourcePath on the local checkout so undeployed package edits can be validated before push. Private packages live only under gitignored overlays/personal/packages."
       }
+    },
+    {
+      "hostId": "cursor",
+      "name": "agenthub",
+      "gitUrl": "https://github.com/shmindmaster/agenthub",
+      "manifestPath": ".cursor-plugin/marketplace.json",
+      "register": "cursor-agent plugin marketplace add <gitUrl>",
+      "note": "2026-12-01: Cursor's import of Claude plugins is off (owner direction), so Cursor and Cursor Agent get ah-* only from this native Cursor marketplace. Registration is account-side and indexes the default branch of the GitHub repo, so it serves published main, not the local checkout. Sync-AgentHub -Apply registers it, and also the private overlay's own .cursor-plugin/marketplace.json (sarosh-private) from that checkout's origin. cursor-agent 2026.11.22 has no plugin install subcommand and Cursor documents no headless user-scope install, so each ah-* plugin is installed once from Cursor's Plugins panel (or /plugin in cursor-agent) at user scope; that install is synced to the account and serves both the IDE and the CLI. Never write to state.vscdb."
     }
   ],
   "ownerActionRequired": {

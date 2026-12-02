@@ -30,8 +30,8 @@ the suite fail on a machine that has deliberately not enabled one.
 
 Hosts covered: Claude, from ~/.claude/plugins/installed_plugins.json, plus every
 host that copies a plugin into its own cache -- Codex by version
-folder, Cursor, Antigravity and Cline as flat folders, and Factory by nested
-manifest. Where a host keeps several version folders, the newest is the copy it
+folder, Cursor by marketplace commit, Antigravity and Cline as flat folders,
+and Factory by nested manifest. Where a host keeps several version folders, the newest is the copy it
 resolves, because Codex does not record the active one in a manifest.
 Private overlay packages resolve under overlays/personal/packages, so ah-sarosh
 and ah-linkedin are covered rather than silently skipped. Copilot loads this
@@ -168,6 +168,9 @@ function Compare-DeployedTree {
 #                active version in a manifest, so the newest folder is the copy
 #                the host resolves.
 #   flat      -- <Root>\<name>\ holding the manifest directly.
+#   commit    -- <Root>\<marketplace>\<name>\<commit>\, Cursor's native
+#                marketplace cache. Only a copy carrying .cache-complete is an
+#                install, and the most recently completed one is current.
 #   nested    -- manifests anywhere under Root, grouped by the name they declare.
 #                Factory nests by marketplace and Grok renames each folder to
 #                <package>-<hash>, so neither can be found by folder name; both
@@ -180,7 +183,8 @@ function Compare-DeployedTree {
 # Test-AmpPlugins.ps1 covers Amp's shape instead.
 $PluginCacheHosts = @(
     @{ Host = 'codex';       Layout = 'versioned'; Root = (Join-Path $HOME '.codex\plugins\cache\agenthub');  PrivateMarketplace = 'sarosh-private'; Remedy = 'codex plugin add {0}@{2}' },
-    # Cursor has no cache of its own: it imports Claude's installed plugins.
+    # Cursor installs from its own agenthub / sarosh-private marketplaces since 2026-12-01 (no Claude import).
+    @{ Host = 'cursor';      Layout = 'commit';    Root = (Join-Path $HOME '.cursor\plugins\cache');          PrivateMarketplace = 'sarosh-private'; Remedy = 'cursor-agent plugin marketplace update {2}, then update {0} from Cursor Customize > Plugins' },
     @{ Host = 'antigravity'; Layout = 'flat';      Root = (Join-Path $HOME '.gemini\config\plugins');         PrivateMarketplace = $null;            Remedy = 'agy plugin uninstall {0}, then agy plugin install {3}' },
     @{ Host = 'cline';       Layout = 'flat';      Root = (Join-Path $HOME '.agents\plugins');                PrivateMarketplace = $null;            Remedy = 're-junction {0} to {3}' },
     @{ Host = 'factory';     Layout = 'nested';    Root = (Join-Path $HOME '.factory\plugins\cache');         PrivateMarketplace = 'agenthub-private'; Remedy = 'droid plugin update {0}@{2}' },
@@ -252,6 +256,27 @@ function Get-CachedAgentHubPlugins {
                     if (-not $manifest) { continue }
                     $row = New-CachePluginRow $spec $pluginDir.Name ([string](Read-JsonFile -Path $manifest).version) $pluginDir.FullName
                     if ($row) { $result.Add($row) }
+                }
+            }
+            'commit' {
+                foreach ($marketplace in @('agenthub', $spec.PrivateMarketplace)) {
+                    $marketRoot = Join-Path $spec.Root $marketplace
+                    foreach ($pluginDir in @(Get-ChildItem -LiteralPath $marketRoot -Directory -ErrorAction SilentlyContinue)) {
+                        if ($pluginDir.Name -notlike 'ah-*') { continue }
+                        $copies = @(Get-ChildItem -LiteralPath $pluginDir.FullName -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+                            $marker = Get-Item -LiteralPath (Join-Path $_.FullName '.cache-complete') -Force -ErrorAction SilentlyContinue
+                            if ($marker) { [pscustomobject]@{ Path = $_.FullName; At = $marker.LastWriteTimeUtc } }
+                        } | Sort-Object At)
+                        if ($copies.Count -eq 0) { continue }
+                        $manifest = $null
+                        foreach ($candidate in @('.cursor-plugin\plugin.json', 'plugin.json')) {
+                            $path = Join-Path $copies[-1].Path $candidate
+                            if (Test-Path -LiteralPath $path -PathType Leaf) { $manifest = $path; break }
+                        }
+                        if (-not $manifest) { continue }
+                        $row = New-CachePluginRow $spec $pluginDir.Name ([string](Read-JsonFile -Path $manifest).version) $copies[-1].Path
+                        if ($row) { $result.Add($row) }
+                    }
                 }
             }
             'nested' {

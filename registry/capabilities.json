@@ -523,7 +523,6 @@
         {
           "hostId": "cursor",
           "deploymentStatus": "native-plugin-installed",
-          "nativeOwnerHost": "claude",
           "components": [
             "skills"
           ]
@@ -638,7 +637,6 @@
         {
           "hostId": "cursor",
           "deploymentStatus": "native-plugin-installed",
-          "nativeOwnerHost": "claude",
           "components": [
             "skills",
             "agents"
@@ -699,7 +697,7 @@
         "mobile-device-lab",
         "mobile-platform-standard"
       ],
-      "contentHash": "0959B41197C31D8911EA1C5E309EBD07B5CF1EC3A7CA16084C92214503B3701A",
+      "contentHash": "2858119FD716866C465D5110419B81BA0E667267A8426CE18B670419B819E699",
       "hashBasis": "packages/mobile-development",
       "status": "active-canonical",
       "catalogEntrypoint": "packages/mobile-development/mobile.ps1 catalog",
@@ -767,7 +765,6 @@
         {
           "hostId": "cursor",
           "deploymentStatus": "native-plugin-installed",
-          "nativeOwnerHost": "claude",
           "components": [
             "skills",
             "catalog"
@@ -891,7 +888,6 @@
         {
           "hostId": "cursor",
           "deploymentStatus": "native-plugin-installed",
-          "nativeOwnerHost": "claude",
           "components": [
             "skills"
           ]
@@ -1058,7 +1054,6 @@
         {
           "hostId": "cursor",
           "deploymentStatus": "native-plugin-installed",
-          "nativeOwnerHost": "claude",
           "components": [
             "skills"
           ]
@@ -1066,7 +1061,7 @@
         {
           "hostId": "cursor-agent",
           "deploymentStatus": "native-plugin-installed",
-          "nativeOwnerHost": "claude"
+          "nativeOwnerHost": "cursor"
         },
         {
           "hostId": "amp",
@@ -1120,7 +1115,7 @@
           ]
         }
       ],
-      "hostMappingsNote": "2026-11-10: packaging upgraded to the media-studio pattern -- root plugin.json is the version authority, with .claude-plugin, .codex-plugin, .cursor-plugin, .devin-plugin and .antigravity-plugin projections plus an empty .mcp.json. Native plugin install on claude and codex (the primary orchestrators, through the agenthub marketplace), native local plugin on cursor, devin, factory, antigravity and amp, extension junction on cline; the shared loose skill library is disabled; other mapped surfaces require an explicitly supported host-local route or remain blocked. 2026-11-17: cursor and cursor-agent observe Claude's marketplace install, which Cursor imports, so no second local copy is made. 0.4.1: cursor-agent observed cursor's native-local-plugin install and vscode-insiders observes the Copilot marketplace install through the nativeOwnerHost alias, so each owner installs once for its surface. kilo, mimo-code and qwen receive only the dispatch skill as a host-local junction under ~/.kilocode/skills, ~/.mimocode/skills and ~/.qwen/skills (native skill projection, not an ah-* plugin; installed by Sync-Plugins through Install-WarpSkills.ps1). The callable set is Invoke-CodingAgent.ps1 -List, not this host list. GUI and unverified hosts stay refused inside the script.",
+      "hostMappingsNote": "2026-11-10: packaging upgraded to the media-studio pattern -- root plugin.json is the version authority, with .claude-plugin, .codex-plugin, .cursor-plugin, .devin-plugin and .antigravity-plugin projections plus an empty .mcp.json. Native plugin install on claude and codex (the primary orchestrators, through the agenthub marketplace), native local plugin on cursor, devin, factory, antigravity and amp, extension junction on cline; the shared loose skill library is disabled; other mapped surfaces require an explicitly supported host-local route or remain blocked. 2026-11-17: cursor and cursor-agent observe Claude's marketplace install, which Cursor imports, so no second local copy is made. 2026-12-01: Cursor's Claude import is off (owner direction), so cursor owns a native install from the agenthub Cursor marketplace (.cursor-plugin/marketplace.json, registered with cursor-agent plugin marketplace add) and cursor-agent observes that account-synced install through nativeOwnerHost cursor. 0.4.1: cursor-agent observed cursor's native-local-plugin install and vscode-insiders observes the Copilot marketplace install through the nativeOwnerHost alias, so each owner installs once for its surface. kilo, mimo-code and qwen receive only the dispatch skill as a host-local junction under ~/.kilocode/skills, ~/.mimocode/skills and ~/.qwen/skills (native skill projection, not an ah-* plugin; installed by Sync-Plugins through Install-WarpSkills.ps1). The callable set is Invoke-CodingAgent.ps1 -List, not this host list. GUI and unverified hosts stay refused inside the script.",
       "dependencies": {
         "requires": [],
         "recommends": [],
@@ -1162,7 +1157,6 @@
         {
           "hostId": "cursor",
           "deploymentStatus": "native-plugin-installed",
-          "nativeOwnerHost": "claude",
           "components": [
             "skills",
             "mcp"
@@ -1292,7 +1286,6 @@
         {
           "hostId": "cursor",
           "deploymentStatus": "native-plugin-installed",
-          "nativeOwnerHost": "claude",
           "components": [
             "skills"
           ]
@@ -1390,5 +1383,5 @@
     }
   ],
   "lastValidatedAt": "2026-08-26T00:00:00Z",
-  "lastCanonicalChangeAt": "2026-11-22T00:00:00Z"
+  "lastCanonicalChangeAt": "2026-12-01T00:00:00Z"
 }

@@ -130,6 +130,17 @@ function Test-PluginRollbackSource([string]$Candidate, [string]$OriginalSource, 
     return $record.contentHash -eq (Get-PluginSnapshotHash $full)
 }
 
+function Get-CursorCacheCopy([string]$Name, [string]$Marketplace) {
+    $base = Join-Path $UserProfile ".cursor/plugins/cache/$Marketplace/$Name"
+    $complete = @(Get-ChildItem -LiteralPath $base -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+        $marker = Get-Item -LiteralPath (Join-Path $_.FullName '.cache-complete') -Force -ErrorAction SilentlyContinue
+        if ($marker) { [pscustomobject]@{ path = $_.FullName; at = $marker.LastWriteTimeUtc } }
+    } | Sort-Object at -Descending)
+    if ($complete.Count) { return $complete[0].path }
+}
+
+$cursorInstallStep = 'Cursor has no headless plugin install (cursor-agent has only plugin marketplace add/list/update/remove). Install it once at user scope from Cursor Customize > Plugins, or /plugin in cursor-agent; the install is synced to the account and serves the IDE and Cursor Agent.'
+
 function Get-PluginObservation($Row, [switch]$Fresh) {
     $name = $Row.plugin
     $market = $Row.marketplace
@@ -168,7 +179,14 @@ function Get-PluginObservation($Row, [switch]$Fresh) {
                 return $copy
             }
         }
-        'cursor' { return Get-ManifestObservation (Join-Path $UserProfile ".cursor/plugins/local/$name") 'plugin.json' $name }
+        'cursor' {
+            if ($Row.route -eq 'native-local-plugin') { return Get-ManifestObservation (Join-Path $UserProfile ".cursor/plugins/local/$name") 'plugin.json' $name }
+            # Native marketplace install (owner direction 2026-12-01). Cursor keeps each installed
+            # plugin as a complete copy per indexed commit; the account-side install list itself is
+            # only in state.vscdb, which AgentHub never reads or writes.
+            $copy = Get-CursorCacheCopy $name $market
+            if ($copy) { return Get-ManifestObservation $copy '.cursor-plugin/plugin.json' $name }
+        }
         'amp' {
             $path = Join-Path $UserProfile ".config/amp/plugins/$name"
             $metadata = Read-Document (Join-Path $path '.source.json')
@@ -351,7 +369,13 @@ function Set-PluginStatus($Row, [switch]$Fresh) {
     }
     if ($observation.status -and $observation.status -ne 'current') { $Row.status = $observation.status; $Row.detail = $observation.detail; return }
     if ($observation.status -eq 'current' -and $observation.path -eq $Row.source) { $Row.status = 'current'; return }
-    if (-not $observation) { $Row.status = 'missing'; return }
+    if (-not $observation) {
+        $Row.status = 'missing'
+        if ($nativeHost -eq 'cursor' -and $Row.route -ne 'native-local-plugin') {
+            $Row.detail = "Not installed from the $($Row.marketplace) Cursor marketplace. $cursorInstallStep"
+        }
+        return
+    }
     if ($observation.version -ne $Row.expected -or ($observation.path -and -not (Test-SkillCopy $Row.source $observation.path $nativeHost))) {
         $Row.status = 'drift'
     } else { $Row.status = 'current' }
@@ -506,6 +530,7 @@ function Invoke-PluginInstall($Row) {
             else { Invoke-Client droid @('plugin','install',$qualified,'--scope','user') | Out-Null }
         }
         'cursor' {
+            if ($Row.route -ne 'native-local-plugin') { throw 'The Cursor marketplace route has no headless install.' }
             Invoke-Client pwsh @('-NoProfile','-File',(Join-Path $PSScriptRoot 'Install-CursorLocalPlugins.ps1'),'-Root',$root,'-PackagePaths',$source) | Out-Null
         }
         'amp' { Invoke-Client python @((Join-Path $PSScriptRoot 'Install-AmpPlugins.py'),$name) | Out-Null }
@@ -552,6 +577,29 @@ function Invoke-PluginInstall($Row) {
         }
         default { throw 'No supported installer for this host mapping.' }
     }
+}
+
+# Cursor marketplace rows: re-index the registered marketplace once per run so a
+# published version reaches Cursor, then re-observe. Registration itself belongs to
+# Sync-AgentHub -Apply (managedMarketplaces), and the plugin install is Cursor's.
+$cursorRefreshed = @{}
+function Update-CursorMarketplaceRow($Row) {
+    $market = $Row.marketplace
+    if (-not $cursorRefreshed.ContainsKey($market)) {
+        $cursorRefreshed[$market] = $null
+        $listed = @(Invoke-Client cursor-agent @('plugin','marketplace','list','--format','json') | ConvertFrom-Json)
+        if (-not @($listed | Where-Object name -EQ $market).Count) {
+            $cursorRefreshed[$market] = "The $market Cursor marketplace is not registered. Run scripts/Sync-AgentHub.ps1 -Apply, which runs cursor-agent plugin marketplace add."
+        } else {
+            Invoke-Client cursor-agent @('plugin','marketplace','update',$market) | Out-Null
+        }
+    }
+    Set-PluginStatus $Row -Fresh
+    if ($Row.status -notin 'missing','drift') { return }
+    $Row.detail = if ($cursorRefreshed[$market]) { $cursorRefreshed[$market] }
+        elseif ($Row.status -eq 'missing') { "Marketplace $market re-indexed. $cursorInstallStep" }
+        else { "Marketplace $market re-indexed; the installed copy is $($Row.observed). Update it from Cursor Customize > Plugins or reinstall it with /plugin in cursor-agent." }
+    $Row.status = 'blocked'
 }
 
 # Rollback follows the same owner rule as install: a failed change on a
@@ -611,11 +659,12 @@ function Get-PluginCleanup($Row) {
         if (-not $HostId -or $HostId -eq 'claude') {
             Get-AgentHubOldPluginVersions -HostId claude -Plugin $name -Root $base -ActivePath $Row.previousPath -Version $version -RegisteredPaths $refs -Manifest '.claude-plugin/plugin.json'
         }
-        if ($Row.host -in 'cursor','cursor-agent') {
-            $path = Join-Path $UserProfile ".cursor/plugins/local/$name"
-            if (Test-Path -LiteralPath $path) {
-                New-AgentHubPluginCleanup cursor $name 'cursor-import-duplicate' $path 'unmanaged' 'Verify that Cursor actually imported the Claude plugin before removing its local copy.'
-            }
+    }
+
+    if ($owner -eq 'cursor' -and $Row.host -eq 'cursor' -and $Row.route -ne 'native-local-plugin') {
+        $path = Join-Path $UserProfile ".cursor/plugins/local/$name"
+        if (Test-Path -LiteralPath $path) {
+            New-AgentHubPluginCleanup cursor $name 'cursor-local-duplicate' $path 'unmanaged' 'The marketplace install is current. Cursor keys plugins by marketplace and name, so this local copy lists every skill twice; remove it once nothing else owns it.'
         }
     }
 
@@ -811,6 +860,10 @@ if ($Apply) {
         # Rows sharing a native owner install once: before attempting, re-observe
         # fresh so a surface whose owner install just verified is skipped.
         if (-not (Test-PluginRowPending $row)) { continue }
+        if ((Get-RowNativeHost $row) -eq 'cursor' -and $row.route -ne 'native-local-plugin') {
+            try { Update-CursorMarketplaceRow $row } catch { $row.status = 'blocked'; $row.detail = "Cursor marketplace refresh failed: $($_.Exception.Message)" }
+            continue
+        }
         if ((Get-RowNativeHost $row) -eq 'vscode-insiders') {
             if (-not $row.detail) {
                 $row.detail = 'Register the package through chat.pluginLocations or its approved Copilot catalog.'
