@@ -583,15 +583,24 @@ function Invoke-PluginInstall($Row) {
 # published version reaches Cursor, then re-observe. Registration itself belongs to
 # Sync-AgentHub -Apply (managedMarketplaces), and the plugin install is Cursor's.
 $cursorRefreshed = @{}
+$cursorRefreshFailure = @{}
 function Update-CursorMarketplaceRow($Row) {
     $market = $Row.marketplace
+    # A failed list or update is cached as a failure, so every later row of the
+    # same marketplace fails with it instead of reporting a re-index that never ran.
+    if ($cursorRefreshFailure.ContainsKey($market)) { throw $cursorRefreshFailure[$market] }
     if (-not $cursorRefreshed.ContainsKey($market)) {
-        $cursorRefreshed[$market] = $null
-        $listed = @(Invoke-Client cursor-agent @('plugin','marketplace','list','--format','json') | ConvertFrom-Json)
-        if (-not @($listed | Where-Object name -EQ $market).Count) {
-            $cursorRefreshed[$market] = "The $market Cursor marketplace is not registered. Run scripts/Sync-AgentHub.ps1 -Apply, which runs cursor-agent plugin marketplace add."
-        } else {
-            Invoke-Client cursor-agent @('plugin','marketplace','update',$market) | Out-Null
+        try {
+            $listed = @(Invoke-Client cursor-agent @('plugin','marketplace','list','--format','json') | ConvertFrom-Json)
+            if (-not @($listed | Where-Object name -EQ $market).Count) {
+                $cursorRefreshed[$market] = "The $market Cursor marketplace is not registered. Run scripts/Sync-AgentHub.ps1 -Apply, which runs cursor-agent plugin marketplace add."
+            } else {
+                Invoke-Client cursor-agent @('plugin','marketplace','update',$market) | Out-Null
+                $cursorRefreshed[$market] = ''
+            }
+        } catch {
+            $cursorRefreshFailure[$market] = $_.Exception.Message
+            throw
         }
     }
     Set-PluginStatus $Row -Fresh

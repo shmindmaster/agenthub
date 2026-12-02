@@ -255,6 +255,27 @@ try {
     }
     if ($installs -ne 1) { throw "two rows sharing an owner triggered $installs installs" }
 
+    # --- A failed Cursor marketplace refresh fails every row of that marketplace;
+    # no later row reports a re-index that never ran, and the CLI runs once. ---
+    $function = $ast.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Update-CursorMarketplaceRow' }, $true) | Select-Object -First 1
+    Invoke-Expression $function.Extent.Text
+    $cursorRefreshed = @{}
+    $cursorRefreshFailure = @{}
+    $script:cursorCalls = 0
+    function Invoke-Client([string]$Command, [string[]]$Arguments) {
+        $script:cursorCalls++
+        if ($Arguments[2] -eq 'list') { return '[{"name":"agenthub"}]' }
+        throw 'synthetic update failure'
+    }
+    $script:ownerInstalled = $false
+    foreach ($n in 1, 2) {
+        $failRow = [pscustomobject]@{ host = 'cursor'; marketplace = 'agenthub'; status = 'missing'; detail = $null }
+        $threw = $null
+        try { Update-CursorMarketplaceRow $failRow } catch { $threw = $_.Exception.Message }
+        if ($threw -ne 'synthetic update failure') { throw "row $n of a failed marketplace refresh did not fail with the cached error: $threw / $($failRow.detail)" }
+    }
+    if ($script:cursorCalls -ne 2) { throw "a failed marketplace refresh re-ran the CLI: $($script:cursorCalls) calls" }
+
     # --- A Copilot plugin installed but disabled is reported blocked, never
     # current; wrong-marketplace handling is preserved. ---
     foreach ($name in 'Get-RowNativeHost','New-Observation','Get-PluginObservation','Get-ListedPlugin') {
