@@ -25,7 +25,8 @@ _PUBLIC_PACKAGES = {
     "ah-browser-workflows": "packages/browser-workflows",
     "ah-funding": "packages/funding",
 }
-_PRIVATE_PACKAGES = ("ah-sarosh", "ah-docwise")
+# Every overlay package with a root plugin.json is buildable as ah-<folder>, so a
+# private package added to the overlay needs no edit here.
 
 
 def _overlay_root():
@@ -57,13 +58,13 @@ def _package_paths():
     for name, rel in _PUBLIC_PACKAGES.items():
         packages[name] = (rel, rel)
     overlay = _overlay_root()
-    for name in _PRIVATE_PACKAGES:
-        folder = name[len("ah-"):]
-        canonical = f"overlays/personal/packages/{folder}"
-        if overlay:
-            read_path = os.path.join(overlay, "packages", folder)
-            packages[name] = (read_path, canonical)
-        # Absent overlay: omit the private plugin rather than crash the public build.
+    # Absent overlay: omit the private plugins rather than crash the public build.
+    overlay_packages = os.path.join(overlay, "packages") if overlay else ""
+    if overlay_packages and os.path.isdir(overlay_packages):
+        for folder in sorted(os.listdir(overlay_packages)):
+            read_path = os.path.join(overlay_packages, folder)
+            if os.path.isfile(os.path.join(read_path, "plugin.json")):
+                packages[f"ah-{folder}"] = (read_path, f"overlays/personal/packages/{folder}")
     return packages
 
 
