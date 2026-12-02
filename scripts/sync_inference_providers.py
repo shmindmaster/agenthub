@@ -282,6 +282,7 @@ def build_factory_entries(spec: dict[str, Any], repo: Path) -> list[dict[str, An
                 "apiKey": f"${{{prov['credentialEnv']}}}",
                 "provider": "generic-chat-completion-api",
                 "maxOutputTokens": m["maxOutputTokens"],
+                "maxContextLimit": m["contextWindow"],
                 "extraArgs": {"model": m["id"]},
             }
         )
@@ -298,7 +299,11 @@ def sync_factory(spec: dict[str, Any], user_home: Path, _roaming: Path, repo: Pa
     existing = list(data.get("customModels") or [])
     existing_by_id = {e.get("model"): e for e in existing if isinstance(e, dict)}
     diffs = [mid for mid, entry in want_by_id.items() if existing_by_id.get(mid) != entry]
-    stale = [e for e in existing if isinstance(e, dict) and e.get("baseUrl") == spec["provider"]["baseUrl"] and e.get("model") not in want_by_id]
+    orig_model = data.get("model")
+    orig_session_model = (data.get("sessionDefaultSettings") or {}).get("model")
+    # Factory names a custom default as "custom:<model>"; never prune an entry a default still points at.
+    defaults = {str(d).removeprefix("custom:") for d in (orig_model, orig_session_model) if d}
+    stale = [e for e in existing if isinstance(e, dict) and e.get("baseUrl") == spec["provider"]["baseUrl"] and e.get("model") not in want_by_id and e.get("model") not in defaults]
     if stale:
         diffs.extend(str(e.get("model")) for e in stale)
     if not diffs:
@@ -306,11 +311,10 @@ def sync_factory(spec: dict[str, Any], user_home: Path, _roaming: Path, repo: Pa
     state = "missing" if all(mid not in existing_by_id for mid in want_by_id) else "drift"
     if not apply:
         return {"host": "factory", "status": state, "path": str(path), "diffModels": diffs}
-    orig_model = data.get("model")
-    merged = [e for e in existing if not (isinstance(e, dict) and (e.get("model") in want_by_id or (e in stale and e.get("model") != orig_model)))]
+    merged = [e for e in existing if not (isinstance(e, dict) and (e.get("model") in want_by_id or e in stale))]
     merged.extend(want_entries)
     data["customModels"] = merged
-    if data.get("model") != orig_model:
+    if data.get("model") != orig_model or (data.get("sessionDefaultSettings") or {}).get("model") != orig_session_model:
         raise RuntimeError("factory invariant violation: default model changed")
     write_json(path, data)
     load_json(path)

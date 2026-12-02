@@ -603,7 +603,7 @@ try {
     } | ConvertTo-Json -Depth 10))
 
     [IO.File]::WriteAllText("$fakeHome/.codex/config.toml", "forced_login_method = `"chatgpt`"`nmodel = `"gpt-6.2-sol`"`n")
-    [IO.File]::WriteAllText("$fakeHome/.factory/settings.json", (@{ model = $null; customModels = @(@{ model = 'glm-5.4-zai'; baseUrl = 'https://example.invalid/v1' }) } | ConvertTo-Json -Depth 10))
+    [IO.File]::WriteAllText("$fakeHome/.factory/settings.json", (@{ model = $null; sessionDefaultSettings = @{ model = 'custom:old-gateway-default' }; customModels = @(@{ model = 'glm-5.4-zai'; baseUrl = 'https://example.invalid/v1' }, @{ model = 'old-gateway-default'; baseUrl = 'https://inference.shtrial.com/v1' }, @{ model = 'old-gateway-unused'; baseUrl = 'https://inference.shtrial.com/v1' }) } | ConvertTo-Json -Depth 10))
     [IO.File]::WriteAllText("$fakeHome/.grok/config.toml", "[models]`ndefault = `"grok-4`"`n`n[model.daytona-specialist]`nmodel = `"qwen3.8-27b-unc-q8`"`nname = `"Old Daytona Specialist`"`n")
     [IO.File]::WriteAllText("$fakeRoaming/Code - Insiders/User/chatLanguageModels.json", (@(@{ name = 'Copilot'; vendor = 'copilot' }, @{ name = 'Daytona H200'; vendor = 'customendpoint'; models = @() }) | ConvertTo-Json -Depth 10))
     [IO.File]::WriteAllText("$fakeHome/.config/kilo/kilo.jsonc", (@{ model = 'mimo/mimo-v2.6-pro'; provider = @{ mimo = @{ name = 'MiMo' } } } | ConvertTo-Json -Depth 10))
@@ -640,6 +640,15 @@ try {
         foreach ($p in @('inkling-mini-uncensored')) {
             Assert-True (Test-Path -LiteralPath "$fakeHome/.codex/$p.config.toml") "Missing standalone Codex profile $p.config.toml"
         }
+
+        $fa = Get-Content "$fakeHome/.factory/settings.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+        $faIds = @($fa.customModels | ForEach-Object model)
+        Assert-True ($fa.sessionDefaultSettings.model -eq 'custom:old-gateway-default') 'Factory session default changed'
+        Assert-True ($faIds -contains 'old-gateway-default') 'Factory gateway entry still named by the custom: default must be kept'
+        Assert-True ($faIds -notcontains 'old-gateway-unused') 'Stale Factory gateway entry must be pruned'
+        Assert-True ($faIds -contains 'glm-5.4-zai') 'Factory entry for another endpoint must be preserved'
+        $faInk = @($fa.customModels | Where-Object { $_.model -eq 'inkling-mini-uncensored' })
+        Assert-True ($faInk.Count -eq 1 -and $faInk[0].maxContextLimit -eq 262144) 'Factory Inkling entry must carry maxContextLimit'
 
         $cl = Get-Content "$fakeHome/.cline/data/settings/providers.json" -Raw -Encoding UTF8 | ConvertFrom-Json
         Assert-True ($cl.lastUsedProvider -eq 'cline') 'Cline lastUsedProvider changed'
