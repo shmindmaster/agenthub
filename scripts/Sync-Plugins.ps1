@@ -543,6 +543,11 @@ function Invoke-PluginInstall($Row) {
         'antigravity' {
             if ($name -eq 'ah-product') {
                 Invoke-Client pwsh @('-NoProfile','-File',(Join-Path $PSScriptRoot 'Install-AntigravityProductPlugin.ps1')) | Out-Null
+            } elseif (-not (Test-Path -LiteralPath (Join-Path $source '.antigravity-plugin/plugin.json'))) {
+                # Without an Antigravity manifest the stripped projection fails strict validation,
+                # and agy converts the full Claude-format package itself (MCP servers included).
+                if ($present) { Invoke-Client agy @('plugin','uninstall',$name) | Out-Null }
+                Invoke-Client agy @('plugin','install',$source) | Out-Null
             } else {
                 # Strict validation rejects other hosts' root manifest and MCP files, so install
                 # a projection of the tracked package without them.
@@ -551,7 +556,9 @@ function Invoke-PluginInstall($Row) {
                     $files = if ($source.Replace('\','/') -match '/(overlays/personal|agenthub-private)/') {
                         @(Get-AgentHubFilesystemRelativeFiles -Path $source)
                     } else { @(Get-AgentHubGitTrackedRelativeFiles -Path $source) }
-                    foreach ($relative in $files | Where-Object { $_ -notin 'plugin.json','mcp.json','.mcp.json' }) {
+                    # agy reads hooks only from a root hooks.json; a nested hooks/hooks.json is never
+                    # loaded and only adds a strict-mode warning, so the projection leaves it out.
+                    foreach ($relative in $files | Where-Object { $_.Replace([char]92,'/') -notin 'plugin.json','mcp.json','.mcp.json','hooks/hooks.json' }) {
                         $target = Join-Path $projection $relative
                         [void][IO.Directory]::CreateDirectory((Split-Path -Parent $target))
                         Copy-Item -LiteralPath (Join-Path $source $relative) -Destination $target
