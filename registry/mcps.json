@@ -265,6 +265,35 @@
   ],
   "mcpServers": [
     {
+      "id": "docwise-remote",
+      "name": "Docwise hosted MCP (plugin-gated, bearer from DOCWISE_MCP_TOKEN)",
+      "scope": "on-demand-desktop",
+      "transport": "http",
+      "activationMode": "shared-remote",
+      "url": "https://docwise.mahumtech.com/mcp",
+      "credentialPolicy": "bearer-env-var-only; the token is read from the DOCWISE_MCP_TOKEN user environment variable at connect time and is never written to any config, package or registry file. Without the variable the endpoint answers 401.",
+      "protocol": {
+        "revision": null,
+        "verifiedOn": "2026-12-02",
+        "verification": "Not probed with a token: the endpoint returns 401 without a bearer, so the revision cannot be established non-interactively. Deliberately left null rather than assumed."
+      },
+      "owner": {
+        "type": "capability",
+        "id": "docwise"
+      },
+      "hosts": [
+        "claude",
+        "codex",
+        "factory"
+      ],
+      "pluginOwnersByHost": {
+        "claude": "ah-docwise@sarosh-private",
+        "codex": "ah-docwise@sarosh-private",
+        "factory": "ah-docwise@sarosh-private"
+      },
+      "notes": "Plugin-gated: delivered only by the private ah-docwise package (overlay), which the public tree cannot see, so tests report it as an overlay-owned row. Wired where the host documents environment expansion in a plugin-carried remote header: Claude Code and Droid (headers with a braced variable) and Codex (bearer_token_env_var in mcp.codex.json). Not wired, with the reason: Copilot CLI passes plugin header values literally; Antigravity, Cursor, Devin, Amp, OpenCode, VS Code Insiders, Kilo, MiMo and Qwen do not document environment expansion for a plugin-carried header. The local stdio docwise mcp stays per project."
+    },
+    {
       "id": "linkedin",
       "name": "LinkedIn MCP (mcp-server-linkedin, plugin-gated)",
       "scope": "on-demand-desktop",
