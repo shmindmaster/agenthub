@@ -631,6 +631,7 @@ try {
         $oc = Get-Content "$fakeHome/.config/opencode/opencode.json" -Raw -Encoding UTF8 | ConvertFrom-Json
         Assert-True ($oc.model -eq 'zai-glm-plan/glm-5.4') 'OpenCode default model changed'
         Assert-True ($oc.small_model -eq 'zai-glm-plan/glm-5.4-flash') 'OpenCode small_model changed'
+        Assert-True ($oc.providers.'agenthub-daytona'.settings.headerTimeout -eq 420000) 'OpenCode SHTrial header timeout must survive fleet sync'
         $im = $oc.providers.'agenthub-daytona'.models.'inkling-mini-uncensored'
         Assert-True ($null -ne $im -and $im.limit.context -eq 262144 -and $im.limit.output -eq 32768 -and (-not $im.disabled)) 'Inkling context/output/disabled mismatch'
         Assert-True (@($oc.providers.'agenthub-daytona'.models.PSObject.Properties).Count -eq 1) 'OpenCode must expose exactly one SHTrial model'

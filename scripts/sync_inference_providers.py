@@ -170,6 +170,7 @@ def build_opencode_provider(spec: dict[str, Any], user_home: Path | None = None)
         "settings": {
             "apiKey": api_key_ref,
             "baseURL": prov["baseUrl"],
+            "headerTimeout": spec["hosts"]["opencode"]["headerTimeoutMs"],
         },
         "models": models,
     }
