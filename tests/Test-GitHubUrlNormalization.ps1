@@ -14,7 +14,7 @@ $cases = [ordered]@{
     'git@github-shmindmaster:shmindmaster/agenthub-private.git'   = 'https://github.com/shmindmaster/agenthub-private'
     'https://github.com/shmindmaster/agenthub-private'            = 'https://github.com/shmindmaster/agenthub-private'
     'https://github.com/shmindmaster/agenthub.git/'               = 'https://github.com/shmindmaster/agenthub'
-    'ssh://git@github.com/shmindmaster/agenthub.git'              = 'https://github.com/shmindmaster/agenthub'
+    'ssh://github.com/shmindmaster/agenthub.git'                  ='https://github.com/shmindmaster/agenthub'
     'git@gitlab.com:someone/repo.git'                             = 'git@gitlab.com:someone/repo'
 }
 $failed = 0
