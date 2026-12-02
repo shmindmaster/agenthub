@@ -7,6 +7,7 @@ import pathlib
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 import content_control
 import governed_deepgram as adapter
@@ -188,6 +189,28 @@ class AbandonUnknownTests(unittest.TestCase):
         self.assertFalse(old.exists())
         moved = list(old.parent.glob("abandoned-*"))
         self.assertEqual(len(moved), 1)
+
+    def test_failed_evidence_move_keeps_every_row_fenced(self):
+        plans, pairs = self.stuck(2)
+        old = self.ledger.root / "response-evidence" / self.namespace / plans[1]["cache_key"]
+        before = (old / "diagnostic.json").read_bytes()
+        real_rename = os.rename
+        def fail_second(source, target):
+            if pathlib.Path(source) == old:
+                raise OSError("simulated rename failure")
+            return real_rename(source, target)
+        with mock.patch.object(self.runtime.os, "rename", side_effect=fail_second):
+            with self.assertRaisesRegex(OSError, "simulated rename failure"):
+                self.abandon(pairs, plans)
+        self.assertEqual({self.ledger.lookup(*pair)["state"] for pair in pairs}, {"unknown"})
+        self.assertEqual((old / "diagnostic.json").read_bytes(), before)
+        # Evidence moved before a rollback stays safe, even through a retry.
+        self.assertEqual(len(list(old.parent.glob("abandoned-*"))), 1)
+        with self.assertRaisesRegex(RuntimeError, "no repeat purchase"):
+            adapter._generate(self.ledger, plans[1], "synthetic-test", "fake",
+                              lambda *a: self.fail("unknown repurchased"))
+        self.abandon(pairs, plans)
+        self.assertEqual(len(list(old.parent.glob("abandoned-*"))), 2)
 
     def run_cli(self, *args):
         out, err = io.StringIO(), io.StringIO()

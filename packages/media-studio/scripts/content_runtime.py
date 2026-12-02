@@ -810,16 +810,17 @@ class Ledger:
                 moves.append({"namespace": row["namespace"], "key": row["key"], "new_key": tombstone,
                               "reserved": row["actual"] if row["actual"] is not None else row["maximum"]})
                 if not dry_run:
+                    # Move evidence while the write lock still fences a fresh claim.
+                    old = self.root / "response-evidence" / row["namespace"] / row["key"]
+                    target = old.with_name(tombstone)
+                    if any(linked_path(path) for path in (old, *old.parents)) or os.path.lexists(target):
+                        raise RuntimeError("Cannot safely preserve response evidence")
+                    if os.path.lexists(old):
+                        if not old.is_dir():
+                            raise RuntimeError("Cannot safely preserve response evidence")
+                        os.rename(old, target)
                     con.execute("UPDATE requests SET state='abandoned',key=?,acceptance=? WHERE namespace=? AND key=? AND state='unknown'",
                                 (tombstone, record, row["namespace"], row["key"]))
-        if not dry_run:
-            for move in moves:  # Keep forensic evidence from being overwritten by the fresh attempt.
-                old = self.root / "response-evidence" / move["namespace"] / move["key"]
-                try:
-                    if old.is_dir() and not linked_path(old):
-                        os.replace(old, old.with_name(move["new_key"]))
-                except OSError:
-                    pass
         return {"dry_run": bool(dry_run), "total_reserved": total, "abandoned": moves}
 
     def freeze(self, bucket):
