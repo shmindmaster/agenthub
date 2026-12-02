@@ -5,7 +5,7 @@ $ErrorActionPreference = 'Stop'
 $profileHome = Join-Path $env:LOCALAPPDATA 'AgentHub\codex-inkling'
 $configPath = Join-Path $profileHome 'config.toml'
 $expectedConfig = @'
-model = "inkling-mini"
+model = "inkling-mini-uncensored"
 model_reasoning_effort = "medium"
 model_provider = "agenthub-inkling"
 

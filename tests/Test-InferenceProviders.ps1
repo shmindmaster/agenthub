@@ -24,13 +24,9 @@ Assert-True ($spec.provider.baseUrl -eq 'https://inference.shtrial.com/v1') 'bas
 Assert-True (-not $spec.provider.default) 'provider.default must be false'
 Assert-True ($spec.provider.preserveExistingDefaults) 'preserveExistingDefaults must be true'
 $aliases = @($spec.models | ForEach-Object id)
-$plannedInkling = @($spec.plannedModels | Where-Object { $_.id -eq 'inkling-mini' })
-Assert-True ($plannedInkling.Count -eq 1 -and $plannedInkling[0].status -eq 'planned' -and $plannedInkling[0].serving.deferred) 'AWS Inkling must remain planned until gateway verification'
-Assert-True ($plannedInkling[0].baseUrl -eq $spec.provider.baseUrl -and $plannedInkling[0].serving.weights -eq 'thinkingmachines/Inkling-2-Mini') 'planned Inkling must use the stable gateway and official checkpoint'
-Assert-True (@($spec.models | Where-Object { $_.id -eq 'inkling-mini' }).Count -eq 0) 'planned Inkling must not enter active model rollout'
-foreach ($expected in @('qwen3.8-27b-unc-q8', 'inkling2-min-26b-unc-q8-128k')) {
-    Assert-True ($aliases -contains $expected) "Missing canonical alias $expected"
-}
+Assert-True ($aliases.Count -eq 1 -and $aliases[0] -eq 'inkling-mini-uncensored') 'Only the current Inkling model may be selectable'
+Assert-True ($spec.provider.displayName -eq 'SHTrial Private Inference' -and $spec.models[0].displayName -eq 'Inkling 2 Mini Uncensored') 'Provider or model display name mismatch'
+Assert-True (@($spec.plannedModels).Count -eq 0) 'Obsolete planned model aliases must not reappear'
 
 $catalog = Get-Content -LiteralPath $catalogPath -Raw -Encoding UTF8 | ConvertFrom-Json
 Assert-True ($catalog.policy.maxGpuInstancesTotal -eq 2) 'maxGpuInstancesTotal must be 2'
@@ -607,7 +603,7 @@ try {
     } | ConvertTo-Json -Depth 10))
 
     [IO.File]::WriteAllText("$fakeHome/.codex/config.toml", "forced_login_method = `"chatgpt`"`nmodel = `"gpt-6.2-sol`"`n")
-    [IO.File]::WriteAllText("$fakeHome/.factory/settings.json", (@{ model = $null; customModels = @(@{ model = 'glm-5.4-zai'; baseUrl = 'https://example.invalid/v1' }) } | ConvertTo-Json -Depth 10))
+    [IO.File]::WriteAllText("$fakeHome/.factory/settings.json", (@{ model = $null; sessionDefaultSettings = @{ model = 'custom:old-gateway-default' }; customModels = @(@{ model = 'glm-5.4-zai'; baseUrl = 'https://example.invalid/v1' }, @{ model = 'old-gateway-default'; baseUrl = 'https://inference.shtrial.com/v1' }, @{ model = 'old-gateway-unused'; baseUrl = 'https://inference.shtrial.com/v1' }) } | ConvertTo-Json -Depth 10))
     [IO.File]::WriteAllText("$fakeHome/.grok/config.toml", "[models]`ndefault = `"grok-4`"`n`n[model.daytona-specialist]`nmodel = `"qwen3.8-27b-unc-q8`"`nname = `"Old Daytona Specialist`"`n")
     [IO.File]::WriteAllText("$fakeRoaming/Code - Insiders/User/chatLanguageModels.json", (@(@{ name = 'Copilot'; vendor = 'copilot' }, @{ name = 'Daytona H200'; vendor = 'customendpoint'; models = @() }) | ConvertTo-Json -Depth 10))
     [IO.File]::WriteAllText("$fakeHome/.config/kilo/kilo.jsonc", (@{ model = 'mimo/mimo-v2.6-pro'; provider = @{ mimo = @{ name = 'MiMo' } } } | ConvertTo-Json -Depth 10))
@@ -635,16 +631,24 @@ try {
         $oc = Get-Content "$fakeHome/.config/opencode/opencode.json" -Raw -Encoding UTF8 | ConvertFrom-Json
         Assert-True ($oc.model -eq 'zai-glm-plan/glm-5.4') 'OpenCode default model changed'
         Assert-True ($oc.small_model -eq 'zai-glm-plan/glm-5.4-flash') 'OpenCode small_model changed'
-        $qm = $oc.providers.'agenthub-daytona'.models.'qwen3.8-27b-unc-q8'
-        Assert-True ($null -ne $qm -and $qm.limit.context -eq 262144 -and $qm.limit.output -eq 32768 -and (-not $qm.disabled)) 'Qwen context/output/disabled mismatch'
-        $im = $oc.providers.'agenthub-daytona'.models.'inkling2-min-26b-unc-q8-128k'
-        Assert-True ($null -ne $im -and $im.limit.context -eq 131072 -and $im.limit.output -eq 32768 -and $im.disabled) 'Inkling context/output/disabled mismatch'
+        $im = $oc.providers.'agenthub-daytona'.models.'inkling-mini-uncensored'
+        Assert-True ($null -ne $im -and $im.limit.context -eq 262144 -and $im.limit.output -eq 32768 -and (-not $im.disabled)) 'Inkling context/output/disabled mismatch'
+        Assert-True (@($oc.providers.'agenthub-daytona'.models.PSObject.Properties).Count -eq 1) 'OpenCode must expose exactly one SHTrial model'
 
         $codexCfg = Get-Content "$fakeHome/.codex/config.toml" -Raw -Encoding UTF8
         Assert-True ($codexCfg -notmatch '\[profiles\.daytona-') 'Codex config.toml must not contain inline [profiles.daytona-*]'
-        foreach ($p in @('qwen3.8-27b-unc-q8', 'inkling2-min-26b-unc-q8-128k')) {
+        foreach ($p in @('inkling-mini-uncensored')) {
             Assert-True (Test-Path -LiteralPath "$fakeHome/.codex/$p.config.toml") "Missing standalone Codex profile $p.config.toml"
         }
+
+        $fa = Get-Content "$fakeHome/.factory/settings.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+        $faIds = @($fa.customModels | ForEach-Object model)
+        Assert-True ($fa.sessionDefaultSettings.model -eq 'custom:old-gateway-default') 'Factory session default changed'
+        Assert-True ($faIds -contains 'old-gateway-default') 'Factory gateway entry still named by the custom: default must be kept'
+        Assert-True ($faIds -notcontains 'old-gateway-unused') 'Stale Factory gateway entry must be pruned'
+        Assert-True ($faIds -contains 'glm-5.4-zai') 'Factory entry for another endpoint must be preserved'
+        $faInk = @($fa.customModels | Where-Object { $_.model -eq 'inkling-mini-uncensored' })
+        Assert-True ($faInk.Count -eq 1 -and $faInk[0].maxContextLimit -eq 262144) 'Factory Inkling entry must carry maxContextLimit'
 
         $cl = Get-Content "$fakeHome/.cline/data/settings/providers.json" -Raw -Encoding UTF8 | ConvertFrom-Json
         Assert-True ($cl.lastUsedProvider -eq 'cline') 'Cline lastUsedProvider changed'
@@ -653,7 +657,7 @@ try {
 
         $grokCfg = Get-Content "$fakeHome/.grok/config.toml" -Raw -Encoding UTF8
         Assert-True ($grokCfg -notmatch '\[model\.daytona-specialist\]') 'Legacy Grok [model.daytona-specialist] must be pruned'
-        Assert-True ($grokCfg -match 'Qwen 3\.8 27B \(MXFP4\)') 'Grok display names must include the model label the registry actually serves'
+        Assert-True ($grokCfg -match 'Inkling 2 Mini Uncensored') 'Grok display names must include the model label the registry actually serves'
 
         $vscCfg = Get-Content "$fakeRoaming/Code - Insiders/User/chatLanguageModels.json" -Raw -Encoding UTF8 | ConvertFrom-Json
         Assert-True (@($vscCfg | Where-Object { $_.name -eq 'Daytona H200' }).Count -eq 0) 'Legacy VS Code Daytona H200 group must be pruned'

@@ -178,7 +178,12 @@ async function main() {
     const dirty = run('git', ['status', '--porcelain', '--', ...sourcePaths], root);
     if (dirty) throw new Error('Apply requires committed marketplace sources.');
   }
-  const markets = [...roots.map((root) => localMarketplace(root, base, disabled)), parallel];
+  const suppressed = new Set(json(join(values.root, 'registry', 'capabilities.json')).fleetSuppressedCapabilities ?? []);
+  const markets = [...roots.map((root) => {
+    const market = localMarketplace(root, base, disabled);
+    market.plugins = market.plugins.filter((plugin) => !suppressed.has(plugin.capability));
+    return market;
+  }), parallel];
   if (new Set(markets.map(({ name }) => name)).size !== markets.length) throw new Error('AutoClaw marketplace names must be distinct.');
   const result = await syncAutoClawPlugins(runtime, markets, base, values);
   if (values.json) console.log(JSON.stringify(result, null, 2));

@@ -28,4 +28,4 @@ AgentHub stages tracked files under its local runtime directory and uses ZCode t
 
 Same-channel app update verification, desktop UI acceptance, and an authenticated tool invocation from an AutoClaw conversation remain open. To check the official update channel in the app, use Settings → About. [AutoClaw installation and updates](https://autoclaw.z.ai/en/docs/getting-started/install/)
 
-AutoClaw mirrors its account-owned `autoglm-browser-agent` into the shared Windows skills directory. AgentHub recognizes the mirror when the skill document and signed service match the vendor account copy. The app reconciles that mirror on startup. Keep the account-owned skill intact and investigate any content mismatch before pruning.
+AutoClaw may mirror its account-owned `autoglm-browser-agent` into the shared Windows skills directory on startup. The owner removed AutoGLM from all coding agents on 2026-12-01. Remove the account runtime copy as well as the shared mirror to prevent the vendor app from recreating it.

@@ -463,6 +463,7 @@ if ($nativeMarketplace) {
 }
 
 $rows = foreach ($cap in Get-AgentHubEffectiveCapabilities -CapabilitiesDocument $capabilities -OverlayRoot $overlay) {
+    if ($cap.id -in @($capabilities.fleetSuppressedCapabilities)) { continue }
     $source = Resolve-AgentHubPackageRoot -RepositoryRoot $root -Capability $cap -OverlayRoot $overlay
     $manifest = Read-Document (Join-Path $source 'plugin.json')
     if (-not $manifest) { continue }
