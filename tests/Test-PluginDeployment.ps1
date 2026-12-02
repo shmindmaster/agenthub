@@ -276,6 +276,26 @@ try {
     }
     if ($script:cursorCalls -ne 2) { throw "a failed marketplace refresh re-ran the CLI: $($script:cursorCalls) calls" }
 
+    # --- Cursor pins a marketplace to a commit and update only re-indexes the pin:
+    # a pin behind the remote HEAD is re-registered, a current pin is re-indexed. ---
+    $pinned = 'a' * 40
+    foreach ($case in @(@{ Head = ('b' * 40); Expect = 'remove,add' }, @{ Head = $pinned; Expect = 'update' })) {
+        $cursorRefreshed = @{}
+        $cursorRefreshFailure = @{}
+        $script:mutations = @()
+        $script:remoteHead = $case.Head
+        function Invoke-Client([string]$Command, [string[]]$Arguments) {
+            if ($Command -eq 'git') { return "$($script:remoteHead)`tHEAD" }
+            if ($Arguments[2] -eq 'list') { return ('[{"name":"agenthub","gitUrl":"https://github.com/o/agenthub","gitRef":"' + $pinned + '"}]') }
+            $script:mutations += $Arguments[2]
+            if ($Arguments[2] -eq 'add' -and $Arguments[3] -ne 'https://github.com/o/agenthub') { throw "re-registered the wrong URL: $($Arguments[3])" }
+        }
+        $row = [pscustomobject]@{ host = 'cursor'; marketplace = 'agenthub'; status = 'current'; detail = $null }
+        function Set-PluginStatus($Row, [switch]$Fresh) { }
+        Update-CursorMarketplaceRow $row
+        if (($script:mutations -join ',') -ne $case.Expect) { throw "marketplace refresh with remote HEAD $($case.Head.Substring(0,4)) ran '$($script:mutations -join ',')', expected '$($case.Expect)'" }
+    }
+
     # --- A Copilot plugin installed but disabled is reported blocked, never
     # current; wrong-marketplace handling is preserved. ---
     foreach ($name in 'Get-RowNativeHost','New-Observation','Get-PluginObservation','Get-ListedPlugin') {
