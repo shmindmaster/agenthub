@@ -543,6 +543,11 @@ function Invoke-PluginInstall($Row) {
         'antigravity' {
             if ($name -eq 'ah-product') {
                 Invoke-Client pwsh @('-NoProfile','-File',(Join-Path $PSScriptRoot 'Install-AntigravityProductPlugin.ps1')) | Out-Null
+            } elseif (-not (Test-Path -LiteralPath (Join-Path $source '.antigravity-plugin/plugin.json'))) {
+                # Without an Antigravity manifest the stripped projection fails strict validation,
+                # and agy converts the full Claude-format package itself (MCP servers included).
+                if ($present) { Invoke-Client agy @('plugin','uninstall',$name) | Out-Null }
+                Invoke-Client agy @('plugin','install',$source) | Out-Null
             } else {
                 # Strict validation rejects other hosts' root manifest and MCP files, so install
                 # a projection of the tracked package without them.
