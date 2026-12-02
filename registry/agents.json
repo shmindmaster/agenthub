@@ -58,7 +58,7 @@
       "id": "grokbot",
       "fleetRole": "inventory-only",
       "name": "Grok Bot Desktop",
-      "version": "1.2.3",
+      "version": "1.6.0",
       "versionProbe": "file-version",
       "versionProbeNote": "Read Windows executable metadata without launching the app.",
       "executable": "{userHome}/AppData/Local/Programs/Grok Bot/Grok Bot.exe",
@@ -67,8 +67,8 @@
       },
       "supportedCapabilities": ["mcp", "plugins"],
       "status": "inventory-only",
-      "versionObserved": "Version 1.2.3 is recorded for Windows inventory. Release currency and account connector discovery are separate checks.",
-      "notes": "SH-5032. Distinct from Grok Build. The Apps catalog and custom HTTPS connector are documented at https://docs.x.ai/grok-bot/computer-and-apps. Custom connector approval and OAuth run in the app account. No verified AgentHub deployment or dispatch route."
+      "versionObserved": "2026-12-01: PE FileVersion 1.6.0 (was 1.2.3). Release currency and account connector discovery are separate checks.",
+      "notes": "CORE-207 (successor to SH-5032). Distinct from Grok Build. Docs: https://docs.grok.com/grok-bot/mcp and /computer-and-apps. Install routes are account-side only: Connect apps > Add a custom connector (Remote HTTPS or Command on the cloud computer), asking a Bot in chat, or tinkabot; private skills are saved from chat; no CLI, API, config file or plugin-package import exists, and custom connectors have no deep link. 2026-12-01 local check: settings.json lists 0 mcpBoxServers, a local-exec daemon runs on this PC, and localToolPermission is always (local tool calls are not prompted). No verified AgentHub deployment or dispatch route."
     },
     {
       "id": "manus",
