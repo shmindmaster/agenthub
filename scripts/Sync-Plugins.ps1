@@ -556,7 +556,9 @@ function Invoke-PluginInstall($Row) {
                     $files = if ($source.Replace('\','/') -match '/(overlays/personal|agenthub-private)/') {
                         @(Get-AgentHubFilesystemRelativeFiles -Path $source)
                     } else { @(Get-AgentHubGitTrackedRelativeFiles -Path $source) }
-                    foreach ($relative in $files | Where-Object { $_ -notin 'plugin.json','mcp.json','.mcp.json' }) {
+                    # agy reads hooks only from a root hooks.json; a nested hooks/hooks.json is never
+                    # loaded and only adds a strict-mode warning, so the projection leaves it out.
+                    foreach ($relative in $files | Where-Object { $_.Replace([char]92,'/') -notin 'plugin.json','mcp.json','.mcp.json','hooks/hooks.json' }) {
                         $target = Join-Path $projection $relative
                         [void][IO.Directory]::CreateDirectory((Split-Path -Parent $target))
                         Copy-Item -LiteralPath (Join-Path $source $relative) -Destination $target
