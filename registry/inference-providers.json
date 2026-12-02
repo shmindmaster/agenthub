@@ -62,6 +62,7 @@
       "integration": "native-merge",
       "configPath": "{userHome}/.config/opencode/opencode.json",
       "schema": "opencode-v2-providers",
+      "headerTimeoutMs": 420000,
       "sharedWith": [
         "opencode-desktop"
       ],
