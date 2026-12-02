@@ -600,10 +600,23 @@ function Update-CursorMarketplaceRow($Row) {
     if (-not $cursorRefreshed.ContainsKey($market)) {
         try {
             $listed = @(Invoke-Client cursor-agent @('plugin','marketplace','list','--format','json') | ConvertFrom-Json)
-            if (-not @($listed | Where-Object name -EQ $market).Count) {
+            $entry = @($listed | Where-Object name -EQ $market) | Select-Object -First 1
+            if (-not $entry) {
                 $cursorRefreshed[$market] = "The $market Cursor marketplace is not registered. Run scripts/Sync-AgentHub.ps1 -Apply, which runs cursor-agent plugin marketplace add."
             } else {
-                Invoke-Client cursor-agent @('plugin','marketplace','update',$market) | Out-Null
+                # Cursor pins a marketplace to the commit it resolved when it was added, and
+                # update only re-indexes that pin. When the remote's HEAD has moved on,
+                # re-register it; installed plugins and their caches survive the remove.
+                $head = ''
+                if ($entry.gitUrl -and $entry.gitRef) {
+                    $head = ([string](Invoke-Client git @('ls-remote',[string]$entry.gitUrl,'HEAD')) -split '\s+')[0]
+                }
+                if ($head -match '^[0-9a-f]{40}$' -and $head -ne [string]$entry.gitRef) {
+                    Invoke-Client cursor-agent @('plugin','marketplace','remove',$market) | Out-Null
+                    Invoke-Client cursor-agent @('plugin','marketplace','add',[string]$entry.gitUrl) | Out-Null
+                } else {
+                    Invoke-Client cursor-agent @('plugin','marketplace','update',$market) | Out-Null
+                }
                 $cursorRefreshed[$market] = ''
             }
         } catch {
