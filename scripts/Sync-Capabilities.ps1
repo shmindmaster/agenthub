@@ -70,6 +70,7 @@ Use-AgentHubPlatformPaths -AgentsDocument $agentsDocument -Platform $requestedPl
 $script:skillPathBinding = New-AgentHubPathBindingContext -TargetUserProfile $UserProfile -InvokingUserProfile $realProfile -RegistryUserProfile (Get-AgentHubRecordedUserProfile $agentsDocument) -Platform $requestedPlatform
 $overlayRoot = Get-AgentHubOverlayRoot -RepositoryRoot $root -ReportPrimaryCheckout:(-not $QuietOverlayResolution)
 $capabilities.capabilities = @(Get-AgentHubEffectiveCapabilities -CapabilitiesDocument $capabilities -OverlayRoot $overlayRoot)
+$capabilities.capabilities = @($capabilities.capabilities | Where-Object { $_.id -notin @($capabilities.fleetSuppressedCapabilities) })
 
 # Inactive hosts are retained as inventory, not as deployment targets, matching
 # the -IncludeInactiveAgents switch Sync-AgentHub.ps1 already exposes for MCP so

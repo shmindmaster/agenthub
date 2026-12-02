@@ -16,7 +16,7 @@ try {
     Remove-Item Env:ANTHROPIC_API_KEY -ErrorAction SilentlyContinue
     $env:ANTHROPIC_AUTH_TOKEN = $key
     $env:CLAUDE_CODE_MAX_CONTEXT_TOKENS = '229376'
-    & claude --bare --model inkling-mini --effort medium @args
+    & claude --bare --model inkling-mini-uncensored --effort medium @args
     exit $LASTEXITCODE
 }
 finally {

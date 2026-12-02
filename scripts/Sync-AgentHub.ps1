@@ -175,6 +175,7 @@ if (-not $capReg)    { throw "Missing $CapabilitiesFile" }
 # Check before any host writes, including apply without -Validate.
 $retiredMcpKeys = @($mcpsReg.retiredMcpIds | Where-Object { $_ })
 $retiredMcpPackages = @($mcpsReg.retiredMcpPackages | Where-Object { $_ })
+$fleetSuppressedMcpKeys = @($mcpsReg.fleetSuppressedMcpIds | Where-Object { $_ })
 foreach ($server in @($mcpsReg.mcpServers)) {
     if ($server.id -in $retiredMcpKeys) { throw "Retired MCP id cannot be registered: $($server.id)" }
     $launch = @([string]$server.command) + @($server.args)
@@ -205,6 +206,7 @@ if ($capabilityCount -eq 0) {
 }
 $overlayRoot = Get-AgentHubOverlayRoot -RepositoryRoot $RegistryRoot -ReportPrimaryCheckout:(-not $QuietOverlayResolution)
 $capReg.capabilities = @(Get-AgentHubEffectiveCapabilities -CapabilitiesDocument $capReg -OverlayRoot $overlayRoot)
+$capReg.capabilities = @($capReg.capabilities | Where-Object { $_.id -notin @($capReg.fleetSuppressedCapabilities) })
 if (@($capReg.capabilities).Count -eq 0) {
     throw "Registry root '$RegistryRoot' resolved to zero effective capabilities after overlay filtering. Refusing to report success against an empty work set."
 }
@@ -2335,7 +2337,7 @@ $persistentExceptionServers = @($mcpsReg.mcpServers | Where-Object {
 $candidateServers = @(($scopedCandidateServers + $persistentExceptionServers) |
     Sort-Object -Property id -Unique | Where-Object {
         # The generic writers cannot reproduce native authentication helpers.
-        [string]$_.scope -ne 'owner-configured' -and (
+        $_.id -notin $fleetSuppressedMcpKeys -and [string]$_.scope -ne 'owner-configured' -and (
             [string]$_.activationMode -ne 'on-demand-local' -or
             (Resolve-McpAliasKey ([string]$_.id)) -in $persistedOnDemandLocalMcpKeys)
     })
@@ -2408,7 +2410,7 @@ foreach ($agent in $agentsToSync) {
     if ($agent.id -in $optInDisabledHosts) {
         $nonPersistedOnDemandLocalMcpKeys = @($nonPersistedOnDemandLocalMcpKeys | Where-Object { $_ -notin $optInDisabledLocalMcpKeys })
     }
-    $suppressedKeys = @($pluginOwnedKeys) + @($nonPersistedOnDemandLocalMcpKeys) + @($retiredMcpKeys)
+    $suppressedKeys = @($pluginOwnedKeys) + @($nonPersistedOnDemandLocalMcpKeys) + @($retiredMcpKeys) + @($fleetSuppressedMcpKeys)
     if ($gatewayPlan) { $suppressedKeys += @($gatewayPlan.managedKeys) }
     # A plugin-only host loses every registry entry the policy does not allow,
     # including one written by an older sync.

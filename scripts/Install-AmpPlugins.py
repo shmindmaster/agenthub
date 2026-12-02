@@ -165,7 +165,11 @@ def main():
     parser.add_argument("names", nargs="*", help="plugins to build; default is all")
     args = parser.parse_args()
     os.makedirs(args.target, exist_ok=True)
-    for name in args.names or list(PACKAGES):
+    registry_path = os.path.join(REPO, "registry", "capabilities.json")
+    with open(registry_path, encoding="utf-8-sig") as registry:
+        suppressed = set(json.load(registry).get("fleetSuppressedCapabilities", []))
+    default_packages = [name for name in PACKAGES if name.removeprefix("ah-") not in suppressed]
+    for name in args.names or default_packages:
         build(args.target, name, PACKAGES[name])
 
 

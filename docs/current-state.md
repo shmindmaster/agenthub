@@ -7,6 +7,7 @@ What is true of AgentHub now. Keep this page to one screen: replace a line when 
 - **Public core.** `github.com/shmindmaster/agenthub` is the only control-plane repository. Private packages and registry rows live in the overlay beside it, `agenthub-private`; core never imports the overlay.
 - **Packages.** `assemblyai`, `browser`, `coding-agent-dispatch`, `funding`, `media-studio`, `mobile-development`, `product`, `research`, `security`. Each version is in the package's `plugin.json`; `registry/capabilities.json` owns the list.
 - **Vendor first.** AgentHub ships a plugin only where no vendor marketplace provides one.
+- **Fleet removals.** AssemblyAI, Clerk, Descript, Sentry and Google Drive agent integrations are suppressed from fleet sync. AutoGLM is a retired fleet skill. Existing provider application code and credentials are outside this change.
 - **Plugins only.** `deployLooseSkills` is false, so no loose skills are copied to hosts. `activationPolicy.pluginOnly` in `registry/mcps.json` lists the only direct MCP entries each host may have.
 
 ## Hosts

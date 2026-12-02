@@ -2,7 +2,9 @@
   "schemaVersion": 2,
   "generatedAt": "2026-09-13",
   "deployLooseSkills": false,
+  "fleetSuppressedCapabilities": ["assemblyai"],
   "retiredFleetSkills": [
+    { "name": "autoglm-browser-agent", "retiredOn": "2026-12-01", "reason": "Owner removed AutoGLM from all coding agents." },
     {
       "name": "repocontext",
       "retiredOn": "2026-08-20",
@@ -1001,7 +1003,7 @@
       "managedSkillNames": [
         "dispatch"
       ],
-      "contentHash": "207E7A4470EF8F62FF479A68BEDA517870143474D319EF26BCDA4468076B2BB9",
+      "contentHash": "197BD868E1EC629782665807372E6A4F832075021F5F7640BA49654EB8A5CCCD",
       "hashBasis": "packages/coding-agent-dispatch",
       "status": "active-canonical",
       "hostMappings": [

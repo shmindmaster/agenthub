@@ -159,9 +159,8 @@ def build_opencode_provider(spec: dict[str, Any], user_home: Path | None = None)
             "disabled": bool((m.get("serving") or {}).get("deferred", False)),
             "body": {"reasoning_effort": default_effort},
             "variants": [
-                {"id": "fast", "body": {"chat_template_kwargs": {"enable_thinking": False}}},
-                {"id": "everyday", "body": {"reasoning_effort": default_effort}},
-                {"id": "deep", "body": {"reasoning_effort": "xhigh"}},
+                {"id": effort, "body": {"reasoning_effort": effort}}
+                for effort in m["reasoning"]["supportedEfforts"]
             ],
         }
     return {
@@ -271,12 +270,6 @@ def sync_codex(spec: dict[str, Any], user_home: Path, _roaming: Path, _repo: Pat
 
 
 def build_factory_entries(spec: dict[str, Any], repo: Path) -> list[dict[str, Any]]:
-    canonical_path = repo / "packages" / "coding-agent-dispatch" / "factory" / "custom-models.json"
-    if canonical_path.is_file():
-        data = load_json(canonical_path)
-        entries = [m for m in data.get("customModels", []) if str(m.get("model", "")).startswith("daytona-")]
-        if entries:
-            return entries
     prov = spec["provider"]
     out = []
     for m in spec["models"]:
@@ -284,7 +277,7 @@ def build_factory_entries(spec: dict[str, Any], repo: Path) -> list[dict[str, An
         out.append(
             {
                 "model": short,
-                "displayName": f"{m['displayName']} (AgentHub Gateway)",
+                "displayName": m["displayName"],
                 "baseUrl": prov["baseUrl"],
                 "apiKey": f"${{{prov['credentialEnv']}}}",
                 "provider": "generic-chat-completion-api",
@@ -305,13 +298,16 @@ def sync_factory(spec: dict[str, Any], user_home: Path, _roaming: Path, repo: Pa
     existing = list(data.get("customModels") or [])
     existing_by_id = {e.get("model"): e for e in existing if isinstance(e, dict)}
     diffs = [mid for mid, entry in want_by_id.items() if existing_by_id.get(mid) != entry]
+    stale = [e for e in existing if isinstance(e, dict) and e.get("baseUrl") == spec["provider"]["baseUrl"] and e.get("model") not in want_by_id]
+    if stale:
+        diffs.extend(str(e.get("model")) for e in stale)
     if not diffs:
         return {"host": "factory", "status": "current", "path": str(path)}
     state = "missing" if all(mid not in existing_by_id for mid in want_by_id) else "drift"
     if not apply:
         return {"host": "factory", "status": state, "path": str(path), "diffModels": diffs}
     orig_model = data.get("model")
-    merged = [e for e in existing if not (isinstance(e, dict) and e.get("model") in want_by_id)]
+    merged = [e for e in existing if not (isinstance(e, dict) and (e.get("model") in want_by_id or (e in stale and e.get("model") != orig_model)))]
     merged.extend(want_entries)
     data["customModels"] = merged
     if data.get("model") != orig_model:
@@ -329,7 +325,8 @@ def build_grok_block(spec: dict[str, Any]) -> str:
         vision = "true" if "image" in m["modalities"]["input"] else "false"
         default_eff = m["reasoning"]["default"]
         eff_items = []
-        for eff, lbl in (("low", "Low"), ("medium", "Medium"), ("xhigh", "Extra high")):
+        for eff in m["reasoning"]["supportedEfforts"]:
+            lbl = eff.capitalize()
             dflt = ", default = true" if eff == default_eff else ""
             eff_items.append(f'  {{ id = "{eff}", value = "{eff}", label = "{lbl}"{dflt} }},')
         sections.append(
@@ -574,13 +571,14 @@ def sync_cline(spec: dict[str, Any], user_home: Path, _roaming: Path, _repo: Pat
     now = utc_iso()
     stale_keys = [
         k for k in list(providers.keys())
-        if k.startswith(f"{prov['id']}-") or k == "daytona-turbo-heretic-q6"
+        if (k.startswith(f"{prov['id']}-") or k == "daytona-turbo-heretic-q6")
+        and k != data.get("lastUsedProvider")
     ]
     want_entry = {
         "settings": {
             "provider": "openai-compatible",
             "apiKey": key,
-            "model": "qwen3.8-27b-unc-q8",
+            "model": spec["models"][0]["id"],
             "baseUrl": prov["baseUrl"],
         },
         "updatedAt": now,
@@ -599,6 +597,8 @@ def sync_cline(spec: dict[str, Any], user_home: Path, _roaming: Path, _repo: Pat
     if not key:
         w.pop("apiKey", None)
     have = providers.get("openai-compatible")
+    if isinstance(have, dict) and (have.get("settings") or {}).get("baseUrl") != prov["baseUrl"]:
+        return {"host": "cline", "status": "conflict", "path": str(path), "reason": "existing openai-compatible provider belongs to another endpoint"}
     if not stale_keys and comparable(have) == w:
         return {"host": "cline", "status": "current", "path": str(path)}
     state = "missing" if have is None else "drift"
@@ -611,8 +611,6 @@ def sync_cline(spec: dict[str, Any], user_home: Path, _roaming: Path, _repo: Pat
     for sk in stale_keys:
         providers.pop(sk, None)
     providers["openai-compatible"] = want_entry
-    if not orig_last or orig_last in stale_keys:
-        data["lastUsedProvider"] = "openai-compatible"
     if json.dumps(providers.get("cline"), sort_keys=True) != orig_cline_oauth:
         raise RuntimeError("cline invariant violation: cline OAuth modified")
     write_json(path, data)

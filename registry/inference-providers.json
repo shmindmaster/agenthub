@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "provider": {
     "id": "agenthub-daytona",
-    "displayName": "AgentHub Daytona Spot",
+    "displayName": "SHTrial Private Inference",
     "baseUrl": "https://inference.shtrial.com/v1",
     "mediaBaseUrl": "https://inference.shtrial.com/v1/media",
     "anthropicBaseUrl": "https://inference.shtrial.com",
@@ -23,22 +23,15 @@
   },
   "models": [
     {
-      "id": "qwen3.8-27b-unc-q8",
-      "displayName": "Qwen 3.8 27B (MXFP4)",
+      "id": "inkling-mini-uncensored",
+      "displayName": "Inkling 2 Mini Uncensored",
       "serving": {
-        "engine": "vllm-rocm",
-        "weights": "amd/Qwen3.8-27B-Quark-AWQ-MXFP4",
-        "drafter": "incoai/Qwen3.8-27B-DFlash2",
-        "precision": "MXFP4 (Quark AWQ) + DFlash2",
-        "aiter": true,
-        "measuredTokensPerSecond": 267.4,
-        "measuredOn": "2026-11-26",
-        "toolCallParser": "qwen3_coder",
-        "reasoningParser": "qwen3",
-        "note": "The retained model id still says q8 for compatibility with existing host entries; the served weights are amd/Qwen3.8-27B-Quark-AWQ-MXFP4 with incoai/Qwen3.8-27B-DFlash2 (num_speculative_tokens=7, kv-cache-dtype fp8, multimodal vision enabled). Steady-state MI355X measurement on 2026-11-26: 267.4 tok/s mean on-box (312.8 thinking) and 198.6 tok/s mean via gateway using AITER + 16-thread CPU cap (OMP_NUM_THREADS=16, MKL_NUM_THREADS=16, TOKENIZERS_PARALLELISM=false), up from 156.8 on-box on FP8+MTP and 81.1 baseline without speculation; image input + DFlash2 verified live via gateway (153.0 tok/s). For fast calls without reasoning, use the #fast variant or pass chat_template_kwargs: {\"enable_thinking\": false}."
+        "engine": "vllm-cuda",
+        "weights": "OpenUncensored/Inkling-2-Mini-Uncensored",
+        "precision": "mixed NVFP4/MXFP8/BF16"
       },
       "role": "general",
-      "family": "qwen3.8",
+      "family": "inkling2",
       "contextWindow": 262144,
       "maxInputTokens": 229376,
       "maxOutputTokens": 32768,
@@ -58,55 +51,9 @@
         "supported": true,
         "default": "medium",
         "supportedEfforts": [
-          "low",
           "medium",
-          "xhigh"
-        ],
-        "aliases": {
-          "high": "medium"
-        }
-      }
-    },
-    {
-      "id": "inkling2-min-26b-unc-q8-128k",
-      "displayName": "Inkling 2 Mini 26B Q8 (128K)",
-      "serving": {
-        "engine": "llama-server-hip",
-        "weights": "Abiray/Inkling-2-Mini-Uncensored-GGUF",
-        "precision": "Q8_0",
-        "measuredTokensPerSecond": 45.7,
-        "measuredOn": "2026-11-26",
-        "deferred": true,
-        "note": "Deferred by the implementation playbook. The recipe launches no second server (FLAGSHIP_ENABLED=0) and no gateway backend is registered for this id, so it must not appear in a host picker yet."
-      },
-      "role": "general",
-      "family": "inkling2",
-      "contextWindow": 131072,
-      "maxInputTokens": 98304,
-      "maxOutputTokens": 32768,
-      "streaming": true,
-      "toolCalling": true,
-      "structuredOutput": true,
-      "modalities": {
-        "input": [
-          "text",
-          "image"
-        ],
-        "output": [
-          "text"
+          "high"
         ]
-      },
-      "reasoning": {
-        "supported": true,
-        "default": "medium",
-        "supportedEfforts": [
-          "low",
-          "medium",
-          "xhigh"
-        ],
-        "aliases": {
-          "high": "medium"
-        }
       }
     }
   ],
@@ -205,33 +152,5 @@
       "notes": "No documented independent OpenAI-compatible custom-provider schema; preserve native models and delegate via AgentHub."
     }
   },
-  "plannedModels": [
-    {
-      "id": "inkling-mini",
-      "displayName": "Inkling 2 Mini (official AWS target)",
-      "status": "planned",
-      "optIn": true,
-      "baseUrl": "https://inference.shtrial.com/v1",
-      "credentialEnv": "AGENTHUB_INFERENCE_KEY",
-      "contextWindow": 262144,
-      "maxOutputTokens": 32768,
-      "modalities": {
-        "input": [
-          "text",
-          "image"
-        ],
-        "output": [
-          "text"
-        ]
-      },
-      "serving": {
-        "engine": "vllm-cuda",
-        "weights": "thinkingmachines/Inkling-2-Mini",
-        "revision": "7a67ae2314b44ef05c87fd1d4d311c58aaeb18f6",
-        "image": "vllm/vllm-openai@sha256:eaa63fd6ee3aac77f3158e80ed79ec425db3a53f7cd666bf1954e96abfaf19a7",
-        "deferred": true,
-        "note": "Planned AWS Spot backend. Do not enable clients until gateway and protocol tests pass."
-      }
-    }
-  ]
+  "plannedModels": []
 }
