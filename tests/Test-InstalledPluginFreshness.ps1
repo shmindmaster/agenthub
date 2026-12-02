@@ -570,6 +570,11 @@ function Test-VersionedCacheScanIsProvenSound {
     $scanned = @(Get-CachedAgentHubPlugins)
     foreach ($spec in $PluginCacheHosts) {
         if (-not (Test-Path -LiteralPath $spec.Root -PathType Container)) { continue }
+        # Cursor's cache root holds every marketplace it has installed from; only
+        # an AgentHub marketplace folder there claims an ah-* install.
+        if ($spec.Layout -eq 'commit' -and -not @(@('agenthub', $spec.PrivateMarketplace) | Where-Object {
+            $_ -and (Test-Path -LiteralPath (Join-Path $spec.Root $_) -PathType Container)
+        }).Count) { continue }
         if (@($scanned | Where-Object { $_.Host -eq $spec.Host }).Count -eq 0) {
             $problems.Add("$($spec.Host) cache root exists at $($spec.Root) but contributed no ah-* plugin, so the version and content checks observe nothing on that host")
         }
@@ -586,6 +591,31 @@ function Test-VersionedCacheScanIsProvenSound {
             $problems.Add("fixture cache produced $($picked.Count) entries, expected exactly 1")
         } elseif ($picked[0].InstalledVersion -ne '2.0.0') {
             $problems.Add("fixture cache picked $($picked[0].InstalledVersion) instead of 2.0.0, so version ordering is not numeric")
+        }
+    } finally {
+        if (Test-Path -LiteralPath $root) { [IO.Directory]::Delete($root, $true) }
+    }
+
+    # Cursor commit layout: only a copy marked .cache-complete is installed, and
+    # the most recently completed copy is the one Cursor serves.
+    $root = Join-Path ([IO.Path]::GetTempPath()) ("agenthub-cursor-scan-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
+    try {
+        $pluginDir = Join-Path $root 'agenthub\ah-funding'
+        foreach ($copy in @(@{ Commit = 'aaa111'; Version = '1.0.0'; Complete = $true; At = '2026-01-01' },
+                            @{ Commit = 'bbb222'; Version = '2.0.0'; Complete = $true; At = '2026-02-01' },
+                            @{ Commit = 'ccc333'; Version = '3.0.0'; Complete = $false; At = '2026-03-01' })) {
+            $dir = Join-Path $pluginDir $copy.Commit
+            $null = New-Item -ItemType Directory -Force -Path (Join-Path $dir '.cursor-plugin')
+            [IO.File]::WriteAllText((Join-Path $dir '.cursor-plugin\plugin.json'), "{`"name`":`"ah-funding`",`"version`":`"$($copy.Version)`"}")
+            if ($copy.Complete) {
+                $marker = Join-Path $dir '.cache-complete'
+                [IO.File]::WriteAllText($marker, '')
+                (Get-Item -LiteralPath $marker -Force).LastWriteTimeUtc = [datetime]::Parse($copy.At)
+            }
+        }
+        $picked = @(Get-CachedAgentHubPlugins -Specs @(@{ Host = 'fixture'; Layout = 'commit'; Root = $root; PrivateMarketplace = 'sarosh-private'; Remedy = 'not applicable' }))
+        if ($picked.Count -ne 1 -or $picked[0].InstalledVersion -ne '2.0.0') {
+            $problems.Add("Cursor commit fixture picked $(@($picked | ForEach-Object InstalledVersion) -join ',') instead of the latest complete copy 2.0.0")
         }
     } finally {
         if (Test-Path -LiteralPath $root) { [IO.Directory]::Delete($root, $true) }

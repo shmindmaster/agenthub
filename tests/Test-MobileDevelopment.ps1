@@ -285,13 +285,16 @@ Report 'deep smoke receives the resolved pin and emits the resolved version' (
 
 $claudeManifest = Read-Json 'packages\mobile-development\.claude-plugin\plugin.json'
 $codexManifest = Read-Json 'packages\mobile-development\.codex-plugin\plugin.json'
-Report 'generic, Claude, and Codex manifests share one mobile-development identity and version' (
-    $manifest.name -eq 'ah-mobile-development' -and $claudeManifest.name -eq $manifest.name -and $codexManifest.name -eq $manifest.name -and `
-    $manifest.version -match '^\d+\.\d+\.\d+$' -and $claudeManifest.version -eq $manifest.version -and $codexManifest.version -eq $manifest.version
-) "generic=$($manifest.name)@$($manifest.version) claude=$($claudeManifest.name)@$($claudeManifest.version) codex=$($codexManifest.name)@$($codexManifest.version)"
+# Cursor installs from its own marketplace since 2026-12-01 (no Claude import), and
+# that marketplace resolves each source to <source>/.cursor-plugin/plugin.json.
+$cursorManifest = Read-Json 'packages\mobile-development\.cursor-plugin\plugin.json'
+Report 'generic, Claude, Codex and Cursor manifests share one mobile-development identity and version' (
+    $manifest.name -eq 'ah-mobile-development' -and $claudeManifest.name -eq $manifest.name -and $codexManifest.name -eq $manifest.name -and $cursorManifest.name -eq $manifest.name -and `
+    $manifest.version -match '^\d+\.\d+\.\d+$' -and $claudeManifest.version -eq $manifest.version -and $codexManifest.version -eq $manifest.version -and $cursorManifest.version -eq $manifest.version
+) "generic=$($manifest.name)@$($manifest.version) claude=$($claudeManifest.name)@$($claudeManifest.version) codex=$($codexManifest.name)@$($codexManifest.version) cursor=$($cursorManifest.name)@$($cursorManifest.version)"
 $retainedHostManifestDirs = @(Get-ChildItem -LiteralPath $packageRoot -Force -Directory | Where-Object Name -match '^\..+-plugin$' | Select-Object -ExpandProperty Name | Sort-Object)
-Report 'unsupported legacy host manifests are absent' (
-    Test-Sequence $retainedHostManifestDirs @('.claude-plugin','.codex-plugin')
+Report 'only supported host manifests are present' (
+    Test-Sequence $retainedHostManifestDirs @('.claude-plugin','.codex-plugin','.cursor-plugin')
 ) "retained=$($retainedHostManifestDirs -join ',')"
 Report 'both marketplaces expose only the canonical mobile-development package identity' (
     @($agentMarketplace.plugins | Where-Object name -eq 'ah-mobile-development').Count -eq 1 -and `
