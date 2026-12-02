@@ -1240,7 +1240,8 @@ function Set-CodexManagedMarketplaceSources {
 function ConvertTo-GitHubHttpsUrl {
     param([string]$Url)
     $value = ([string]$Url).Trim()
-    if ($value -match '^git@github\.com:(?<repo>.+?)(?:\.git)?/?$') { return "https://github.com/$($Matches.repo)" }
+    # An SSH host alias such as git@github-shmindmaster: (an ~/.ssh/config Host entry) is still GitHub.
+    if ($value -match '^git@github(?:\.com|-[A-Za-z0-9._-]+):(?<repo>.+?)(?:\.git)?/?$') { return "https://github.com/$($Matches.repo)" }
     if ($value -match '^(?:https?|ssh)://(?:[^@/]+@)?github\.com/(?<repo>.+?)(?:\.git)?/?$') { return "https://github.com/$($Matches.repo)" }
     return ($value.TrimEnd('/') -replace '\.git$', '')
 }
