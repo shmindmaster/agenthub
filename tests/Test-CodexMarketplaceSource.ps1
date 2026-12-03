@@ -23,13 +23,14 @@ function Write-Catalog([string]$Root, [string]$Market, [object[]]$Plugins) {
     $null = New-Item -ItemType Directory -Path $dir -Force
     @{ name = $Market; plugins = $Plugins } | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $dir 'marketplace.json')
 }
-function New-Package([string]$Path) {
+function New-Package([string]$Path, [string]$Name, [string]$Version, [switch]$Native) {
     $null = New-Item -ItemType Directory -Path $Path -Force
-    Set-Content -LiteralPath (Join-Path $Path 'plugin.json') -Value '{"name":"x"}'
+    if ($Native) { $Path = Join-Path $Path '.codex-plugin'; $null = New-Item -ItemType Directory -Path $Path -Force }
+    @{ name = $Name; version = $Version } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $Path 'plugin.json')
 }
 try {
-    New-Package (Join-Path $public 'packages/product')
-    New-Package (Join-Path $private 'packages/docwise-codex')
+    New-Package (Join-Path $public 'packages/product') 'ah-product' '1.3.2'
+    New-Package (Join-Path $private 'packages/docwise-codex') 'ah-docwise' '1.3.3' -Native
     $null = New-Item -ItemType Directory -Path (Join-Path $private 'packages/empty') -Force
     Write-Catalog $public 'agenthub' @(@{ name = 'ah-product'; source = @{ source = 'local'; path = './packages/product' } })
     Write-Catalog $private 'sarosh-private' @(
@@ -39,8 +40,8 @@ try {
     )
 
     $cases = @(
-        @{ name = 'private entry resolves to its Codex package'; market = 'sarosh-private'; plugin = 'ah-docwise'; want = (Join-Path $private 'packages/docwise-codex') },
-        @{ name = 'public entry resolves from the public root'; market = 'agenthub'; plugin = 'ah-product'; want = (Join-Path $public 'packages/product') },
+        @{ name = 'native package version differs from portable version'; market = 'sarosh-private'; plugin = 'ah-docwise'; want = (Join-Path $private 'packages/docwise-codex'); version = '1.3.3' },
+        @{ name = 'public entry resolves from the public root'; market = 'agenthub'; plugin = 'ah-product'; want = (Join-Path $public 'packages/product'); version = '1.3.2' },
         @{ name = 'unknown plugin falls back (null)'; market = 'sarosh-private'; plugin = 'ah-missing'; want = $null },
         @{ name = 'unknown marketplace falls back (null)'; market = 'nope'; plugin = 'ah-docwise'; want = $null },
         @{ name = 'package without plugin.json falls back (null)'; market = 'sarosh-private'; plugin = 'ah-empty'; want = $null },
@@ -50,7 +51,7 @@ try {
         $total++
         $got = Get-CodexMarketplaceSource @($public, $private, $null) $case.market $case.plugin
         $want = if ($case.want) { [IO.Path]::GetFullPath($case.want) } else { $null }
-        if ($got -eq $want) { Write-Host "PASS: $($case.name)" }
+        if ((-not $want -and -not $got) -or ($got.path -eq $want -and $got.version -eq $case.version)) { Write-Host "PASS: $($case.name)" }
         else { Write-Host "FAIL: $($case.name) -- got [$got] expected [$want]"; $failed++ }
     }
 } finally {
