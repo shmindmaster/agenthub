@@ -69,10 +69,10 @@ if ($functionAst) {
 
 # Verify the exact references sent to hosts that expand the same token differently.
 $docwise = $registry.mcpServers | Where-Object id -eq 'docwise-remote'
-foreach ($hostId in 'copilot', 'cursor', 'opencode') {
+foreach ($hostId in 'copilot', 'cursor', 'opencode', 'grok', 'amp') {
     Assert-True ($hostId -in $docwise.hosts -and $null -ne $policy.hosts.$hostId.PSObject.Properties['docwise-remote']) "DocWise is missing its native route on $hostId"
 }
-foreach ($name in 'Convert-McpEnvironmentReference', 'Convert-McpStringMapEnvironmentReferences', 'ConvertTo-CursorMcpEntry', 'ConvertTo-CopilotMcpEntry') {
+foreach ($name in 'Convert-McpEnvironmentReference', 'Convert-McpStringMapEnvironmentReferences', 'ConvertTo-HostEnvironmentReference', 'ConvertTo-CursorMcpEntry', 'ConvertTo-CopilotMcpEntry', 'ConvertTo-AmpMcpEntry', 'ConvertTo-OpenCodeEnvReferences', 'ConvertTo-OpenCodeMcpEntry') {
     $helperAst = $ast.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name }, $true)
     Assert-True ($null -ne $helperAst) "$name not found in Sync-AgentHub.ps1"
     if ($helperAst) { Invoke-Expression $helperAst.Extent.Text }
@@ -85,6 +85,12 @@ $hostedDocwise.tools = @($docwise.hostConfigOverrides.copilot.tools)
 $copilotDocwise = ConvertTo-CopilotMcpEntry $hostedDocwise
 Assert-True ($copilotDocwise.headers.Authorization -ceq 'Bearer ${DOCWISE_MCP_TOKEN}') 'Copilot must use its environment reference for DocWise'
 Assert-True (($copilotDocwise.tools -join ',') -eq 'search_docs,get_document,index_status') 'Copilot must expose the hosted DocWise read tools'
+$openCodeDocwise = ConvertTo-OpenCodeMcpEntry $hostedDocwise
+Assert-True ($openCodeDocwise.headers.Authorization -ceq 'Bearer {env:DOCWISE_MCP_TOKEN}' -and $openCodeDocwise.oauth -eq $false) 'OpenCode must use its environment reference for DocWise and skip OAuth'
+$ampDocwise = ConvertTo-AmpMcpEntry $hostedDocwise
+Assert-True ($ampDocwise.headers.Authorization -ceq 'Bearer ${DOCWISE_MCP_TOKEN}') 'Amp must use its environment reference for DocWise'
+$grokHeader = ConvertTo-HostEnvironmentReference -Value $docwise.headers.Authorization -TargetHost grok
+Assert-True ($grokHeader -ceq 'Bearer ${DOCWISE_MCP_TOKEN}') 'Grok Build must use its environment reference for DocWise'
 
 # A disabled entry is a host's off switch for a plugin server, so the sync must leave it in place.
 foreach ($name in 'Test-McpEntryDisabled', 'Remove-McpTargetKeys') {

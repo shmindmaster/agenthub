@@ -102,6 +102,7 @@
           "aws-mcp": "AWS documents a direct hosted OAuth endpoint for Cursor. Use its native remote MCP configuration and consent flow, with no local proxy."
         },
         "grok": {
+          "docwise-remote": "Native hosted DocWise in the Grok Build terminal. The personal Grok Bot connector is configured separately.",
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. Shared repository index for public repos. Private indexes stay on the authenticated devin server.",
           "parallel-research": "Preserve the optional native OAuth registration for Parallel research. Keep it disabled while consent and account attribution are pending.",
           "parallel": "Preserve the existing native hosted Parallel route when Grok imports Claude plugins.",
@@ -182,6 +183,7 @@
           "google-drive": "Preserve the existing Google-hosted Drive MCP in OpenCode's native remote configuration. Google Workspace OAuth is independent."
         },
         "amp": {
+          "docwise-remote": "Native hosted DocWise in the Amp client with an environment-backed bearer token.",
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. Shared repository index for public repos.",
           "parallel-research": "Preserve the optional native OAuth registration for Parallel research. Keep it disabled while consent and account attribution are pending.",
           "tavily": "Preserve the Amp CLI hosted remote entry and its native OAuth state.",
@@ -293,7 +295,9 @@
         "factory",
         "copilot",
         "cursor",
-        "opencode"
+        "opencode",
+        "grok",
+        "amp"
       ],
       "hostConfigOverrides": {
         "cursor": {
@@ -308,7 +312,7 @@
         "codex": "ah-docwise@sarosh-private",
         "factory": "ah-docwise@sarosh-private"
       },
-      "notes": "Claude, Codex and Droid use the private plugin. Copilot CLI, Cursor and OpenCode use their native hosted registrations with host-specific environment references. This endpoint provides read-only document access; availability requires DOCWISE_MCP_TOKEN in the host environment."
+      "notes": "Claude, Codex and Droid use the private plugin. Copilot CLI, Cursor, OpenCode, Grok Build and Amp use native hosted registrations with host-specific environment references. This endpoint provides read-only document access; availability requires DOCWISE_MCP_TOKEN in the host environment."
     },
     {
       "id": "linkedin",
