@@ -1278,6 +1278,48 @@ function Get-CursorManagedMarketplaces {
     return @($rows)
 }
 
+# Cursor CLI and git remote calls go through these three seams so the pin
+# logic can be exercised without a signed-in cursor-agent or the network.
+function Get-CursorAgentCli {
+    return Get-Command cursor-agent -ErrorAction SilentlyContinue | Select-Object -First 1
+}
+
+function Invoke-CursorAgentCli {
+    param($Cli, [string[]]$Arguments)
+    $output = @(& $Cli @Arguments 2>&1)
+    return [pscustomobject]@{ exitCode = $LASTEXITCODE; output = ($output -join "`n") }
+}
+
+# The remote HEAD a Cursor marketplace should be pinned to, or '' when the
+# remote cannot be read (offline, no credentials). Never prompts: a credential
+# dialog would take the screen from a windowless sync.
+function Get-GitRemoteHead {
+    param([string]$Url)
+    $saved = @{ GIT_TERMINAL_PROMPT = $env:GIT_TERMINAL_PROMPT; GCM_INTERACTIVE = $env:GCM_INTERACTIVE }
+    try {
+        $env:GIT_TERMINAL_PROMPT = '0'
+        $env:GCM_INTERACTIVE = 'never'
+        $line = @(& git ls-remote $Url HEAD 2>$null) | Select-Object -First 1
+        if ($LASTEXITCODE -ne 0 -or -not $line) { return '' }
+        $sha = (([string]$line) -split '\s+')[0]
+        if ($sha -match '^[0-9a-f]{40}$') { return $sha }
+        return ''
+    } catch {
+        return ''
+    } finally {
+        foreach ($name in @($saved.Keys)) {
+            if ($null -eq $saved[$name]) { Remove-Item -Path "env:$name" -ErrorAction SilentlyContinue }
+            else { Set-Item -Path "env:$name" -Value $saved[$name] }
+        }
+    }
+}
+
+# Cursor pins a marketplace to the commit it resolved when it was added, and
+# `cursor-agent plugin marketplace update` only re-indexes that pin. A pin that
+# lags the remote HEAD therefore serves stale plugins while looking registered,
+# so it is drift, never 'unchanged': audit reports it and apply re-registers the
+# marketplace (remove, then add). Installed plugins and their caches survive the
+# remove (verified 2026-12-02). Same rule as Sync-Plugins.ps1 Update-CursorMarketplaceRow.
 function Sync-CursorMarketplaces {
     param(
         [object[]]$Marketplaces,
@@ -1291,25 +1333,50 @@ function Sync-CursorMarketplaces {
         foreach ($m in $Marketplaces) { $results += & $new $m 'skipped' 'Cursor marketplaces are account-side. Register them from the invoking profile.' }
         return $results
     }
-    $cli = Get-Command cursor-agent -ErrorAction SilentlyContinue | Select-Object -First 1
+    $cli = Get-CursorAgentCli
     if (-not $cli) {
         foreach ($m in $Marketplaces) { $results += & $new $m 'blocked' 'cursor-agent CLI unavailable.' }
         return $results
     }
     $readListed = {
-        $text = (@(& $cli plugin marketplace list --format json 2>$null) -join "`n")
-        if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($text)) { return $null }
-        return ,@($text | ConvertFrom-Json)
+        $call = Invoke-CursorAgentCli -Cli $cli -Arguments @('plugin', 'marketplace', 'list', '--format', 'json')
+        if ($call.exitCode -ne 0 -or [string]::IsNullOrWhiteSpace($call.output)) { return $null }
+        return ,@($call.output | ConvertFrom-Json)
     }
+    $findByUrl = { param($list, $url) @($list | Where-Object { $_.gitUrl -and (ConvertTo-GitHubHttpsUrl ([string]$_.gitUrl)) -ieq $url }) }
     $listed = & $readListed
     if ($null -eq $listed) {
         foreach ($m in $Marketplaces) { $results += & $new $m 'blocked' 'cursor-agent plugin marketplace list failed. Run cursor-agent login in the owner terminal.' }
         return $results
     }
     foreach ($m in $Marketplaces) {
-        $registered = @($listed | Where-Object { $_.gitUrl -and (ConvertTo-GitHubHttpsUrl ([string]$_.gitUrl)) -ieq $m.gitUrl })
+        $registered = & $findByUrl $listed $m.gitUrl
         if ($registered.Count) {
-            $results += & $new $m 'unchanged' "Registered as '$($registered[0].name)' at $($registered[0].gitRef)."
+            $name = [string]$registered[0].name
+            $pin = [string]$registered[0].gitRef
+            $head = Get-GitRemoteHead -Url $m.gitUrl
+            if (-not $head) {
+                $results += & $new $m 'unchanged' "Registered as '$name' at $pin. The remote HEAD could not be read, so pin freshness was not checked."
+                continue
+            }
+            if ($pin -eq $head) {
+                $results += & $new $m 'unchanged' "Registered as '$name' at $pin, the remote HEAD."
+                continue
+            }
+            if ($WhatIf) {
+                $results += & $new $m 'drift' "Registered as '$name' but pinned at $pin while the remote HEAD is $head, so Cursor serves stale plugins. Sync-AgentHub -Apply re-registers it."
+                continue
+            }
+            $removed = Invoke-CursorAgentCli -Cli $cli -Arguments @('plugin', 'marketplace', 'remove', $name)
+            $added = Invoke-CursorAgentCli -Cli $cli -Arguments @('plugin', 'marketplace', 'add', $m.gitUrl)
+            $after = & $readListed
+            $now = if ($after) { & $findByUrl $after $m.gitUrl } else { @() }
+            if ($removed.exitCode -eq 0 -and $added.exitCode -eq 0 -and $now.Count -and [string]$now[0].gitRef -eq $head) {
+                $results += & $new $m 'updated' "Re-registered at the remote HEAD $head (was $pin); installed plugins are kept."
+            } else {
+                $observed = if ($now.Count) { "pinned at $($now[0].gitRef)" } else { 'not registered' }
+                $results += & $new $m 'failed' "Re-registering to move the pin from $pin to $head failed (remove exit $($removed.exitCode), add exit $($added.exitCode)); the marketplace now reads back $observed. Run cursor-agent plugin marketplace add $($m.gitUrl) in the owner terminal."
+            }
             continue
         }
         $clash = @($listed | Where-Object { [string]$_.name -eq $m.name })
@@ -1321,14 +1388,13 @@ function Sync-CursorMarketplaces {
             $results += & $new $m 'drift' 'Not registered. Sync-AgentHub -Apply runs cursor-agent plugin marketplace add.'
             continue
         }
-        $null = @(& $cli plugin marketplace add $m.gitUrl 2>&1)
-        $addExit = $LASTEXITCODE
+        $added = Invoke-CursorAgentCli -Cli $cli -Arguments @('plugin', 'marketplace', 'add', $m.gitUrl)
         $after = & $readListed
-        $verified = $addExit -eq 0 -and $after -and @($after | Where-Object { $_.gitUrl -and (ConvertTo-GitHubHttpsUrl ([string]$_.gitUrl)) -ieq $m.gitUrl }).Count
+        $verified = $added.exitCode -eq 0 -and $after -and (& $findByUrl $after $m.gitUrl).Count
         if ($verified) {
             $results += & $new $m 'updated' 'Registered. Install each ah-* plugin once from Cursor Plugins at user scope; cursor-agent has no plugin install command.'
         } else {
-            $results += & $new $m 'failed' "cursor-agent plugin marketplace add exited $addExit and the marketplace did not read back."
+            $results += & $new $m 'failed' "cursor-agent plugin marketplace add exited $($added.exitCode) and the marketplace did not read back."
         }
     }
     return $results
@@ -2572,6 +2638,14 @@ $driftReport.hosts | ForEach-Object {
     foreach ($marketplace in @($_.marketplaces | Where-Object { $_ })) {
         Write-Host "[$($_.host)] $($marketplace.target)=$($marketplace.status) $($marketplace.detail)"
     }
+}
+
+# Run on its own, this script is one step of the deploy, and its "Validation:
+# OK" has been read as "deployed" while instruction files stayed stale
+# (2026-12-02). The orchestrator passes -QuietOverlayResolution; a direct run
+# does not, so only a direct run is told where the rest of the deploy lives.
+if (-not $QuietOverlayResolution) {
+    Write-Host "Note: this step syncs host MCP config and Cursor marketplaces only. The full deploy is 'scripts/AgentHub.ps1 sync -Apply' (validate, then instructions, subagents, capabilities and this step), then 'scripts/AgentHub.ps1 plugins -Apply' for plugins." -ForegroundColor Yellow
 }
 
 if ($validationErrors.Count -gt 0 -or $script:marketplaceFailures.Count -gt 0) { exit 1 }

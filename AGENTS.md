@@ -41,8 +41,9 @@ Priorities, in order:
 pwsh -NoProfile -File .\scripts\Validate-AgentHub.ps1                # registry validation
 pwsh -NoProfile -File .\tests\Run-AllTests.ps1                       # full test suite
 pwsh -NoProfile -File .\scripts\Check-RepoStandard.ps1 -All          # fleet standard check
-pwsh -NoProfile -File .\scripts\Sync-AgentHub.ps1 -Audit -Validate   # drift audit
-pwsh -NoProfile -File .\scripts\Sync-AgentHub.ps1 -Apply -Validate   # deploy managed state
+pwsh -NoProfile -File .\scripts\AgentHub.ps1 sync                    # drift audit (instructions, subagents, capabilities, MCP, Cursor pins)
+pwsh -NoProfile -File .\scripts\AgentHub.ps1 sync -Apply             # deploy managed state (validates first; includes the global policy)
+pwsh -NoProfile -File .\scripts\AgentHub.ps1 plugins -Apply          # deploy plugins (clean published main, green CI)
 ```
 
 ## Tracker

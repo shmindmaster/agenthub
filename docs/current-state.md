@@ -16,7 +16,7 @@ What is true of AgentHub now. Keep this page to one screen: replace a line when 
 - Install, refresh and remove commands per host: [runbooks/plugin-deployment.md](./runbooks/plugin-deployment.md).
 - Retired, do not restore: Warp, Kiro, Qoder, Hermes, Gemini CLI, CodeRabbit, MiMo Desktop, Windsurf (now Devin Desktop). MiMo Code and Qwen Code carry no capability deployments; the dispatch policy still allows them.
 - Owner rule (2026-11-09): custom models such as MiMo are extra selectable options and never replace a host's default.
-- Cursor installs `ah-*` from its own `agenthub` and `sarosh-private` marketplaces (`.cursor-plugin/marketplace.json`, registered by `Sync-AgentHub.ps1 -Apply`); Claude import is off since 2026-12-01, and each plugin is installed once from Cursor's Plugins panel because Cursor has no headless install.
+- Cursor installs `ah-*` from its own `agenthub` and `sarosh-private` marketplaces (`.cursor-plugin/marketplace.json`, registered by `Sync-AgentHub.ps1 -Apply`, which also re-registers one whose pinned commit lags the remote HEAD); Claude import is off since 2026-12-01, and each plugin is installed once from Cursor's Plugins panel because Cursor has no headless install.
 
 ## Retired, do not reintroduce
 

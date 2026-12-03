@@ -400,13 +400,26 @@ function Get-MappingRoute($Cap, [string]$OwnerHost, [string]$DeploymentStatus) {
     return $DeploymentStatus
 }
 
+# Claude and other directory routes read plugins straight from this checkout, so
+# any tracked change, and any untracked file inside a plugin package or a
+# marketplace manifest folder, would deploy something CI never saw. An untracked
+# file elsewhere (another tool's .cursor/settings.json, say) deploys nothing and
+# must not block a release (2026-12-02: one did, and the Cursor pin stayed stale).
+function Get-UnpublishedPluginSourceChanges {
+    param([string]$Root)
+    $tracked = @(& git -C $Root status --porcelain --untracked-files=no)
+    $untracked = @(& git -C $Root ls-files --others --exclude-standard | Where-Object { $_ -match '^(packages/|\.[A-Za-z0-9-]+-plugin/)' })
+    return @($tracked | ForEach-Object { ([string]$_).Substring(3) }) + $untracked
+}
+
 function Assert-PublishedPluginSource {
     if (-not $live) { throw 'Apply requires the invoking user profile. Use audit for alternate profiles.' }
     $branch = & git -C $root branch --show-current
     $head = & git -C $root rev-parse HEAD
     $origin = & git -C $root remote get-url origin
-    if ($branch -ne 'main' -or $origin -notmatch '(^|[/:])shmindmaster/agenthub(\.git)?$' -or
-        @(& git -C $root status --porcelain).Count) { throw 'Apply requires the clean AgentHub main checkout.' }
+    if ($branch -ne 'main' -or $origin -notmatch '(^|[/:])shmindmaster/agenthub(\.git)?$') { throw 'Apply requires the AgentHub main checkout.' }
+    $dirty = @(Get-UnpublishedPluginSourceChanges -Root $root)
+    if ($dirty.Count) { throw "Apply requires a clean AgentHub main checkout; unpublished changes would deploy: $($dirty -join ', ')" }
     $remote = & git -C $root ls-remote --exit-code origin refs/heads/main
     if ($LASTEXITCODE -ne 0 -or ($remote -split '\s+')[0] -ne $head) { throw 'The checkout must match published origin/main.' }
     $null = Get-GreenCiRun $head
