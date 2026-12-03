@@ -412,7 +412,14 @@ function Get-CodexMarketplaceSource([string[]]$Roots, [string]$Market, [string]$
         $entry = @($catalog.plugins | Where-Object { [string]$_.name -eq $Name }) | Select-Object -First 1
         if (-not $entry -or [string]$entry.source.source -ne 'local' -or -not $entry.source.path) { return $null }
         $path = [IO.Path]::GetFullPath((Join-Path $candidateRoot ([string]$entry.source.path)))
-        if (Test-Path -LiteralPath (Join-Path $path 'plugin.json') -PathType Leaf) { return $path }
+        $manifestPath = Join-Path $path 'plugin.json'
+        if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
+            $manifestPath = Join-Path $path '.codex-plugin/plugin.json'
+        }
+        $manifest = Read-Document $manifestPath
+        if ($manifest.name -eq $Name -and $manifest.version) {
+            return [pscustomobject]@{ path = $path; version = [string]$manifest.version }
+        }
         return $null
     }
     return $null
@@ -574,15 +581,19 @@ $rows = foreach ($cap in Get-AgentHubEffectiveCapabilities -CapabilitiesDocument
         $route = Get-MappingRoute $cap $nativeOwner ([string]$ownerMapping.deploymentStatus)
         $market = Get-MappingMarketplace $private $nativeOwner
         $rowSource = $source
+        $rowVersion = $manifest.version
         if ($nativeOwner -eq 'codex') {
             $codexSource = Get-CodexMarketplaceSource @($root, $overlay) $market $manifest.name
-            if ($codexSource) { $rowSource = $codexSource }
+            if ($codexSource) {
+                $rowSource = $codexSource.path
+                $rowVersion = $codexSource.version
+            }
         }
         $row = [pscustomobject]@{
             host=$target; plugin=$manifest.name; capability=$cap.id; route=$route
             nativeOwnerHost=$nativeOwner
             expectedEnabled=($ownerMapping.nativePluginEnabled ?? $true)
-            expected=$manifest.version; observed=$null; status=$null; detail=$null
+            expected=$rowVersion; observed=$null; status=$null; detail=$null
             source=$rowSource; sourceHash=$cap.contentHash; relative=[string]$cap.canonicalSource; marketplace=$market
             previousPath=$null; catalog=$cap.deployedCatalog
         }
