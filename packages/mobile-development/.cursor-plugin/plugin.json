@@ -19,6 +19,6 @@
   ],
   "skills": "./skills/",
   "mcpServers": "./mcp.json",
-  "version": "2.7.9",
+  "version": "2.7.10",
   "logo": "assets/icon.svg"
 }
