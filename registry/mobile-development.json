@@ -311,7 +311,7 @@
       "mcpServerId": "appium-mobile",
       "mcpAuthority": "registry/mcps.json",
       "hosts": ["claude", "codex", "cursor", "grok"],
-      "invocation": "The enabled ah-mobile-development native plugin starts Appium automatically through its bundled MCP manifest.",
+      "invocation": "packages/mobile-development/mcp.json (the enabled native plugin starts Appium automatically)",
       "readiness": "A newly loaded host task exposes the Appium MCP tool catalog."
     }
   ],
