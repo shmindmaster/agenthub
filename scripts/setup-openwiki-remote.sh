@@ -18,4 +18,20 @@ for openwiki_host in codex claude opencode cursor antigravity copilot kiro; do
   openwiki integrations install "$openwiki_host"
 done
 
+# ZCode is not an upstream installer target. Configure its documented stdio
+# shape only in this disposable workspace and reuse the upstream skill.
+python3 - <<'PY'
+import json
+from pathlib import Path
+home = Path.home()
+path = home / '.zcode/cli/config.json'
+path.parent.mkdir(parents=True, exist_ok=True)
+config = json.loads(path.read_text()) if path.exists() else {}
+servers = config.setdefault('mcp', {}).setdefault('servers', {})
+servers.setdefault('openwiki', {'type': 'stdio', 'command': 'openwiki', 'args': ['mcp', '--host', 'zcode']})
+path.write_text(json.dumps(config, indent=2) + '\n')
+PY
+mkdir -p "$HOME/.zcode/skills"
+cp -R "$HOME/.agents/skills/openwiki" "$HOME/.zcode/skills/"
+
 openwiki integrations list

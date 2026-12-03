@@ -36,21 +36,25 @@ config = tomllib.loads((home / ".codex/config.toml").read_text(encoding="utf-8")
 assert config["mcp_servers"]["openwiki"]["command"] == "openwiki"
 assert config["mcp_servers"]["openwiki"]["args"] == ["mcp", "--host", "codex"]
 assert (home / ".agents/skills/openwiki/SKILL.md").is_file()
+zcode = json.loads((home / ".zcode/cli/config.json").read_text())
+assert zcode["mcp"]["servers"]["openwiki"]["args"] == ["mcp", "--host", "zcode"]
+assert (home / ".zcode/skills/openwiki/SKILL.md").is_file()
 
 request = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
     "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "agenthub-check", "version": "1"}}}
-process = subprocess.Popen(["openwiki", "mcp", "--host", "codex"], stdin=subprocess.PIPE,
+for host in ("codex", "zcode", "devin", "grokbot", "autoclaw"):
+    process = subprocess.Popen(["openwiki", "mcp", "--host", host], stdin=subprocess.PIPE,
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-try:
-    process.stdin.write(json.dumps(request) + "\n")
-    process.stdin.flush()
-    assert json.loads(process.stdout.readline())["result"]["serverInfo"]
-    process.stdin.write(json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}) + "\n")
-    process.stdin.flush()
-    tools = json.loads(process.stdout.readline())["result"]["tools"]
-    names = {tool["name"] for tool in tools}
-    assert {"openwiki_search", "openwiki_read"} <= names
-    print(f"Seven host configurations and {len(names)} MCP tools verified")
-finally:
-    process.terminate()
-    process.wait(timeout=10)
+    try:
+        process.stdin.write(json.dumps(request) + "\n")
+        process.stdin.flush()
+        assert json.loads(process.stdout.readline())["result"]["serverInfo"]
+        process.stdin.write(json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}) + "\n")
+        process.stdin.flush()
+        tools = json.loads(process.stdout.readline())["result"]["tools"]
+        names = {tool["name"] for tool in tools}
+        assert {"openwiki_search", "openwiki_read"} <= names
+        print(f"{host}: {len(names)} MCP tools verified")
+    finally:
+        process.terminate()
+        process.wait(timeout=10)
