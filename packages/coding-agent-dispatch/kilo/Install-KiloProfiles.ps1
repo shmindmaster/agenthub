@@ -28,6 +28,7 @@
 param(
     [switch]$Audit,
     [switch]$Apply,
+    [switch]$SettingsOnly,
     [string]$UserProfile
 )
 $ErrorActionPreference = 'Stop'
@@ -80,7 +81,7 @@ function Remove-JsonComments([string]$Text) {
     return $out.ToString()
 }
 
-function Merge-KiloSettings([string]$Managed, [string]$Installed) {
+function Merge-KiloSettings([string]$Managed, $Installed) {
     $want = Remove-JsonComments $Managed | ConvertFrom-Json
     if ($null -eq $want -or $want -isnot [pscustomobject]) { throw 'Managed Kilo settings must be a JSON object.' }
     if ($null -ne $Installed) {
@@ -89,11 +90,12 @@ function Merge-KiloSettings([string]$Managed, [string]$Installed) {
         foreach ($p in $have.PSObject.Properties) {
             if (-not $want.PSObject.Properties[$p.Name]) {
                 $want | Add-Member -NotePropertyName $p.Name -NotePropertyValue $p.Value
-            } elseif ($p.Name -eq 'provider') {
-                if ($p.Value -isnot [pscustomobject] -or $want.provider -isnot [pscustomobject]) { throw 'Kilo provider settings must be JSON objects.' }
+            } elseif ($p.Name -in @('provider', 'mcp')) {
+                $destination = $want.($p.Name)
+                if ($p.Value -isnot [pscustomobject] -or $destination -isnot [pscustomobject]) { throw 'Kilo provider and MCP settings must be JSON objects.' }
                 foreach ($provider in $p.Value.PSObject.Properties) {
-                    if (-not $want.provider.PSObject.Properties[$provider.Name]) {
-                        $want.provider | Add-Member -NotePropertyName $provider.Name -NotePropertyValue $provider.Value
+                    if (-not $destination.PSObject.Properties[$provider.Name]) {
+                        $destination | Add-Member -NotePropertyName $provider.Name -NotePropertyValue $provider.Value
                     }
                 }
             }
@@ -107,7 +109,7 @@ $changed = 0
 # --- agent profiles ---
 $srcAgents = Join-Path $source 'agent'
 $dstAgents = Join-Path $target 'agent'
-foreach ($name in $ManagedAgents) {
+foreach ($name in $(if ($SettingsOnly) { @() } else { $ManagedAgents })) {
     $src = Join-Path $srcAgents $name
     $dst = Join-Path $dstAgents $name
     $srcHash = Get-Sha256 $src

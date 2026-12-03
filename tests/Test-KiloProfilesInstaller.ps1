@@ -17,7 +17,7 @@ try {
 '@
     [IO.File]::WriteAllText($path, $fixture)
     & $installer -UserProfile $tmp -Apply | Out-Null
-    $data = Get-Content -Raw -LiteralPath $path | ConvertFrom-Json
+    $data = Get-Content -Raw -Encoding UTF8 -LiteralPath $path | ConvertFrom-Json
     if ($data.model -ne 'qwen-token-plan/qwen4-max') { throw 'managed model was not updated' }
     if ($data.provider.'owner-provider'.options.baseURL -ne 'https://example.test/v1') { throw 'owner provider lost' }
     if ($data.provider.'qwen-token-plan'.options.apiKey -ne '{env:QWEN_TOKEN_PLAN_API_KEY}') { throw 'managed provider not updated' }
@@ -29,6 +29,11 @@ try {
     $failed = $false
     try { & $installer -UserProfile $tmp -Apply | Out-Null } catch { $failed = $true }
     if (-not $failed -or [IO.File]::ReadAllText($path) -ne '{ invalid') { throw 'invalid existing settings were not preserved' }
+    Remove-Item -LiteralPath $path
+    $agentPath = Join-Path $dir 'agent/peer.md'
+    [IO.File]::WriteAllText($agentPath, 'owner profile')
+    & $installer -UserProfile $tmp -Apply -SettingsOnly | Out-Null
+    if (-not (Test-Path -LiteralPath $path) -or [IO.File]::ReadAllText($agentPath) -ne 'owner profile') { throw 'fresh settings-only install failed or altered profile' }
     Write-Host 'PASS: Kilo installer retains extra providers and MCP settings, is idempotent, and refuses invalid settings.'
 } finally {
     if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
