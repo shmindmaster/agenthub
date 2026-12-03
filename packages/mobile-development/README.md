@@ -34,14 +34,17 @@ The command catalog and lifecycle metadata come from
 - Product eligibility and identity come only from
   [`registry/mobile-scope.json`](../../registry/mobile-scope.json). Only an
   exact `include` record authorizes product-targeted work.
-- The Appium MCP package pin and its allowed hosts come only from
-  [`registry/mcps.json`](../../registry/mcps.json). Appium is absent from
-  persistent host configuration and is activated only for Claude or Codex.
-- Every active coding host receives the loose `mobile-platform-standard` and
-  `mobile-device-lab` skills plus catalog discovery. Enabling or disabling the
-  Appium plugin requires a new task before the MCP tool set changes. Claude
-  installs the canonical plugin when absent and leaves it installed-disabled
-  after use; Codex retains add/remove lifecycle semantics.
+- [`registry/mcps.json`](../../registry/mcps.json) sets both mobile MCP pins
+  and their supported hosts. The enabled native plugin supplies the servers to
+  Claude, Codex, Cursor and Grok. Open a new task after a plugin update to load
+  the new configuration.
+- Node.js 22+ runs each MCP directly in its stdio process. The first connection
+  installs the pinned package into the user cache if needed. Prepare the cache
+  before refreshing a host with a short MCP startup timeout by running
+  `node scripts/launch-pinned-mcp.mjs --install-only <the pinned package from registry/mcps.json>`
+  for each package from this directory. Later connections reuse the cache.
+- Every active coding host maps `mobile-platform-standard`,
+  `mobile-device-lab` and the lab catalog.
 - Guest expectations come from `registry/mobile-development.json`; live VM
   hardware comes from the VMX authority named there and is not copied here.
 

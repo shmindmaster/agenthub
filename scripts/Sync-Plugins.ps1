@@ -376,8 +376,12 @@ function Set-PluginStatus($Row, [switch]$Fresh) {
         }
         return
     }
-    if ($observation.version -ne $Row.expected -or ($observation.path -and -not (Test-SkillCopy $Row.source $observation.path $nativeHost))) {
+    if ($observation.version -ne $Row.expected) {
         $Row.status = 'drift'
+        $Row.detail = "Installed plugin version '$($observation.version)' differs from expected '$($Row.expected)'."
+    } elseif ($observation.path -and -not (Test-SkillCopy $Row.source $observation.path $nativeHost)) {
+        $Row.status = 'drift'
+        $Row.detail = 'Installed plugin content differs from the source package.'
     } else { $Row.status = 'current' }
 }
 

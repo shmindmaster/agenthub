@@ -270,13 +270,26 @@ Report 'every service declares activation, invocation, and readiness metadata' (
 $appium = @($mcps.mcpServers | Where-Object id -eq 'appium-mobile')
 $pinArgs = if ($appium.Count) { @($appium[0].args | Where-Object { [string]$_ -match '^appium-mcp@[0-9]+\.[0-9]+\.[0-9]+' }) } else { @() }
 $pluginAppiumPin = if ($mcpManifest.mcpServers.'appium-mobile') { @($mcpManifest.mcpServers.'appium-mobile'.args | Where-Object { [string]$_ -match '^appium-mcp@[0-9]+\.[0-9]+\.[0-9]+' }) } else { @() }
-$pinRegistryShape = ($appium.Count -eq 1 -and $pinArgs.Count -eq 1 -and $appium[0].command -eq 'npx')
+$pinRegistryShape = ($appium.Count -eq 1 -and $pinArgs.Count -eq 1 -and $appium[0].command -eq 'node')
 # registry/mcps.json is the sole Appium MCP pin authority; the Agent Plugins 1.0.0 mcp.json companion must match it.
 $pinManifestParity = ($pluginAppiumPin.Count -eq 1 -and $pinArgs.Count -eq 1 -and $pluginAppiumPin[0] -eq $pinArgs[0])
 $pinResolverPresent = $moduleText -match "Read-AgentHubJson -RelativePath 'registry/mcps\.json'"
 $pinAbsentFromClient = $mcpSmokeText -notmatch 'appium-mcp@[0-9]'
 $pinOk = [bool]($pinRegistryShape -and $pinManifestParity -and $pinResolverPresent -and $pinAbsentFromClient)
 Report 'registry/mcps.json is the sole Appium MCP pin authority' $pinOk "shape=$pinRegistryShape manifestPin=$($pluginAppiumPin -join ',') resolver=$pinResolverPresent clientDynamic=$pinAbsentFromClient registry=$($pinArgs -join ',')"
+$legacyMcpManifest = Read-Json 'packages\mobile-development\.mcp.json'
+$expectedMcpHosts = @('claude','codex','cursor','grok')
+$mobileMcpHosts = @($mcps.mcpServers | Where-Object id -in 'appium-mobile','mobile-mcp')
+foreach ($server in $mobileMcpHosts) {
+    $portable = $mcpManifest.mcpServers.($server.id)
+    $legacy = $legacyMcpManifest.mcpServers.($server.id)
+    Report "both native manifests start pinned $($server.id) without a resident npm wrapper" (
+        $server.command -eq 'node' -and $portable.command -eq 'node' -and $legacy.command -eq 'node' -and `
+        $server.args[-1] -ceq $portable.args[-1] -and $server.args[-1] -ceq $legacy.args[-1] -and `
+        $server.localProcessPolicy.instancing -eq 'one-process-per-plugin-connection' -and `
+        (Test-Sequence @($server.hosts) $expectedMcpHosts)
+    ) "server=$($server.id) hosts=$($server.hosts -join ',')"
+}
 Report 'deep smoke receives the resolved pin and emits the resolved version' (
     $gateText -match '--appium-package\s+\$appiumMcp\.Package' -and `
     $gateText -match '\[''appiumMcpVersion''\]\s*=\s*\$appiumMcp\.Version' -and `
@@ -367,18 +380,23 @@ Report 'all active coding hosts map the mobile plugin skills and receive the cat
     $labSkillText -match '\$env:LOCALAPPDATA\\AgentHub\\capabilities\\mobile-development\\mobile\.ps1' -and `
     $platformSkillText -match '\$env:LOCALAPPDATA\\AgentHub\\capabilities\\mobile-development\\mobile\.ps1'
 ) "active=$($activeHosts -join ',') mapped=$($mappedHosts -join ',') deployed=$deployedCatalogPath packageParity=$deployedPackageMatchesSource authorityParity=$deployedAuthorityMatchesSource catalogExit=$($deployedCatalog.ExitCode) deploymentFailures=$($mobileDeploymentFailures -join '; ')"
-Report 'Appium MCP is scoped to Claude and Codex only' (Test-Sequence @($appium[0].hosts) @('claude','codex')) "hosts=$(@($appium[0].hosts) -join ',')"
+Report 'the native MCP capabilities match the registry host scope' (
+    $mobileMcpHosts.Count -eq 2 -and `
+    (Test-Sequence @($mobileCapability[0].hostMappings | Where-Object { 'mcp' -in $_.components } | ForEach-Object hostId) $expectedMcpHosts) -and `
+    (Test-Sequence @(($contract.services | Where-Object id -eq 'appium-mcp').hosts) $expectedMcpHosts)
+) "expected=$($expectedMcpHosts -join ',')"
 Report 'Appium never persists in default host MCP configuration' ('appium-mobile' -notin @($connectors.lifecyclePolicy.persistedOnDemandLocalMcpIds)) 'Persisting stdio Appium starts an idle process per task.'
 Report 'native MCP management is enable/disable and explains new-task loading' (
     ($entrypointText -match "'claude'.*plugin" -or $entrypointText -match "\$hostName -eq 'claude'") -and `
     $entrypointText -match "'add'" -and $entrypointText -match "'remove'" -and `
     $entrypointText -match 'open a new.*task' -and $entrypointText -match 'Existing tasks may retain'
 ) 'The public entrypoint must use claude plugin enable/disable and codex plugin add/remove, then explain task-scoped loading.'
-Report 'native activation registry names the canonical explicit add/remove routes' (
+Report 'native activation registry retains automatic MCP startup through the enabled plugin' (
     $connectors.lifecyclePolicy.appiumActivationRoute -match 'claude plugin enable ah-mobile-development@agenthub' -and `
-    $connectors.lifecyclePolicy.appiumActivationRoute -match 'claude plugin disable ah-mobile-development@agenthub' -and `
     $connectors.lifecyclePolicy.appiumActivationRoute -match 'codex plugin add ah-mobile-development@agenthub' -and `
-    $connectors.lifecyclePolicy.appiumActivationRoute -match 'codex plugin remove ah-mobile-development@agenthub' -and `
+    $connectors.lifecyclePolicy.appiumActivationRoute -match 'Cursor Customize > Plugins' -and `
+    $connectors.lifecyclePolicy.appiumActivationRoute -match "Grok's native plugin install" -and `
+    $connectors.lifecyclePolicy.appiumActivationRoute -match 'launch automatically' -and `
     $connectors.lifecyclePolicy.appiumActivationRoute -match 'new task'
 ) 'The registry does not match the public entrypoint activation contract.'
 
@@ -658,6 +676,9 @@ Report 'deep smoke retains exclusivity and complete session cleanup' (
 $hostExe = (Get-Process -Id $PID).Path
 $exclusivityOutput = @(& $hostExe -NoProfile -File (Join-Path $repoRoot 'tests\Test-MobileLabExclusivity.ps1') 2>&1)
 $exclusivityExit = $LASTEXITCODE
+$launcherOutput = @(& node --test (Join-Path $packageRoot 'tests\launch-pinned-mcp.test.mjs') 2>&1)
+$launcherExit = $LASTEXITCODE
+Report 'pinned MCP launcher and native manifests are executable' ($launcherExit -eq 0) "exit=$launcherExit output=$($launcherOutput -join ' ')"
 $cleanupOutput = @(& node (Join-Path $repoRoot 'tests\Test-AppiumSessionCleanup.mjs') 2>&1)
 $cleanupExit = $LASTEXITCODE
 $vmwareStartupOutput = @(& $hostExe -NoProfile -File (Join-Path $repoRoot 'tests\Test-MobileLabVmwareStartup.ps1') 2>&1)
