@@ -68,10 +68,21 @@ function Get-ManifestObservation([string]$Path, [string]$Manifest = 'plugin.json
     if (Test-Path -LiteralPath $Path) { return New-Observation '' '' 'unmanaged' 'Existing package has no recognizable manifest.' }
 }
 
-function Get-VersionedObservation([string]$Path, [string]$Manifest = 'plugin.json') {
+function Get-CodexManifestObservation([string]$Path, [string]$ExpectedName) {
+    $manifest = 'plugin.json'
+    if (-not (Test-Path -LiteralPath (Join-Path $Path $manifest) -PathType Leaf)) {
+        $manifest = '.codex-plugin/plugin.json'
+    }
+    return Get-ManifestObservation $Path $manifest $ExpectedName
+}
+
+function Get-VersionedObservation([string]$Path, [string]$Manifest = 'plugin.json', [switch]$Codex) {
     if (-not (Test-Path -LiteralPath $Path -PathType Container)) { return }
     $dirs = @(Get-ChildItem -LiteralPath $Path -Directory | Where-Object Name -Match '^\d+\.\d+\.\d+$' | Sort-Object { [version]$_.Name } -Descending)
-    if ($dirs.Count) { return Get-ManifestObservation $dirs[0].FullName $Manifest (Split-Path -Leaf $Path) }
+    if ($dirs.Count) {
+        if ($Codex) { return Get-CodexManifestObservation $dirs[0].FullName (Split-Path -Leaf $Path) }
+        return Get-ManifestObservation $dirs[0].FullName $Manifest (Split-Path -Leaf $Path)
+    }
 }
 
 function Get-LinkedObservation([string]$Path, [string]$Source) {
@@ -166,12 +177,12 @@ function Get-PluginObservation($Row, [switch]$Fresh) {
         }
         'codex' {
             $base = Join-Path $UserProfile ".codex/plugins/cache/$market/$name"
-            if (-not $live) { return Get-VersionedObservation $base }
+            if (-not $live) { return Get-VersionedObservation $base -Codex }
             $entries = @(Get-PluginClientList codex -Fresh:$Fresh | Where-Object pluginId -eq "$name@$market")
             if ($entries.Count -gt 1) { return New-Observation '' '' 'unmanaged' 'Duplicate canonical Codex registration.' }
             if ($entries.Count -eq 1 -and $entries[0].version -match '^\d+\.\d+\.\d+$') {
                 $installed = Join-Path $base $entries[0].version
-                $copy = Get-ManifestObservation $installed 'plugin.json' $name
+                $copy = Get-CodexManifestObservation $installed $name
                 if (-not $copy) { return New-Observation $entries[0].version '' 'drift' 'Registered Codex cache is missing.' }
                 if ($copy.version -and $copy.version -ne $entries[0].version) {
                     return New-Observation $entries[0].version $installed 'drift' 'Codex registration and cache versions differ.'
@@ -789,7 +800,7 @@ function Get-PluginCleanup($Row) {
 
     if ($owner -eq 'codex') {
         $base = Join-Path $UserProfile ".codex/plugins/cache/$market/$name"
-        Get-AgentHubOldPluginVersions -HostId codex -Plugin $name -Root $base -ActivePath $Row.previousPath -Version $version
+        Get-AgentHubOldPluginVersions -HostId codex -Plugin $name -Root $base -ActivePath $Row.previousPath -Version $version -Manifest @('plugin.json', '.codex-plugin/plugin.json')
         $inventory = @(Get-PluginClientList codex | Where-Object name -eq $name)
         $entries = @($inventory | Where-Object pluginId -ne "$name@$market")
         if ($market -eq 'agenthub' -and $name -eq 'ah-media-studio') {

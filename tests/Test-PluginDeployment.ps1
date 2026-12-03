@@ -161,12 +161,20 @@ try {
     [IO.File]::WriteAllText((Join-Path $agy 'mcp_config.json'), '{"mcpServers":{"foreign":{}}}')
     if (Test-SkillCopy $source $agy 'antigravity') { throw 'Antigravity MCP config drift was ignored' }
     function Get-AgentHubGitTrackedRelativeFiles([string]$Path) { return @('skills/example/SKILL.md', 'scripts/example.ps1', 'mcp.json', 'agents/reviewer.md') }
-    foreach ($name in 'Read-Document','New-Observation','Get-ManifestObservation','Get-PluginSnapshotHash','Test-PluginRollbackSource') {
+    foreach ($name in 'Read-Document','New-Observation','Get-ManifestObservation','Get-CodexManifestObservation','Get-VersionedObservation','Get-PluginSnapshotHash','Test-PluginRollbackSource') {
         $node = $ast.Find({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name }, $true)
         Invoke-Expression $node.Extent.Text
     }
     [IO.File]::WriteAllText((Join-Path $installed 'plugin.json'), '{"name":"foreign","version":"1.0.0"}')
     if ((Get-ManifestObservation $installed 'plugin.json' 'ah-funding').status -ne 'unmanaged') { throw 'Foreign manifest was treated as managed' }
+    $codexCache = Join-Path $testRoot.FullName 'codex-cache/ah-native/1.2.3'
+    [void][IO.Directory]::CreateDirectory((Join-Path $codexCache '.codex-plugin'))
+    [IO.File]::WriteAllText((Join-Path $codexCache '.codex-plugin/plugin.json'), '{"name":"ah-native","version":"1.2.3"}')
+    if ((Get-CodexManifestObservation $codexCache 'ah-native').version -ne '1.2.3') { throw 'Native Codex manifest was not recognized' }
+    if ((Get-VersionedObservation (Split-Path $codexCache) -Codex).version -ne '1.2.3') { throw 'Offline Codex cache did not recognize native manifest' }
+    if ((Get-CodexManifestObservation $codexCache 'foreign').status -ne 'unmanaged') { throw 'Foreign native Codex manifest was treated as managed' }
+    [IO.File]::WriteAllText((Join-Path $codexCache 'plugin.json'), '{"name":"foreign","version":"1.2.3"}')
+    if ((Get-CodexManifestObservation $codexCache 'ah-native').status -ne 'unmanaged') { throw 'Native manifest hid a foreign root manifest' }
     function Get-AgentHubDefaultLocalData { return $testRoot.FullName }
     $backupRoot = Join-Path $testRoot.FullName 'AgentHub/runtime/plugin-deployment'
     [void][IO.Directory]::CreateDirectory($backupRoot)
