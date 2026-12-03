@@ -123,29 +123,29 @@ try {
     $cursorInput = @{ mcpServers = @{ docwise = @{ url = $legacyUrl; disabled = $true }; 'docwise-remote' = @{ url = $docwise.url } } }
     [IO.File]::WriteAllText($cursorPath, ($cursorInput | ConvertTo-Json -Depth 8))
     $null = Sync-HostMcp-ConvertedJsonFile -Path $cursorPath -McpEntries $canonical -Converter ${function:ConvertTo-CursorMcpEntry} -ReplaceExistingEntries
-    $cursorResult = Get-Content $cursorPath -Raw | ConvertFrom-Json
+    $cursorResult = Get-Content -LiteralPath $cursorPath -Raw -Encoding UTF8 | ConvertFrom-Json
     Assert-True ($null -eq $cursorResult.mcpServers.PSObject.Properties['docwise'] -and $cursorResult.mcpServers.'docwise-remote'.disabled -eq $true -and $cursorResult.mcpServers.'docwise-remote'.url -eq $docwise.url) 'Cursor must collapse the retired hosted route and preserve its disabled preference'
     $localInput = @{ mcpServers = @{ docwise = @{ command = 'local-docwise' } } }
     [IO.File]::WriteAllText($cursorPath, ($localInput | ConvertTo-Json -Depth 8))
     $null = Sync-HostMcp-ConvertedJsonFile -Path $cursorPath -McpEntries $canonical -Converter ${function:ConvertTo-CursorMcpEntry} -ReplaceExistingEntries
-    $cursorResult = Get-Content $cursorPath -Raw | ConvertFrom-Json
+    $cursorResult = Get-Content -LiteralPath $cursorPath -Raw -Encoding UTF8 | ConvertFrom-Json
     Assert-True ($cursorResult.mcpServers.docwise.command -eq 'local-docwise') 'Cursor must retain an unrelated local docwise server'
     [IO.File]::WriteAllText($cursorPath, '{"mcpServers":{"docwise":null,"docwise-remote":null}}')
     $null = Sync-HostMcp-ConvertedJsonFile -Path $cursorPath -McpEntries $canonical -Converter ${function:ConvertTo-CursorMcpEntry} -ReplaceExistingEntries
-    $cursorResult = Get-Content $cursorPath -Raw | ConvertFrom-Json
+    $cursorResult = Get-Content -LiteralPath $cursorPath -Raw -Encoding UTF8 | ConvertFrom-Json
     Assert-True ($cursorResult.mcpServers.'docwise-remote'.url -eq $docwise.url) 'Malformed legacy or canonical Cursor entries must not block sync'
     $grokInput = "[mcp_servers.docwise]`nurl = `"$legacyUrl`"`nenabled = false`n`n[mcp_servers.docwise-remote]`nurl = `"$($docwise.url)`"`n"
     [IO.File]::WriteAllText($grokPath, $grokInput)
     $agent = @{ nativePaths = @{ config = $grokPath } }
     $null = Sync-HostMcp-Grok -Agent $agent -Mcps $canonical
-    $first = Get-Content $grokPath -Raw
+    $first = Get-Content -LiteralPath $grokPath -Raw -Encoding UTF8
     $null = Sync-HostMcp-Grok -Agent $agent -Mcps $canonical
-    $second = Get-Content $grokPath -Raw
+    $second = Get-Content -LiteralPath $grokPath -Raw -Encoding UTF8
     Assert-True ($first -notmatch '(?m)^\[mcp_servers\.docwise\]$' -and $first -match '(?m)^enabled = false$' -and $first -match [regex]::Escape($docwise.url) -and $second -eq $first) 'Grok must collapse the retired route, retain disabled, and remain stable on resync'
     Assert-True ($second.Contains('Bearer ${DOCWISE_MCP_TOKEN}')) 'The Grok writer must preserve the credential reference on resync'
     [IO.File]::WriteAllText($grokPath, "[mcp_servers.docwise]`ncommand = `"local-docwise`"`n")
     $null = Sync-HostMcp-Grok -Agent $agent -Mcps $canonical
-    Assert-True ((Get-Content $grokPath -Raw) -match '(?m)^\[mcp_servers\.docwise\]$') 'Grok must retain an unrelated local docwise server'
+    Assert-True ((Get-Content -LiteralPath $grokPath -Raw -Encoding UTF8) -match '(?m)^\[mcp_servers\.docwise\]$') 'Grok must retain an unrelated local docwise server'
 } finally {
     Remove-Item -LiteralPath $cursorPath, $grokPath -Force -ErrorAction SilentlyContinue
     if (Test-Path -LiteralPath $fixtureDir) { [IO.Directory]::Delete($fixtureDir) }
