@@ -12,19 +12,30 @@ stale legacy paths, malformed registry references.
 ## Audit deployment drift (read-only)
 
 ```powershell
-pwsh -NoProfile -File .\scripts\Sync-AgentHub.ps1 -Audit -Validate
-pwsh -NoProfile -File .\scripts\Sync-Capabilities.ps1            # audit default
+pwsh -NoProfile -File .\scripts\AgentHub.ps1 sync      # instructions, subagents, capabilities, host MCP, Cursor pins
+pwsh -NoProfile -File .\scripts\AgentHub.ps1 plugins   # installed plugin versions per host
 ```
 
 ## Deploy managed state to hosts
 
 ```powershell
-pwsh -NoProfile -File .\scripts\Sync-AgentHub.ps1 -Apply -Validate
-pwsh -NoProfile -File .\scripts\Sync-Capabilities.ps1 -Apply
+pwsh -NoProfile -File .\scripts\AgentHub.ps1 sync -Apply      # validates first, then deploys everything below
+pwsh -NoProfile -File .\scripts\AgentHub.ps1 plugins -Apply   # plugins; needs clean published main with green CI
 ```
 
-`-Apply` refuses to run if validation fails. Deployments write only to
-documented host user-level config locations; they never carry credentials.
+`AgentHub.ps1 sync -Apply` refuses to run if validation fails, then runs, in
+order, `Sync-Instructions.ps1` (the compiled global policy into every host's
+instruction file), `Sync-Subagents.ps1`, `Sync-Capabilities.ps1` and
+`Sync-AgentHub.ps1` (host MCP config and Cursor marketplaces), and fails if any
+step fails. `Sync-AgentHub.ps1 -Apply -Validate` on its own is only that last
+step: it does not deploy instructions, so a policy change reaches no host
+through it (2026-12-02). Deployments write only to documented host user-level
+config locations; they never carry credentials.
+
+A Cursor marketplace is pinned to the commit it resolved when added, and
+`cursor-agent plugin marketplace update` only re-indexes that pin. The sync
+reports a pin behind the remote HEAD as `drift` and `-Apply` re-registers the
+marketplace (remove, then add); installed plugins survive.
 
 `Sync-Capabilities.ps1 -Apply` also quotes unmanaged `SKILL.md` frontmatter
 in `~/.agents/skills` that strict YAML parsers (Zed) reject. Standalone:
