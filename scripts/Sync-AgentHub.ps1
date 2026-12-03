@@ -1568,12 +1568,29 @@ function Sync-HostMcp-Grok {
         $mcp = $Mcps[$name]
         $sectionPattern = Get-CodexMcpSectionPattern -Key $name
         $canonicalSectionExists = [regex]::IsMatch($existing, $sectionPattern)
-        foreach ($alias in @(Get-McpAliasesForCanonicalKey $name)) {
+        $wasDisabled = $false
+        $oldNames = @($name) + @(Get-McpAliasesForCanonicalKey $name)
+        # Migrate only the known retired hosted URL, leaving an unrelated local
+        # server named docwise alone. This writer touches the user profile only.
+        if ($name -eq 'docwise-remote') {
+            $legacyPattern = Get-CodexMcpSectionPattern -Key 'docwise'
+            $legacy = [regex]::Match($existing, $legacyPattern)
+            if ($legacy.Success -and $legacy.Value -match '(?m)^\s*url\s*=\s*["'']https://docwise\.mahumtech\.com/mcp["'']\s*(?:#.*)?$') {
+                $oldNames += 'docwise'
+            }
+            foreach ($oldName in $oldNames) {
+                $oldSection = [regex]::Match($existing, (Get-CodexMcpSectionPattern -Key $oldName))
+                if ($oldSection.Success -and $oldSection.Value -match '(?m)^\s*enabled\s*=\s*false\s*(?:#.*)?$') { $wasDisabled = $true }
+            }
+        }
+        foreach ($alias in @($oldNames | Where-Object { $_ -ne $name })) {
             $existing = [regex]::Replace($existing, (Get-CodexMcpSectionPattern -Key $alias), '', [System.Text.RegularExpressions.RegexOptions]::Multiline)
         }
         $lines = [System.Collections.Generic.List[string]]::new()
         $null = $lines.Add("[mcp_servers.$name]")
-        if ($mcp.ContainsKey('enabled')) {
+        if ($wasDisabled) {
+            $null = $lines.Add('enabled = false')
+        } elseif ($mcp.ContainsKey('enabled')) {
             $enabled = if ([bool]$mcp.enabled) { 'true' } else { 'false' }
             $null = $lines.Add("enabled = $enabled")
         }
@@ -1771,7 +1788,24 @@ function Sync-HostMcp-ConvertedJsonFile {
     if (-not $root.ContainsKey($JsonProperty)) { $root[$JsonProperty] = @{} }
     elseif (-not ($root[$JsonProperty] -is [hashtable])) { $root[$JsonProperty] = ConvertTo-Hashtable $root[$JsonProperty] }
 
-    $servers = Normalize-McpTargetKeys -Target $root[$JsonProperty]
+    $servers = $root[$JsonProperty]
+    # Retired hosted DocWise used this key in Cursor's user-level config.
+    # Do not alias an unrelated local stdio server with the same name.
+    if ($ReplaceExistingEntries -and $McpEntries.ContainsKey('docwise-remote') -and $servers.ContainsKey('docwise')) {
+        $legacy = ConvertTo-Hashtable $servers['docwise']
+        if ($legacy -is [hashtable] -and $legacy.url -eq 'https://docwise.mahumtech.com/mcp') {
+            if (-not $servers.ContainsKey('docwise-remote')) { $servers['docwise-remote'] = $legacy }
+            else {
+                $current = ConvertTo-Hashtable $servers['docwise-remote']
+                if ($current -isnot [hashtable]) { $current = @{} }
+                if ($legacy.disabled -eq $true) { $current.disabled = $true }
+                if ($legacy.ContainsKey('enabled') -and $legacy.enabled -eq $false) { $current.disabled = $true }
+                $servers['docwise-remote'] = $current
+            }
+            $servers.Remove('docwise')
+        }
+    }
+    $servers = Normalize-McpTargetKeys -Target $servers
     $servers = Remove-McpTargetKeys -Target $servers -Keys $SuppressedKeys
     $canonicalKeys = @{}
     foreach ($key in $McpEntries.Keys) {
@@ -1789,6 +1823,15 @@ function Sync-HostMcp-ConvertedJsonFile {
             # a managed entry retains an unknown historical field. For these
             # strict schemas, canonical ownership means replacing the whole
             # managed entry rather than preserving vendor-invalid residue.
+            # Preserve a user's explicit DocWise disable choice when refreshing
+            # the strict Cursor entry; do not reactivate it during fleet sync.
+            if ($targetKey -eq 'docwise-remote') {
+                $existing = ConvertTo-Hashtable $servers[$targetKey]
+                if ($existing -is [hashtable]) {
+                    if ($existing.ContainsKey('disabled')) { $target.disabled = $existing.disabled }
+                    if ($existing.ContainsKey('enabled') -and $existing.enabled -eq $false) { $target.disabled = $true }
+                }
+            }
             $servers[$targetKey] = $target
             continue
         }
@@ -1857,6 +1900,9 @@ function ConvertTo-CopilotMcpEntry {
         if ($CanonicalEntry.ContainsKey('headers')) {
             $entry.headers = Convert-McpStringMapEnvironmentReferences -Map $CanonicalEntry.headers -Style braced
         }
+        if ($CanonicalEntry.ContainsKey('tools')) {
+            $entry.tools = @($CanonicalEntry.tools)
+        }
     } elseif ($CanonicalEntry.type -eq 'stdio') {
         $entry.type = 'stdio'
         $entry.command = $CanonicalEntry.command
@@ -1899,7 +1945,11 @@ function ConvertTo-CursorMcpEntry {
     if ($CanonicalEntry.type -eq 'http') {
         $entry.url = $CanonicalEntry.url
         if ($CanonicalEntry.ContainsKey('headers')) {
-            $entry.headers = Convert-McpStringMapEnvironmentReferences -Map $CanonicalEntry.headers -Style braced
+            if ($CanonicalEntry.headerEnvStyle -eq 'native') {
+                $entry.headers = ConvertTo-Hashtable $CanonicalEntry.headers
+            } else {
+                $entry.headers = Convert-McpStringMapEnvironmentReferences -Map $CanonicalEntry.headers -Style braced
+            }
         }
     } elseif ($CanonicalEntry.type -eq 'stdio') {
         $entry.command = $CanonicalEntry.command

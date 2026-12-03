@@ -94,6 +94,7 @@
           "devin": "No vendor plugin carries the official Devin MCP server. Preserve the owner-configured remote entry using the native Codex http_headers_helper. On Windows the live command is Get-DevinMcpHeadersForStrippedHost.ps1, which copies the User-scope 1Password token into the process and then runs Get-DevinMcpHeaders.ps1, because the helper child drops OP_SERVICE_ACCOUNT_TOKEN (openai/codex issue 46244). Fleet sync never generates this entry."
         },
         "cursor": {
+          "docwise-remote": "Native hosted DocWise with an environment-backed bearer token.",
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. Shared repository index for public repos.",
           "parallel-research": "Preserve the optional native OAuth registration for Parallel research. Keep it disabled while consent and account attribution are pending.",
           "tavily": "Preserve the Cursor native hosted MCP with Tavily OAuth.",
@@ -101,6 +102,7 @@
           "aws-mcp": "AWS documents a direct hosted OAuth endpoint for Cursor. Use its native remote MCP configuration and consent flow, with no local proxy."
         },
         "grok": {
+          "docwise-remote": "Native hosted DocWise in the Grok Build terminal. The personal Grok Bot connector is configured separately.",
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. Shared repository index for public repos. Private indexes stay on the authenticated devin server.",
           "parallel-research": "Preserve the optional native OAuth registration for Parallel research. Keep it disabled while consent and account attribution are pending.",
           "parallel": "Preserve the existing native hosted Parallel route when Grok imports Claude plugins.",
@@ -130,6 +132,7 @@
           "tavily": "Preserve Antigravity’s native serverUrl entry and native OAuth for the hosted Tavily endpoint."
         },
         "copilot": {
+          "docwise-remote": "Native hosted DocWise with an environment-backed bearer token.",
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. Shared repository index for public repos.",
           "tavily": "Preserve the Copilot CLI user-level HTTP registration. Check OAuth support in the installed CLI before relying on tools."
         },
@@ -160,6 +163,7 @@
           "tavily": "Preserve the Tavily-hosted Streamable HTTP entry and native OAuth state in Cline CLI and the extension. Authorize each surface in Cline."
         },
         "opencode": {
+          "docwise-remote": "Native hosted DocWise with an environment-backed bearer token.",
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. OpenCode stores it as a remote MCP server.",
           "parallel-research": "Preserve the optional native OAuth registration for Parallel research. Keep it disabled while consent and account attribution are pending.",
           "tavily": "Preserve the OpenCode native hosted remote MCP and its OAuth settings.",
@@ -179,6 +183,7 @@
           "google-drive": "Preserve the existing Google-hosted Drive MCP in OpenCode's native remote configuration. Google Workspace OAuth is independent."
         },
         "amp": {
+          "docwise-remote": "Native hosted DocWise in the Amp client with an environment-backed bearer token.",
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. Shared repository index for public repos.",
           "parallel-research": "Preserve the optional native OAuth registration for Parallel research. Keep it disabled while consent and account attribution are pending.",
           "tavily": "Preserve the Amp CLI hosted remote entry and its native OAuth state.",
@@ -266,11 +271,14 @@
   "mcpServers": [
     {
       "id": "docwise-remote",
-      "name": "Docwise hosted MCP (plugin-gated, bearer from DOCWISE_MCP_TOKEN)",
-      "scope": "on-demand-desktop",
+      "name": "DocWise hosted MCP (bearer from DOCWISE_MCP_TOKEN)",
+      "scope": "global-default",
       "transport": "http",
       "activationMode": "shared-remote",
-      "url": "https://docwise.mahumtech.com/mcp",
+      "url": "https://docwise-aws.mahumtech.com/mcp",
+      "headers": {
+        "Authorization": "Bearer ${env:DOCWISE_MCP_TOKEN}"
+      },
       "credentialPolicy": "bearer-env-var-only; the token is read from the DOCWISE_MCP_TOKEN user environment variable at connect time and is never written to any config, package or registry file. Without the variable the endpoint answers 401.",
       "protocol": {
         "revision": null,
@@ -284,14 +292,27 @@
       "hosts": [
         "claude",
         "codex",
-        "factory"
+        "factory",
+        "copilot",
+        "cursor",
+        "opencode",
+        "grok",
+        "amp"
       ],
+      "hostConfigOverrides": {
+        "cursor": {
+          "headerEnvStyle": "native"
+        },
+        "copilot": {
+          "tools": ["search_docs", "get_document", "index_status"]
+        }
+      },
       "pluginOwnersByHost": {
         "claude": "ah-docwise@sarosh-private",
         "codex": "ah-docwise@sarosh-private",
         "factory": "ah-docwise@sarosh-private"
       },
-      "notes": "Plugin-gated: delivered only by the private ah-docwise package (overlay), which the public tree cannot see, so tests report it as an overlay-owned row. Wired where the host documents environment expansion in a plugin-carried remote header: Claude Code and Droid (headers with a braced variable) and Codex (bearer_token_env_var in mcp.codex.json). Not wired, with the reason: Copilot CLI passes plugin header values literally; Antigravity, Cursor, Devin, Amp, OpenCode, VS Code Insiders, Kilo, MiMo and Qwen do not document environment expansion for a plugin-carried header. The local stdio docwise mcp stays per project."
+      "notes": "Claude, Codex and Droid use the private plugin. Copilot CLI, Cursor, OpenCode, Grok Build and Amp use native hosted registrations with host-specific environment references. This endpoint provides read-only document access; availability requires DOCWISE_MCP_TOKEN in the host environment."
     },
     {
       "id": "linkedin",
