@@ -7,6 +7,13 @@ account access or enable a disabled host. The existing E2B runner transfers
 committed HEAD only, creates a fresh sandbox, streams output, retrieves files
 named by `--get`, checks their hashes and kills the sandbox at the end.
 
+For repository-wiki work with Codex, Claude Code, OpenCode, Cursor,
+Antigravity, GitHub Copilot CLI or Kiro, add `--openwiki` to the one-shot
+wrapper before the agent command. It installs OpenWiki and configures all seven
+inside that sandbox. Initialize the wiki explicitly and retrieve or commit the
+generated `openwiki/` directory to preserve it. The resumable session and ACP
+launchers do not use this bootstrap.
+
 E2B documents templates for [Amp](https://docs.e2b.dev/agents/amp) (`amp`),
 [Antigravity CLI](https://docs.e2b.dev/agents/antigravity-cli) (`antigravity` template, `agy` executable),
 [Claude Code](https://docs.e2b.dev/agents/claude-code) (`claude`),
