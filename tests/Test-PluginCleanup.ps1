@@ -23,6 +23,14 @@ try {
         @($plan | Where-Object status -eq unmanaged).target -ne (Join-Path $base '1.1.0') -or $plan.Count -ne 2) {
         throw 'Cache plan did not preserve foreign, active, scoped and newer versions.'
     }
+    $native = Join-Path $base '1.3.0/.codex-plugin'
+    [void][IO.Directory]::CreateDirectory($native)
+    [IO.File]::WriteAllText((Join-Path $native 'plugin.json'), '{"name":"ah-funding","version":"1.3.0"}')
+    $nativePlan = @(Get-AgentHubOldPluginVersions -HostId codex -Plugin ah-funding -Root $base -ActivePath $active -Version '2.0.0' -Manifest @('plugin.json', '.codex-plugin/plugin.json'))
+    if (@($nativePlan | Where-Object { $_.target -eq (Split-Path $native) -and $_.status -eq 'pending' }).Count -ne 1) { throw 'Native Codex cache was not recognized for cleanup.' }
+    [IO.File]::WriteAllText((Join-Path (Split-Path $native) 'plugin.json'), '{"name":"foreign","version":"1.3.0"}')
+    $nativePlan = @(Get-AgentHubOldPluginVersions -HostId codex -Plugin ah-funding -Root $base -ActivePath $active -Version '2.0.0' -Manifest @('plugin.json', '.codex-plugin/plugin.json'))
+    if (@($nativePlan | Where-Object { $_.target -eq (Split-Path $native) -and $_.status -eq 'unmanaged' }).Count -ne 1) { throw 'Native manifest hid a foreign root cache manifest.' }
     $link = Join-Path $base '1.0.1'
     $outside = Join-Path $fixture 'outside'
     [void][IO.Directory]::CreateDirectory($outside)
