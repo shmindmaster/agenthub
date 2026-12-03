@@ -760,6 +760,45 @@
         "model": "inkling-mini-uncensored"
       },
       "displayName": "Inkling 2 Mini Uncensored"
+    },
+    {
+      "model": "qwen4-max-tp",
+      "displayName": "qwen4-max [Qwen Token Plan]",
+      "maxOutputTokens": 131072,
+      "maxContextLimit": 1000000,
+      "noImageSupport": false,
+      "baseUrl": "https://token-plan.maas.qwencloudapi.com/compatible-mode/v1",
+      "apiKey": "${QWEN_TOKEN_PLAN_API_KEY}",
+      "provider": "generic-chat-completion-api",
+      "extraArgs": {
+        "model": "qwen4-max"
+      }
+    },
+    {
+      "model": "qwen3.8-max-tp",
+      "displayName": "qwen3.8-max [Qwen Token Plan]",
+      "maxOutputTokens": 131072,
+      "maxContextLimit": 1000000,
+      "noImageSupport": false,
+      "baseUrl": "https://token-plan.maas.qwencloudapi.com/compatible-mode/v1",
+      "apiKey": "${QWEN_TOKEN_PLAN_API_KEY}",
+      "provider": "generic-chat-completion-api",
+      "extraArgs": {
+        "model": "qwen3.8-max"
+      }
+    },
+    {
+      "model": "qwen3.8-flash-tp",
+      "displayName": "qwen3.8-flash [Qwen Token Plan]",
+      "maxOutputTokens": 131072,
+      "maxContextLimit": 1000000,
+      "noImageSupport": false,
+      "baseUrl": "https://token-plan.maas.qwencloudapi.com/compatible-mode/v1",
+      "apiKey": "${QWEN_TOKEN_PLAN_API_KEY}",
+      "provider": "generic-chat-completion-api",
+      "extraArgs": {
+        "model": "qwen3.8-flash"
+      }
     }
   ]
 }

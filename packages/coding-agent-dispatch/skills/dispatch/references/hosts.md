@@ -136,6 +136,7 @@ Factory smokes re-verified 2026-11-14 (SH-4676) through `Invoke-CodingAgent.ps1`
 
 | Plan | Variable | opencode | kilo | factory |
 | --- | --- | --- | --- | --- |
+| QwenCloud Token Plan | `QWEN_TOKEN_PLAN_API_KEY` | `qwen-token-plan/qwen4-max` | `qwen-token-plan/qwen4-max` | `custom:qwen4-max-tp` |
 | Z.ai GLM Coding Plan | `ZAI_CODING_PLAN_API_KEY` | `zai-glm-plan/glm-5.4` (native), `zai-coding-plan/glm-5.4` (legacy launcher) | `zai-coding-plan/glm-5.4` | `custom:glm-5.4-zai` |
 | MiMo Token Plan | `MIMO_API_KEY` | `mimo-token-plan/mimo-v2.6-pro` | `mimo/mimo-v2.6-pro` | `custom:mimo-v2.6-pro`, `custom:mimo-v2.6-flash` |
 
