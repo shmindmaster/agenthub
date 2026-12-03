@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { access, mkdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import { access, link, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -72,54 +72,36 @@ function install(npmCli, directory, spec) {
 }
 
 async function acquireLock(lockPath) {
-  const token = randomUUID();
-  for (;;) {
-    try {
-      await mkdir(lockPath);
+  await mkdir(lockPath, { recursive: true });
+  const candidate = path.join(lockPath, `candidate-${randomUUID()}`);
+  await writeFile(candidate, JSON.stringify({ pid: process.pid }), { flag: 'wx' });
+  try {
+    // Each generation is immutable. A dead owner's slot is never removed or
+    // reused, so a stale observer cannot remove a successor's active lock.
+    for (let generation = 0; ; generation += 1) {
+      const slot = path.join(lockPath, `generation-${generation}`);
+      const released = `${slot}.released`;
       try {
-        await writeFile(path.join(lockPath, 'owner'), JSON.stringify({ token, pid: process.pid }));
+        await link(candidate, slot);
+        return async () => { await writeFile(released, '', { flag: 'wx' }); };
       } catch (error) {
-        await rm(lockPath, { recursive: true, force: true });
-        throw error;
+        if (error.code !== 'EEXIST') throw error;
       }
-      const heartbeat = setInterval(() => utimes(lockPath, new Date(), new Date()).catch(() => {}), 10_000);
-      heartbeat.unref();
-      return async () => {
-        clearInterval(heartbeat);
-        try {
-          if (JSON.parse(await readFile(path.join(lockPath, 'owner'), 'utf8')).token === token) {
-            await rm(lockPath, { recursive: true, force: true });
-          }
-        } catch (error) {
+      for (;;) {
+        try { await access(released); break; } catch (error) {
           if (error.code !== 'ENOENT') throw error;
         }
-      };
-    } catch (error) {
-      if (error.code !== 'EEXIST') throw error;
-      try {
-        const info = await stat(lockPath);
-        let abandoned = Date.now() - info.mtimeMs > 600_000;
-        try {
-          const owner = JSON.parse(await readFile(path.join(lockPath, 'owner'), 'utf8'));
-          if (Number.isInteger(owner.pid) && owner.pid > 0) {
-            try { process.kill(owner.pid, 0); } catch (probeError) {
-              if (probeError.code === 'ESRCH') abandoned = true;
-            }
-          }
-        } catch (readError) {
-          if (readError.code && readError.code !== 'ENOENT') throw readError;
+        const owner = JSON.parse(await readFile(slot, 'utf8'));
+        if (!Number.isInteger(owner.pid) || owner.pid <= 0) throw new Error('Invalid MCP install lock owner');
+        try { process.kill(owner.pid, 0); } catch (error) {
+          if (error.code === 'ESRCH') break;
+          if (error.code !== 'EPERM') throw error;
         }
-        if (abandoned) {
-          const stale = `${lockPath}.stale-${randomUUID()}`;
-          try { await rename(lockPath, stale); await rm(stale, { recursive: true, force: true }); } catch (moveError) {
-            if (!['ENOENT', 'EEXIST', 'ENOTEMPTY'].includes(moveError.code)) throw moveError;
-          }
-        }
-      } catch (statError) {
-        if (statError.code !== 'ENOENT') throw statError;
+        await delay(250);
       }
-      await delay(250);
     }
+  } finally {
+    await rm(candidate, { force: true });
   }
 }
 
@@ -139,20 +121,30 @@ export async function preparePackage(spec, options = {}) {
     await mkdir(stage);
     await install(options.npmCli || await findNpmCli(), stage, spec);
     if (!await resolveEntry(stage, pkg)) throw new Error(`Installed package does not match ${spec} or has no matching executable`);
+    // Preserve a usable destination if it appeared during installation.
+    entry = await resolveEntry(directory, pkg);
+    if (entry) return entry;
+    let invalid;
     try {
-      await rename(stage, directory);
+      invalid = `${directory}.invalid-${randomUUID()}`;
+      await rename(directory, invalid);
     } catch (error) {
-      // Another process may have finished while an old lock was being
-      // recovered. Never remove or overwrite a published dependency tree.
-      entry = await resolveEntry(directory, pkg);
-      if (entry) return entry;
+      if (error.code !== 'ENOENT') throw error;
+      invalid = undefined;
+    }
+    try { await rename(stage, directory); } catch (error) {
+      if (invalid) await rename(invalid, directory);
       throw error;
     }
     stage = undefined;
+    if (invalid) await rm(invalid, { recursive: true, force: true });
     return await resolveEntry(directory, pkg);
   } finally {
-    if (stage) await rm(stage, { recursive: true, force: true });
-    await release();
+    try {
+      if (stage) await rm(stage, { recursive: true, force: true });
+    } finally {
+      await release();
+    }
   }
 }
 

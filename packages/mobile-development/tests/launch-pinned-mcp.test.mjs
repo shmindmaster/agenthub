@@ -63,11 +63,26 @@ test('failed or invalid installation does not become a usable cache entry', asyn
 });
 
 test('an abandoned install lock is recovered', async (t) => {
-  const { cache, npmCli } = await fixture(t);
-  const lock = path.join(cache, 'recovered@1.0.0.lock');
+  const { root, cache, npmCli } = await fixture(t);
+  const spec = 'recovered@1.0.0';
+  const lock = path.join(cache, `${spec}.lock`);
   await mkdir(lock, { recursive: true });
-  await writeFile(path.join(lock, 'owner'), JSON.stringify({ token: 'abandoned', pid: 2147483647 }));
-  assert.ok(await preparePackage('recovered@1.0.0', { root: cache, npmCli }));
+  await writeFile(path.join(lock, 'generation-0'), JSON.stringify({ pid: 2147483647 }));
+  const entries = await Promise.all(Array.from({ length: 6 }, () => preparePackage(spec, { root: cache, npmCli })));
+  assert.ok(entries.every((entry) => entry === entries[0]));
+  assert.deepEqual((await readFile(path.join(root, 'installs'), 'utf8')).trim().split('\n'), [spec]);
+});
+
+test('an invalid destination is replaced after the new package is validated', async (t) => {
+  const { root, cache, npmCli } = await fixture(t);
+  const spec = 'reinstall@1.0.0';
+  const broken = path.join(cache, spec, 'node_modules', 'reinstall');
+  await mkdir(broken, { recursive: true });
+  await writeFile(path.join(broken, 'package.json'), JSON.stringify({ name: 'reinstall', version: '0.9.0' }));
+  const entries = await Promise.all(Array.from({ length: 4 }, () => preparePackage(spec, { root: cache, npmCli })));
+  assert.ok(entries.every((entry) => entry === entries[0]));
+  assert.deepEqual((await readFile(path.join(root, 'installs'), 'utf8')).trim().split('\n'), [spec]);
+  assert.equal(JSON.parse(await readFile(path.join(broken, 'package.json'), 'utf8')).version, '1.0.0');
 });
 
 test('CLI imports the executable in its own process and preserves flags, environment and cwd', async (t) => {
