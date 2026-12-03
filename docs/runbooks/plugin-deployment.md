@@ -9,7 +9,7 @@ Plugins come from one marketplace, `agenthub` (`C:/Repos/shmindmaster/agenthub`)
 **Private knowledge-authority changes:** For resume, career, profile and opportunity work, the authoritative evidence root and source precedence belong to the private `ah-sarosh` overlay and its native workspace loader—not the public core repo or agent auto-memory. When the owner changes that source, update the private policy/skill once, regenerate the existing host-native projections, validate installed copies and start fresh sessions to verify loaded rules. Keep personal paths and career evidence out of this public runbook; a Git commit is not proof that a running Codex, Claude, OpenCode, Kilo, Kiro or Droid session consumed it.
 
 
-`ah-browser` and its routing skill were removed 2026-11-26: Playwright and Chrome DevTools are official plugins, and each host uses its own browser surface. Media-studio keeps only the screen-capture wrapper it depends on (`packages/media-studio/scripts/capture-browse.mjs`). `ah-mobile-development` is installed disabled or on demand, because the Appium server runs only for mobile work.
+`ah-browser` and its routing skill were removed 2026-11-26: Playwright and Chrome DevTools are official plugins, and each host uses its own browser surface. Media-studio keeps only the screen-capture wrapper it depends on (`packages/media-studio/scripts/capture-browse.mjs`). Keep `ah-mobile-development` enabled on Claude, Codex, Cursor and Grok. The host opens the plugin's MCP connections automatically and each warm connection runs one Node process.
 
 ## Native marketplace and hosted MCP ownership
 
@@ -110,6 +110,11 @@ and the recorded hash does not survive a deployment made by another route, so a
 legitimate refresh can need `-AdoptExisting`. Confirm first that the destination
 holds nothing the source does not, then scope the run:
 `pwsh -NoProfile -File scripts/Sync-Capabilities.ps1 -Apply -AdoptExisting -CapabilityId mobile-development`.
+
+`AgentHub.ps1 plugins -Apply` prepares both pinned mobile MCP packages in the
+user cache before changing native mobile plugin registrations. If either install
+fails, the current registrations stay in place. The next native host session
+uses the prepared packages to start both MCP connections automatically.
 
 Keeping every host on the latest version is enforced by that test rather than by a schedule, because no AgentHub script may register a recurring job. It reads Claude's `installed_plugins.json` plus every cache a host copies into: Codex by version folder, Cursor by marketplace commit, Antigravity and Cline as flat folders, and Factory by nested manifest. Private overlay packages resolve under `overlays/personal/packages`, so `ah-sarosh` and `ah-linkedin` are covered rather than silently skipped.
 

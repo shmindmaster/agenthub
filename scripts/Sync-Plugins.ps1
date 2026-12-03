@@ -376,8 +376,12 @@ function Set-PluginStatus($Row, [switch]$Fresh) {
         }
         return
     }
-    if ($observation.version -ne $Row.expected -or ($observation.path -and -not (Test-SkillCopy $Row.source $observation.path $nativeHost))) {
+    if ($observation.version -ne $Row.expected) {
         $Row.status = 'drift'
+        $Row.detail = "Installed plugin version '$($observation.version)' differs from expected '$($Row.expected)'."
+    } elseif ($observation.path -and -not (Test-SkillCopy $Row.source $observation.path $nativeHost)) {
+        $Row.status = 'drift'
+        $Row.detail = 'Installed plugin content differs from the source package.'
     } else { $Row.status = 'current' }
 }
 
@@ -415,6 +419,56 @@ function Get-GreenCiRun([string]$Head) {
     $run = $runs | Where-Object conclusion -EQ 'success' | Select-Object -First 1
     if (-not $run) { throw 'Apply requires successful CI for the exact published commit.' }
     return [string]$run.databaseId
+}
+
+function Invoke-MobileMcpPackagePrewarm([string]$Launcher, [string]$Package) {
+    $node = Get-Command node -CommandType Application -ErrorAction Stop | Select-Object -First 1
+    $start = [Diagnostics.ProcessStartInfo]::new()
+    $start.FileName = $node.Source
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    foreach ($argument in @($Launcher, '--install-only', $Package)) { [void]$start.ArgumentList.Add($argument) }
+    $process = [Diagnostics.Process]::new()
+    $process.StartInfo = $start
+    try {
+        if (-not $process.Start()) { throw 'Could not start Node.' }
+        $stdout = $process.StandardOutput.ReadToEndAsync()
+        $stderr = $process.StandardError.ReadToEndAsync()
+        if (-not $process.WaitForExit(1200000)) {
+            $process.Kill($true)
+            $process.WaitForExit()
+            throw "Package installation timed out for $Package."
+        }
+        # Drain both streams before disposal without writing npm output to the report.
+        $null = $stdout.GetAwaiter().GetResult()
+        $null = $stderr.GetAwaiter().GetResult()
+        if ($process.ExitCode -ne 0) { throw "Package installation failed for $Package (exit $($process.ExitCode))." }
+    } finally { $process.Dispose() }
+}
+
+function Initialize-MobilePluginMcp([object[]]$Rows) {
+    $pending = @($Rows | Where-Object {
+        $_.capability -eq 'mobile-development' -and $_.status -in 'missing', 'drift' -and
+        $_.route -ne 'runtime' -and (Get-RowNativeHost $_) -in 'claude', 'codex', 'cursor', 'grok'
+    })
+    if (-not $pending.Count) { return }
+    $sources = @($pending | Select-Object -ExpandProperty source -Unique)
+    if ($sources.Count -ne 1) { throw 'Mobile plugin preflight found multiple package sources.' }
+    $source = $sources[0]
+    $launcher = Join-Path $source 'scripts/launch-pinned-mcp.mjs'
+    if (-not (Test-Path -LiteralPath $launcher -PathType Leaf)) { throw 'Mobile plugin preflight launcher is missing.' }
+    $manifest = Read-Document (Join-Path $source 'mcp.json')
+    $legacyManifest = Read-Document (Join-Path $source '.mcp.json')
+    foreach ($server in 'appium-mobile', 'mobile-mcp') {
+        $pins = @($manifest.mcpServers.$server.args | Where-Object { $_ -match '^(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*@\d+\.\d+\.\d+(?:-[0-9a-z.-]+)?$' })
+        $legacyPins = @($legacyManifest.mcpServers.$server.args | Where-Object { $_ -match '^(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*@\d+\.\d+\.\d+(?:-[0-9a-z.-]+)?$' })
+        if ($pins.Count -ne 1 -or $legacyPins.Count -ne 1 -or $pins[0] -cne $legacyPins[0]) {
+            throw "Mobile plugin preflight could not identify a consistent exact pin for $server."
+        }
+        Invoke-MobileMcpPackagePrewarm $launcher $pins[0]
+    }
 }
 
 if ($nativeMarketplace) {
@@ -886,7 +940,21 @@ if ($Apply) {
     $deploymentLock = [IO.File]::Open((Join-Path $receiptRoot 'deployment.lock'), [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
     try {
     [IO.File]::WriteAllText($receiptPath, (@{ release=$release; changes=@() } | ConvertTo-Json))
+    try {
+        Initialize-MobilePluginMcp $rows
+    } catch {
+        $failed = $true
+        $preflightFailure = $_.Exception.Message
+        foreach ($row in $rows | Where-Object {
+            $_.capability -eq 'mobile-development' -and $_.status -in 'missing', 'drift' -and
+            $_.route -ne 'runtime' -and (Get-RowNativeHost $_) -in 'claude', 'codex', 'cursor', 'grok'
+        }) {
+            $row.status = 'failed'
+            $row.detail = "Mobile plugin preflight failed: $preflightFailure"
+        }
+    }
     foreach ($row in $rows) {
+        if ($failed) { break }
         if ($row.status -notin 'missing', 'drift') { continue }
         # Rows sharing a native owner install once: before attempting, re-observe
         # fresh so a surface whose owner install just verified is skipped.

@@ -49,6 +49,95 @@ try {
     [IO.File]::Delete((Join-Path $installed 'agents/reviewer.md'))
     if (Test-SkillCopy $source $installed) { throw 'Missing shared reviewer was ignored' }
     [IO.File]::WriteAllText((Join-Path $installed 'agents/reviewer.md'), '# Synthetic reviewer')
+
+    # The mobile plugin is loaded by different native hosts. Both manifest
+    # formats and the executable they reference must stay in sync even when
+    # the plugin version does not change.
+    function Get-AgentHubGitTrackedRelativeFiles([string]$Path) {
+        return @('skills/example/SKILL.md', 'scripts/launch-pinned-mcp.mjs', 'mcp.json', '.mcp.json')
+    }
+    foreach ($tree in $source, $installed) {
+        [IO.File]::WriteAllText((Join-Path $tree '.mcp.json'), '{"mcpServers":{"mobile":{}}}')
+        [IO.File]::WriteAllText((Join-Path $tree 'scripts/launch-pinned-mcp.mjs'), 'export const pinned = true;')
+    }
+    foreach ($hostName in 'claude', 'codex', 'cursor', 'grok') {
+        if (-not (Test-SkillCopy $source $installed $hostName)) { throw "Matching mobile package was marked stale on $hostName" }
+        foreach ($relative in 'mcp.json', '.mcp.json', 'scripts/launch-pinned-mcp.mjs') {
+            $path = Join-Path $installed $relative
+            $original = [IO.File]::ReadAllText($path)
+            [IO.File]::WriteAllText($path, 'changed')
+            if (Test-SkillCopy $source $installed $hostName) { throw "$hostName ignored changed $relative" }
+            [IO.File]::Delete($path)
+            if (Test-SkillCopy $source $installed $hostName) { throw "$hostName ignored missing $relative" }
+            [IO.File]::WriteAllText($path, $original)
+        }
+    }
+
+    & {
+        foreach ($name in 'Get-RowNativeHost', 'Set-PluginStatus') {
+            $definition = $ast.Find({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name }, $true)
+            Invoke-Expression $definition.Extent.Text
+        }
+        $live = $false
+        $blockedRoutes = @{}
+        function Get-PluginObservation($Row, [switch]$Fresh) { return $script:mobileObservation }
+        foreach ($hostName in 'claude', 'codex', 'cursor', 'grok') {
+            $row = [pscustomobject]@{
+                host=$hostName; nativeOwnerHost=$hostName; capability='mobile-development'
+                route='native-plugin-installed'; expected='2.0.0'; source=$source
+                observed=$null; previousPath=$null; status=$null; detail=$null
+            }
+            $script:mobileObservation = @{ version='1.0.0'; path=$installed; status=$null; detail=$null }
+            Set-PluginStatus $row
+            if ($row.status -ne 'drift' -or $row.detail -notmatch 'version') { throw "$hostName failed to report an upgrade" }
+            $script:mobileObservation.version = '2.0.0'
+            Set-PluginStatus $row
+            if ($row.status -ne 'current') { throw "$hostName rejected an up-to-date mobile package" }
+            [IO.File]::WriteAllText((Join-Path $installed '.mcp.json'), '{"changed":true}')
+            Set-PluginStatus $row
+            if ($row.status -ne 'drift' -or $row.detail -notmatch 'content') { throw "$hostName failed to report same-version content drift" }
+            [IO.File]::WriteAllText((Join-Path $installed '.mcp.json'), '{"mcpServers":{"mobile":{}}}')
+        }
+    }
+
+    & {
+        foreach ($name in 'Get-RowNativeHost', 'Read-Document', 'Initialize-MobilePluginMcp') {
+            $definition = $ast.Find({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name }, $true)
+            Invoke-Expression $definition.Extent.Text
+        }
+        $script:prewarmedPackages = @()
+        function Invoke-MobileMcpPackagePrewarm([string]$Launcher, [string]$Package) {
+            $script:prewarmedPackages += $Package
+            if ($script:failPrewarm -eq $Package) { throw 'Synthetic installation failure.' }
+        }
+        $manifestText = '{"mcpServers":{"appium-mobile":{"args":["appium-mcp@1.2.3"]},"mobile-mcp":{"args":["@mobilenext/mobile-mcp@4.5.6"]}}}'
+        [IO.File]::WriteAllText((Join-Path $source 'mcp.json'), $manifestText)
+        [IO.File]::WriteAllText((Join-Path $source '.mcp.json'), $manifestText)
+        $rows = @('claude', 'codex', 'cursor', 'grok') | ForEach-Object {
+            [pscustomobject]@{ host=$_; nativeOwnerHost=$_; capability='mobile-development'; route='native-plugin-installed'; status='drift'; source=$source }
+        }
+        Initialize-MobilePluginMcp $rows
+        if (($script:prewarmedPackages -join ',') -ne 'appium-mcp@1.2.3,@mobilenext/mobile-mcp@4.5.6') {
+            throw 'Mobile plugin preflight must install each exact pin once for all selected hosts.'
+        }
+        $script:prewarmedPackages = @()
+        foreach ($row in $rows) { $row.status = 'current' }
+        Initialize-MobilePluginMcp $rows
+        if ($script:prewarmedPackages.Count) { throw 'A current plugin triggered package prewarming.' }
+        $rows[0].status = 'drift'
+        $script:failPrewarm = 'appium-mcp@1.2.3'
+        $failedAsExpected = $false
+        try { Initialize-MobilePluginMcp $rows } catch { $failedAsExpected = $_.Exception.Message -eq 'Synthetic installation failure.' }
+        if (-not $failedAsExpected -or $rows[0].status -ne 'drift') { throw 'A failed preflight altered the existing plugin status.' }
+        $script:failPrewarm = $null
+        [IO.File]::WriteAllText((Join-Path $source '.mcp.json'), $manifestText.Replace('appium-mcp@1.2.3', 'appium-mcp@1.2.4'))
+        $failedAsExpected = $false
+        try { Initialize-MobilePluginMcp $rows } catch { $failedAsExpected = $_.Exception.Message -match 'consistent exact pin' }
+        if (-not $failedAsExpected) { throw 'A mismatched pin passed the mobile plugin preflight.' }
+        [IO.File]::WriteAllText((Join-Path $source 'mcp.json'), '{"mcpServers":{}}')
+        [IO.File]::WriteAllText((Join-Path $source '.mcp.json'), '{"mcpServers":{"mobile":{}}}')
+    }
+
     function Get-AgentHubGitTrackedRelativeFiles([string]$Path) { return @('skills/example/SKILL.md', '.mcp.json', 'mcp_config.json', 'agents/reviewer.md') }
     [IO.File]::WriteAllText((Join-Path $source '.mcp.json'), "{`n  `"mcpServers`": {`n    `"synthetic`": { `"command`": `"pyw`" }`n  }`n}")
     [IO.File]::WriteAllText((Join-Path $source 'mcp_config.json'), '{"mcpServers":{"synthetic":{}}}')

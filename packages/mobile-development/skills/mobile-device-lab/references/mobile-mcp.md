@@ -4,7 +4,7 @@ Read when driving a **real** iPhone or Android device, or when an iOS build, tes
 
 ## Mobile MCP (`mobile-mcp`, registry/mcps.json)
 
-`@mobilenext/mobile-mcp`, pinned, on demand for claude and codex. One tool set for iOS and Android, real devices, emulators and simulators: list devices, install, launch, terminate, tap, swipe, type, press buttons, open URLs, list on-screen elements, screenshots, screen recording, device logs and crash reports. Start with `mobile_list_available_devices`.
+`@mobilenext/mobile-mcp` is pinned and supplied by the enabled native plugin on Claude, Codex, Cursor and Grok. Its tools cover iOS and Android devices, emulators and simulators. Start with `mobile_list_available_devices`.
 
 | Target | Where it runs | State on 2026-11-11 |
 | --- | --- | --- |

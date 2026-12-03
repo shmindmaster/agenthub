@@ -699,7 +699,7 @@
         "mobile-device-lab",
         "mobile-platform-standard"
       ],
-      "contentHash": "2858119FD716866C465D5110419B81BA0E667267A8426CE18B670419B819E699",
+      "contentHash": "2698C4788871E518762112210C46A56F63932940DF7ED11A1341BB7640FD71B5",
       "hashBasis": "packages/mobile-development",
       "status": "active-canonical",
       "catalogEntrypoint": "packages/mobile-development/mobile.ps1 catalog",
@@ -769,7 +769,8 @@
           "deploymentStatus": "native-plugin-installed",
           "components": [
             "skills",
-            "catalog"
+            "catalog",
+            "mcp"
           ]
         },
         {
@@ -793,7 +794,8 @@
           "deploymentStatus": "native-plugin-installed",
           "components": [
             "skills",
-            "catalog"
+            "catalog",
+            "mcp"
           ]
         },
         {
@@ -854,8 +856,8 @@
         }
       ],
       "notes": "Canonical owner of the closed mobile-development contract, both recognizable loose skills, the source public contract at packages/mobile-development/mobile.ps1, the AgentHub-managed deployed runtime package, and registry/mcps.json#appium-mobile. Guest runtime expectations live in registry/mobile-development.json; product eligibility and identity remain solely in registry/mobile-scope.json.",
-      "hostScopeNote": "All active coding hosts receive both skills through their declared route and resolve the catalog through the fleet-managed package under %LOCALAPPDATA%/AgentHub/capabilities/mobile-development, independent of a repository checkout or native marketplace state. Only claude and codex may activate the Appium MCP, matching registry/mcps.json; no host persists it in default configuration.",
-      "hostMappingsNote": "Every active coding host maps the plugin skills and the catalog, and tests/Test-MobileDevelopment.ps1 enforces that, because reading the contract needs no device. The appium-mobile server is narrowed to claude and codex in registry/mcps.json (2026-10-13 pin, narrowed 2026-08-19 after measurement showed every host that opened it spawned a node process of roughly 93 MB with no mobile work in flight), so only those two rows carry the mcp component and only those two can run a session. 2026-11-10: kilo and mimo-code became active hosts and are mapped here for the skills and the catalog, which is a host-independent PowerShell entry point; the same release added the remote Linux Android worker (mobile.ps1 remote), which any host with ssh can call. 2026-11-11: qwen became an active dispatch host (SH-4421) and is mapped here for the skills and the catalog on the same terms. Nothing is installed by default: deployLooseSkills is false, so these rows describe what a host may be given on demand, not what it currently holds."
+      "hostScopeNote": "All active coding hosts map both skills and the fleet-managed catalog. Claude, Codex, Cursor and Grok carry the pinned mobile MCPs in the native plugin, matching registry/mcps.json. No host persists a direct copy in its default MCP configuration.",
+      "hostMappingsNote": "The MCP component records native plugin delivery for the four supported hosts. The host manages each enabled plugin connection and its lifetime. Skill and catalog consumers can use the remote Android worker without starting either mobile MCP."
     },
     {
       "id": "media-studio",
