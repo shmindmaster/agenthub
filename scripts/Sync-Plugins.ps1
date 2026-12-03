@@ -800,7 +800,7 @@ function Get-PluginCleanup($Row) {
 
     if ($owner -eq 'codex') {
         $base = Join-Path $UserProfile ".codex/plugins/cache/$market/$name"
-        Get-AgentHubOldPluginVersions -HostId codex -Plugin $name -Root $base -ActivePath $Row.previousPath -Version $version
+        Get-AgentHubOldPluginVersions -HostId codex -Plugin $name -Root $base -ActivePath $Row.previousPath -Version $version -Manifest @('plugin.json', '.codex-plugin/plugin.json')
         $inventory = @(Get-PluginClientList codex | Where-Object name -eq $name)
         $entries = @($inventory | Where-Object pluginId -ne "$name@$market")
         if ($market -eq 'agenthub' -and $name -eq 'ah-media-studio') {
