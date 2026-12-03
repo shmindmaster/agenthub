@@ -25,4 +25,6 @@ pwsh -NoProfile -File C:/Repos/shmindmaster/agenthub-private/scripts/e2b-run.ps1
 
 For a disposable Kubernetes cluster, use the wrapper with `--template e2b/k3s --script ci/e2b/k3s-smoke.sh`. A script can deploy and test manifests after the readiness steps. Add `--get /remote/file=local-file` for each artifact that must survive sandbox termination. The runner sends committed HEAD, so commit changes before a run and inspect its printed revision.
 
+Add `--openwiki` to provision OpenWiki 0.9.0 inside the E2B workspace before the command starts. The official installer configures Codex, Claude Code, OpenCode, Cursor, Antigravity, GitHub Copilot CLI and Kiro in the sandbox. Each uses the repository in that workspace and the running agent's model session. Ask the agent to initialize the wiki explicitly when needed. Keep the generated `openwiki/` directory as a committed or retrieved artifact if it must outlive the disposable sandbox. Node.js 22.22 or newer is required.
+
 E2B describes the [GitHub Actions integration](https://docs.e2b.dev/use-cases/ci-cd) and the [k3s template](https://docs.e2b.dev/use-cases/k3s).

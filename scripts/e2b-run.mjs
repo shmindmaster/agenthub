@@ -19,7 +19,7 @@ export function parseArgs(argv) {
   options.command = words.length === 1 ? words[0] : words.map(quote).join(' ');
   for (let i = 0; i < head.length; i += 2) {
     const key = head[i].replace(/^--/, '');
-    if (key === 'archive') { options.archive = true; i--; continue; }
+    if (key === 'archive' || key === 'openwiki') { options[key] = true; i--; continue; }
     const value = head[i + 1];
     if (!head[i].startsWith('--') || value === undefined) throw new Error(`unexpected argument ${head[i]}`);
     if (key === 'put' || key === 'get') {
@@ -102,7 +102,18 @@ export async function main(argv) {
       : `git clone -q /home/user/src.bundle /home/user/repo && git -C /home/user/repo checkout -q ${quote(revision)} && git -C /home/user/repo rev-parse HEAD`;
     const setup = await runCommand(box, setupCommand);
     if (setup.exitCode !== 0 || (!options.archive && setup.stdout.trim().split('\n').pop() !== revision)) throw new Error(`checkout failed: ${setup.stderr || setup.stdout}`);
-    await box.files.write('/home/user/command.sh', `export TERM=dumb\ncd /home/user/repo\n${command}\n`);
+    if (options.openwiki) {
+      const installer = join(dirname(fileURLToPath(import.meta.url)), 'setup-openwiki-remote.sh');
+      await box.files.write('/home/user/setup-openwiki.sh', readFileSync(installer, 'utf8').replace(/\r\n/g, '\n'));
+      const installation = await runCommand(box, 'bash /home/user/setup-openwiki.sh', {
+        timeoutMs: Math.round(options.minutes * 60000),
+        envs: { E2B_SANDBOX_ID: box.sandboxId },
+        onStdout: (data) => process.stdout.write(data),
+        onStderr: (data) => process.stderr.write(data),
+      });
+      if (installation.exitCode !== 0) throw new Error(`OpenWiki setup failed with exit code ${installation.exitCode}`);
+    }
+    await box.files.write('/home/user/command.sh', `export TERM=dumb\n${options.openwiki ? 'export PATH="$HOME/.local/bin:$PATH"\n' : ''}cd /home/user/repo\n${command}\n`);
     const result = await runCommand(box, 'bash /home/user/command.sh', { timeoutMs: Math.round(options.minutes * 60000), envs: { E2B_SANDBOX_ID: box.sandboxId, E2B_SOURCE_REVISION: revision }, onStdout: (data) => process.stdout.write(data), onStderr: (data) => process.stderr.write(data) });
     let code = result.exitCode;
     for (const [from, to] of options.get) {
