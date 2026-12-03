@@ -1789,6 +1789,12 @@ function Sync-HostMcp-ConvertedJsonFile {
             # a managed entry retains an unknown historical field. For these
             # strict schemas, canonical ownership means replacing the whole
             # managed entry rather than preserving vendor-invalid residue.
+            # Preserve a user's explicit DocWise disable choice when refreshing
+            # the strict Cursor entry; do not reactivate it during fleet sync.
+            if ($targetKey -eq 'docwise-remote') {
+                $existing = ConvertTo-Hashtable $servers[$targetKey]
+                if ($existing.ContainsKey('disabled')) { $target.disabled = $existing.disabled }
+            }
             $servers[$targetKey] = $target
             continue
         }
@@ -1857,6 +1863,9 @@ function ConvertTo-CopilotMcpEntry {
         if ($CanonicalEntry.ContainsKey('headers')) {
             $entry.headers = Convert-McpStringMapEnvironmentReferences -Map $CanonicalEntry.headers -Style braced
         }
+        if ($CanonicalEntry.ContainsKey('tools')) {
+            $entry.tools = @($CanonicalEntry.tools)
+        }
     } elseif ($CanonicalEntry.type -eq 'stdio') {
         $entry.type = 'stdio'
         $entry.command = $CanonicalEntry.command
@@ -1899,7 +1908,11 @@ function ConvertTo-CursorMcpEntry {
     if ($CanonicalEntry.type -eq 'http') {
         $entry.url = $CanonicalEntry.url
         if ($CanonicalEntry.ContainsKey('headers')) {
-            $entry.headers = Convert-McpStringMapEnvironmentReferences -Map $CanonicalEntry.headers -Style braced
+            if ($CanonicalEntry.headerEnvStyle -eq 'native') {
+                $entry.headers = ConvertTo-Hashtable $CanonicalEntry.headers
+            } else {
+                $entry.headers = Convert-McpStringMapEnvironmentReferences -Map $CanonicalEntry.headers -Style braced
+            }
         }
     } elseif ($CanonicalEntry.type -eq 'stdio') {
         $entry.command = $CanonicalEntry.command

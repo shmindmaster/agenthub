@@ -67,6 +67,25 @@ if ($functionAst) {
     Assert-True ($one.Count -eq 1 -and $one.ContainsKey('beta')) 'a plugin-only host should get only its allowed entry'
 }
 
+# Verify the exact references sent to hosts that expand the same token differently.
+$docwise = $registry.mcpServers | Where-Object id -eq 'docwise-remote'
+foreach ($hostId in 'copilot', 'cursor', 'opencode') {
+    Assert-True ($hostId -in $docwise.hosts -and $null -ne $policy.hosts.$hostId.PSObject.Properties['docwise-remote']) "DocWise is missing its native route on $hostId"
+}
+foreach ($name in 'Convert-McpEnvironmentReference', 'Convert-McpStringMapEnvironmentReferences', 'ConvertTo-CursorMcpEntry', 'ConvertTo-CopilotMcpEntry') {
+    $helperAst = $ast.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name }, $true)
+    Assert-True ($null -ne $helperAst) "$name not found in Sync-AgentHub.ps1"
+    if ($helperAst) { Invoke-Expression $helperAst.Extent.Text }
+}
+$hostedDocwise = @{ type = $docwise.transport; url = $docwise.url; headers = @{ Authorization = $docwise.headers.Authorization } }
+$hostedDocwise.headerEnvStyle = $docwise.hostConfigOverrides.cursor.headerEnvStyle
+$cursorDocwise = ConvertTo-CursorMcpEntry $hostedDocwise
+Assert-True ($cursorDocwise.headers.Authorization -ceq 'Bearer ${env:DOCWISE_MCP_TOKEN}') 'Cursor must use its environment reference for DocWise'
+$hostedDocwise.tools = @($docwise.hostConfigOverrides.copilot.tools)
+$copilotDocwise = ConvertTo-CopilotMcpEntry $hostedDocwise
+Assert-True ($copilotDocwise.headers.Authorization -ceq 'Bearer ${DOCWISE_MCP_TOKEN}') 'Copilot must use its environment reference for DocWise'
+Assert-True (($copilotDocwise.tools -join ',') -eq 'search_docs,get_document,index_status') 'Copilot must expose the hosted DocWise read tools'
+
 # A disabled entry is a host's off switch for a plugin server, so the sync must leave it in place.
 foreach ($name in 'Test-McpEntryDisabled', 'Remove-McpTargetKeys') {
     $helperAst = $ast.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name }, $true)
