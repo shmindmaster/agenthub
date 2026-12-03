@@ -2,7 +2,7 @@
 name: dispatch
 description: Runs a task on another coding-agent host and returns its output. Use when asked to delegate, hand off or run work on another agent, or to list callable hosts.
 metadata:
-  version: "0.13.16"
+  version: "0.13.17"
 ---
 
 # Dispatch to another coding agent
@@ -109,6 +109,12 @@ Exit codes: 0 child succeeded; 2 launch failure; 3 refusal (policy, autonomy, in
 - Use one local coding host at a time. Parallel remote work needs separate
   claims and non-overlapping write scopes. Claim actionable work before launch.
   An independent reviewer reviews the change.
+- Every brief names E2B as its compute lane and forbids local test suites,
+  package installs, builds, dev servers, browser automation and renders on
+  this PC: the child runs them with
+  `pwsh -NoProfile -File C:/Repos/shmindmaster/agenthub-private/scripts/e2b-run.ps1 --owner <project> --template agenthub-work-v1 -- <cmd>`,
+  commits first because only committed HEAD is sent, and uses a venv
+  (`python3 -m venv /tmp/v`) for pip.
 - Every brief ends with the pull-request rule: open as draft, mark it ready for
   review (`gh pr ready`) when the work and tests are done, because that starts
   the Sentry Seer review and a draft is never reviewed, then fix or answer
