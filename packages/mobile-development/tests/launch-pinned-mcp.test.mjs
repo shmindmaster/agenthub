@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -107,9 +107,11 @@ test('CLI imports the executable in its own process and preserves flags, environ
   assert.equal(output.pid, result.pid);
 });
 
-test('native plugin manifests resolve the launcher for all four host routes', async (t) => {
+test('native plugin manifests resolve a linked plugin root for all four host routes', async (t) => {
   const { root, npmCli } = await fixture(t);
   const packageRoot = fileURLToPath(new URL('../', import.meta.url));
+  const linkedRoot = path.join(root, 'linked-plugin');
+  await symlink(packageRoot, linkedRoot, process.platform === 'win32' ? 'junction' : 'dir');
   const cache = path.join(root, 'AgentHub', 'runtime', 'pinned-mcp');
   const hosts = [
     ['Codex', 'mcp.json', 'PLUGIN_ROOT'],
@@ -124,7 +126,7 @@ test('native plugin manifests resolve the launcher for all four host routes', as
       assert.equal(server.command, 'node', `${host}/${name}`);
       await preparePackage(server.args.at(-1), { root: cache, npmCli });
       const placeholder = '${' + variable + '}';
-      const args = server.args.map((arg) => arg.replace(placeholder, packageRoot));
+      const args = server.args.map((arg) => arg.replace(placeholder, linkedRoot));
       const result = await run(process.execPath, args, options);
       assert.equal(result.code, 0, `${host}/${name}: ${result.stderr}`);
       assert.equal(JSON.parse(result.stdout).pid, result.pid, `${host}/${name}`);
