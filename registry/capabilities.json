@@ -2,15 +2,9 @@
   "schemaVersion": 2,
   "generatedAt": "2026-09-13",
   "deployLooseSkills": false,
-  "fleetSuppressedCapabilities": [
-    "assemblyai"
-  ],
+  "fleetSuppressedCapabilities": ["assemblyai"],
   "retiredFleetSkills": [
-    {
-      "name": "autoglm-browser-agent",
-      "retiredOn": "2026-12-01",
-      "reason": "Owner removed AutoGLM from all coding agents."
-    },
+    { "name": "autoglm-browser-agent", "retiredOn": "2026-12-01", "reason": "Owner removed AutoGLM from all coding agents." },
     {
       "name": "repocontext",
       "retiredOn": "2026-08-20",
