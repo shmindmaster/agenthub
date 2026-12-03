@@ -391,6 +391,22 @@ function Get-MappingMarketplace([bool]$Private, [string]$OwnerHost) {
     return 'sarosh-private'
 }
 
+function Get-CodexMarketplaceSource([string[]]$Roots, [string]$Market, [string]$Name) {
+    # Codex installs from its marketplace entry, which may name a Codex-specific package
+    # (sarosh-private ah-docwise -> packages/docwise-codex). The audit must compare the
+    # cache against that package, not the capability's canonical one.
+    foreach ($candidateRoot in @($Roots | Where-Object { $_ })) {
+        $catalog = Read-Document (Join-Path $candidateRoot '.agents/plugins/marketplace.json')
+        if (-not $catalog -or [string]$catalog.name -ne $Market) { continue }
+        $entry = @($catalog.plugins | Where-Object { [string]$_.name -eq $Name }) | Select-Object -First 1
+        if (-not $entry -or [string]$entry.source.source -ne 'local' -or -not $entry.source.path) { return $null }
+        $path = [IO.Path]::GetFullPath((Join-Path $candidateRoot ([string]$entry.source.path)))
+        if (Test-Path -LiteralPath (Join-Path $path 'plugin.json') -PathType Leaf) { return $path }
+        return $null
+    }
+    return $null
+}
+
 function Get-MappingRoute($Cap, [string]$OwnerHost, [string]$DeploymentStatus) {
     # A deployed catalog travels on the loose-skill hosts' runtime rows; hosts with a native
     # plugin install still get the plugin so it appears in their plugin picker.
@@ -546,12 +562,17 @@ $rows = foreach ($cap in Get-AgentHubEffectiveCapabilities -CapabilitiesDocument
         $ownerMapping = if ($nativeOwner -ne $target) { @($cap.hostMappings | Where-Object { [string]$_.hostId -eq $nativeOwner }) | Select-Object -First 1 } else { $mapping }
         $route = Get-MappingRoute $cap $nativeOwner ([string]$ownerMapping.deploymentStatus)
         $market = Get-MappingMarketplace $private $nativeOwner
+        $rowSource = $source
+        if ($nativeOwner -eq 'codex') {
+            $codexSource = Get-CodexMarketplaceSource @($root, $overlay) $market $manifest.name
+            if ($codexSource) { $rowSource = $codexSource }
+        }
         $row = [pscustomobject]@{
             host=$target; plugin=$manifest.name; capability=$cap.id; route=$route
             nativeOwnerHost=$nativeOwner
             expectedEnabled=($ownerMapping.nativePluginEnabled ?? $true)
             expected=$manifest.version; observed=$null; status=$null; detail=$null
-            source=$source; sourceHash=$cap.contentHash; relative=[string]$cap.canonicalSource; marketplace=$market
+            source=$rowSource; sourceHash=$cap.contentHash; relative=[string]$cap.canonicalSource; marketplace=$market
             previousPath=$null; catalog=$cap.deployedCatalog
         }
         # The owner must be an active host with a self-owned mapping for the
