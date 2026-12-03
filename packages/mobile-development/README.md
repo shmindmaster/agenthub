@@ -39,8 +39,9 @@ The command catalog and lifecycle metadata come from
   Claude, Codex, Cursor and Grok. Open a new task after a plugin update to load
   the new configuration.
 - Node.js 22+ runs each MCP directly in its stdio process. The first connection
-  installs the pinned package into the user cache if needed. Prepare the cache
-  before refreshing a host with a short MCP startup timeout by running
+  installs the pinned package into the user cache if needed. AgentHub prepares
+  both pins before applying a managed plugin install or update. For a manual
+  install on a host with a short MCP startup timeout, run
   `node scripts/launch-pinned-mcp.mjs --install-only <the pinned package from registry/mcps.json>`
   for each package from this directory. Later connections reuse the cache.
 - Every active coding host maps `mobile-platform-standard`,

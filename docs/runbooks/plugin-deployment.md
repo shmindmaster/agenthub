@@ -111,6 +111,11 @@ legitimate refresh can need `-AdoptExisting`. Confirm first that the destination
 holds nothing the source does not, then scope the run:
 `pwsh -NoProfile -File scripts/Sync-Capabilities.ps1 -Apply -AdoptExisting -CapabilityId mobile-development`.
 
+`AgentHub.ps1 plugins -Apply` prepares both pinned mobile MCP packages in the
+user cache before changing native mobile plugin registrations. If either install
+fails, the current registrations stay in place. The next native host session
+uses the prepared packages to start both MCP connections automatically.
+
 Keeping every host on the latest version is enforced by that test rather than by a schedule, because no AgentHub script may register a recurring job. It reads Claude's `installed_plugins.json` plus every cache a host copies into: Codex by version folder, Cursor by marketplace commit, Antigravity and Cline as flat folders, and Factory by nested manifest. Private overlay packages resolve under `overlays/personal/packages`, so `ah-sarosh` and `ah-linkedin` are covered rather than silently skipped.
 
 It compares content and not only version, because a host that copies ignores a content change at an unchanged version. Measured 2026-11-05: `ah-sarosh` carried a stale `write/SKILL.md` on Antigravity and Factory while every copy reported 1.1.2, which no version comparison could have caught. A failure names the host and the exact command that fixes it. Copilot loads this repository live and Amp is rebuilt from source by `scripts/Install-AmpPlugins.py`, so neither carries a version to compare; `tests/Test-AmpPlugins.ps1` covers Amp's shape instead.
