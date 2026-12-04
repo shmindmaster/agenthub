@@ -5,12 +5,12 @@ $ErrorActionPreference = 'Stop'
 $profileHome = Join-Path $env:LOCALAPPDATA 'AgentHub\codex-inkling'
 $configPath = Join-Path $profileHome 'config.toml'
 $expectedConfig = @'
-model = "inkling-mini-uncensored"
-model_reasoning_effort = "medium"
-model_provider = "agenthub-inkling"
+model = "qwen4-35b-uncensored"
+model_reasoning_effort = "high"
+model_provider = "agenthub-qwen4"
 
-[model_providers.agenthub-inkling]
-name = "AgentHub Inkling Gateway"
+[model_providers.agenthub-qwen4]
+name = "AgentHub Qwen4 Gateway"
 base_url = "https://inference.shtrial.com/v1"
 env_key = "AGENTHUB_INFERENCE_KEY"
 wire_api = "responses"
