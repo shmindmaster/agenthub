@@ -753,7 +753,7 @@
       "model": "qwen4-35b-uncensored",
       "displayName": "Qwen4 35B Uncensored",
       "baseUrl": "https://inference.shtrial.com/v1",
-      "apiKey": "",
+      "apiKey": "${AGENTHUB_INFERENCE_KEY}",
       "provider": "generic-chat-completion-api",
       "maxOutputTokens": 16384,
       "maxContextLimit": 262144,
