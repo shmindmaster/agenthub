@@ -58,7 +58,7 @@ try {
         otherSetting = 'keep-me'
         customModels = @(
             @{ model = 'owner-private'; displayName = 'Owner'; baseUrl = 'https://example.com/v1'; apiKey = $fakeKey; provider = 'generic-chat-completion-api' },
-            @{ model = $canonicalIds[0]; displayName = 'Stale Name'; baseUrl = 'https://example.com/stale'; apiKey = $fakeKeyDrifted; provider = 'generic-chat-completion-api' }
+            @{ model = $canonicalIds[0]; displayName = 'Stale Name'; baseUrl = 'https://example.com/stale'; apiKey = $fakeKeyDrifted; apiKeyHelper = 'fixture-helper'; provider = 'generic-chat-completion-api' }
         )
     }
     $drifted | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $settingsFile -Encoding utf8
@@ -69,6 +69,8 @@ try {
     $null = & $installer -Apply -UserProfile $root *>&1
     $after2 = Get-Content -LiteralPath $settingsFile -Raw -Encoding UTF8 | ConvertFrom-Json
     $after2Ids = @($after2.customModels | ForEach-Object { [string]$_.model })
+    Report '-Apply preserves an existing per-user key helper on a managed model' `
+        ((@($after2.customModels | Where-Object { [string]$_.model -eq $canonicalIds[0] })[0]).apiKeyHelper -eq 'fixture-helper') ''
     Report '-Apply merges canonical entries and preserves the owner entry untouched' `
         (('owner-private' -in $after2Ids) -and (($canonicalIds | Where-Object { $_ -notin $after2Ids }).Count -eq 0) -and ((@($after2.customModels | Where-Object { [string]$_.model -eq 'owner-private' } | ForEach-Object { [string]$_.apiKey })[0]) -ceq $fakeKey)) ($after2Ids -join ', ')
 } finally {
