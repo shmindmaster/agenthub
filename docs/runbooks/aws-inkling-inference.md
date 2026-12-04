@@ -1,5 +1,7 @@
 # Inkling 2 Mini AWS inference worker
 
+Superseded for the preferred private model by CORE-240: the fleet now serves qwen4-35b-uncensored (OpenUncensored/Qwen4-35B-A3B-Uncensored, BF16, 262144 ctx) on a MahumTech Ohio g7e.4xlarge Spot worker behind the same gateway; see [aws-qwen4-inference.md](aws-qwen4-inference.md). Inkling worker retired.
+
 Status: The AWS Spot worker, `inkling-mini` gateway alias, and core API capabilities were verified on 2026-12-01. Live instance, lease, spend, and rollback state remain in private operations tracking. The endpoint and existing models continue to use the gateway described in [daytona-inference-gateway.md](daytona-inference-gateway.md).
 
 ## Existing hosting
