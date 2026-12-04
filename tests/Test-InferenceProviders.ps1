@@ -24,8 +24,8 @@ Assert-True ($spec.provider.baseUrl -eq 'https://inference.shtrial.com/v1') 'bas
 Assert-True (-not $spec.provider.default) 'provider.default must be false'
 Assert-True ($spec.provider.preserveExistingDefaults) 'preserveExistingDefaults must be true'
 $aliases = @($spec.models | ForEach-Object id)
-Assert-True ($aliases.Count -eq 1 -and $aliases[0] -eq 'inkling-mini-uncensored') 'Only the current Inkling model may be selectable'
-Assert-True ($spec.provider.displayName -eq 'SHTrial Private Inference' -and $spec.models[0].displayName -eq 'Inkling 2 Mini Uncensored') 'Provider or model display name mismatch'
+Assert-True ($aliases.Count -eq 1 -and $aliases[0] -eq 'qwen4-35b-uncensored') 'Only the current Qwen4 model may be selectable'
+Assert-True ($spec.provider.displayName -eq 'SHTrial Private Inference' -and $spec.models[0].displayName -eq 'Qwen4 35B Uncensored') 'Provider or model display name mismatch'
 Assert-True (@($spec.plannedModels).Count -eq 0) 'Obsolete planned model aliases must not reappear'
 
 $catalog = Get-Content -LiteralPath $catalogPath -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -41,7 +41,7 @@ Assert-True ($catalog.roles.engineering.engine -eq 'dual') 'engineering engine m
 # 8003 since 2026-11-26: that is the port the live gateway alias is registered on. It must be the
 # port gpu.py builds the preview link from, or `up` registers a backend nothing listens on.
 Assert-True ($catalog.roles.engineering.port -eq 8003 -and $catalog.roles.engineering.flagshipPort -eq 8002) 'engineering ports must be 8003 and 8002'
-Assert-True ($catalog.roles.engineering.flagshipEnabled -eq $false) 'engineering flagshipEnabled must be false while Inkling is deferred'
+Assert-True ($catalog.roles.engineering.flagshipEnabled -eq $false) 'engineering flagshipEnabled must be false while the Inkling flagship stays retired'
 $gpuHelperRaw = Get-Content -LiteralPath (Join-Path $repoRoot 'scripts' 'daytona-inference' 'gpu.py') -Raw -Encoding UTF8
 Assert-True ($gpuHelperRaw -match 'flagship_enabled\s*=' -and $gpuHelperRaw -match 'if flagship_enabled:\s*wait_for_sandbox_models') 'gpu.py must gate flagship port wait behind flagship_enabled so deferred Inkling does not hang up engineering'
 Assert-True ($gpuHelperRaw -match [regex]::Escape('[v]llm\.entrypoints\.openai\.api_server')) 'gpu.py DEFAULT_ALIVE_PATTERN must recognize module-invoked vLLM servers'
@@ -631,14 +631,14 @@ try {
         $oc = Get-Content "$fakeHome/.config/opencode/opencode.json" -Raw -Encoding UTF8 | ConvertFrom-Json
         Assert-True ($oc.model -eq 'zai-glm-plan/glm-5.4') 'OpenCode default model changed'
         Assert-True ($oc.small_model -eq 'zai-glm-plan/glm-5.4-flash') 'OpenCode small_model changed'
-        Assert-True ($oc.providers.'agenthub-daytona'.settings.headerTimeout -eq 420000) 'OpenCode SHTrial header timeout must survive fleet sync'
-        $im = $oc.providers.'agenthub-daytona'.models.'inkling-mini-uncensored'
-        Assert-True ($null -ne $im -and $im.limit.context -eq 262144 -and $im.limit.output -eq 32768 -and (-not $im.disabled)) 'Inkling context/output/disabled mismatch'
+        Assert-True ($oc.providers.'agenthub-daytona'.settings.headerTimeout -eq 1200000) 'OpenCode SHTrial header timeout must survive fleet sync'
+        $im = $oc.providers.'agenthub-daytona'.models.'qwen4-35b-uncensored'
+        Assert-True ($null -ne $im -and $im.limit.context -eq 262144 -and $im.limit.output -eq 16384 -and (-not $im.disabled)) 'Qwen4 context/output/disabled mismatch'
         Assert-True (@($oc.providers.'agenthub-daytona'.models.PSObject.Properties).Count -eq 1) 'OpenCode must expose exactly one SHTrial model'
 
         $codexCfg = Get-Content "$fakeHome/.codex/config.toml" -Raw -Encoding UTF8
         Assert-True ($codexCfg -notmatch '\[profiles\.daytona-') 'Codex config.toml must not contain inline [profiles.daytona-*]'
-        foreach ($p in @('inkling-mini-uncensored')) {
+        foreach ($p in @('qwen4-35b-uncensored')) {
             Assert-True (Test-Path -LiteralPath "$fakeHome/.codex/$p.config.toml") "Missing standalone Codex profile $p.config.toml"
         }
 
@@ -648,8 +648,8 @@ try {
         Assert-True ($faIds -contains 'old-gateway-default') 'Factory gateway entry still named by the custom: default must be kept'
         Assert-True ($faIds -notcontains 'old-gateway-unused') 'Stale Factory gateway entry must be pruned'
         Assert-True ($faIds -contains 'glm-5.4-zai') 'Factory entry for another endpoint must be preserved'
-        $faInk = @($fa.customModels | Where-Object { $_.model -eq 'inkling-mini-uncensored' })
-        Assert-True ($faInk.Count -eq 1 -and $faInk[0].maxContextLimit -eq 262144) 'Factory Inkling entry must carry maxContextLimit'
+        $faInk = @($fa.customModels | Where-Object { $_.model -eq 'qwen4-35b-uncensored' })
+        Assert-True ($faInk.Count -eq 1 -and $faInk[0].maxContextLimit -eq 262144) 'Factory Qwen4 entry must carry maxContextLimit'
 
         $cl = Get-Content "$fakeHome/.cline/data/settings/providers.json" -Raw -Encoding UTF8 | ConvertFrom-Json
         Assert-True ($cl.lastUsedProvider -eq 'cline') 'Cline lastUsedProvider changed'
@@ -658,7 +658,7 @@ try {
 
         $grokCfg = Get-Content "$fakeHome/.grok/config.toml" -Raw -Encoding UTF8
         Assert-True ($grokCfg -notmatch '\[model\.daytona-specialist\]') 'Legacy Grok [model.daytona-specialist] must be pruned'
-        Assert-True ($grokCfg -match 'Inkling 2 Mini Uncensored') 'Grok display names must include the model label the registry actually serves'
+        Assert-True ($grokCfg -match 'Qwen4 35B Uncensored') 'Grok display names must include the model label the registry actually serves'
 
         $vscCfg = Get-Content "$fakeRoaming/Code - Insiders/User/chatLanguageModels.json" -Raw -Encoding UTF8 | ConvertFrom-Json
         Assert-True (@($vscCfg | Where-Object { $_.name -eq 'Daytona H200' }).Count -eq 0) 'Legacy VS Code Daytona H200 group must be pruned'

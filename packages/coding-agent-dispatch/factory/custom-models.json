@@ -750,16 +750,16 @@
       }
     },
     {
-      "model": "inkling-mini-uncensored",
+      "model": "qwen4-35b-uncensored",
+      "displayName": "Qwen4 35B Uncensored",
       "baseUrl": "https://inference.shtrial.com/v1",
       "apiKey": "${AGENTHUB_INFERENCE_KEY}",
       "provider": "generic-chat-completion-api",
-      "maxOutputTokens": 32768,
+      "maxOutputTokens": 16384,
       "maxContextLimit": 262144,
       "extraArgs": {
-        "model": "inkling-mini-uncensored"
-      },
-      "displayName": "Inkling 2 Mini Uncensored"
+        "model": "qwen4-35b-uncensored"
+      }
     },
     {
       "model": "qwen4-max-tp",

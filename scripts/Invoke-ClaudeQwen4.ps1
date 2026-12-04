@@ -1,5 +1,5 @@
 # Opt-in Claude Code session through the AgentHub Anthropic-compatible gateway.
-# The Inkling backend must be available before invoking this launcher.
+# The Qwen4 backend must be available before invoking this launcher.
 # Use Claude Code's bearer-token variable for the gateway virtual key.
 $ErrorActionPreference = 'Stop'
 
@@ -15,8 +15,8 @@ try {
     $env:ANTHROPIC_BASE_URL = 'https://inference.shtrial.com'
     Remove-Item Env:ANTHROPIC_API_KEY -ErrorAction SilentlyContinue
     $env:ANTHROPIC_AUTH_TOKEN = $key
-    $env:CLAUDE_CODE_MAX_CONTEXT_TOKENS = '229376'
-    & claude --bare --model inkling-mini-uncensored --effort medium @args
+    $env:CLAUDE_CODE_MAX_CONTEXT_TOKENS = '245760'
+    & claude --bare --model qwen4-35b-uncensored --effort high @args
     exit $LASTEXITCODE
 }
 finally {
