@@ -2,9 +2,15 @@
   "schemaVersion": 2,
   "generatedAt": "2026-09-13",
   "deployLooseSkills": false,
-  "fleetSuppressedCapabilities": ["assemblyai"],
+  "fleetSuppressedCapabilities": [
+    "assemblyai"
+  ],
   "retiredFleetSkills": [
-    { "name": "autoglm-browser-agent", "retiredOn": "2026-12-01", "reason": "Owner removed AutoGLM from all coding agents." },
+    {
+      "name": "autoglm-browser-agent",
+      "retiredOn": "2026-12-01",
+      "reason": "Owner removed AutoGLM from all coding agents."
+    },
     {
       "name": "repocontext",
       "retiredOn": "2026-08-20",
@@ -870,7 +876,7 @@
         "produce",
         "finish"
       ],
-      "contentHash": "A33FD7424E34ABA9A85F362EAE48CD44BDA560EE8B3F385211D8A78B78DEB3D2",
+      "contentHash": "81DA27B23D2AD5B544DFD203D5537B661E26AC3FC2E44E3AE500A33AF8B30CFD",
       "hashBasis": "packages/media-studio",
       "status": "active-canonical",
       "hostMappings": [
