@@ -11,6 +11,16 @@
       ]
     },
     {
+      "skill": "reconcile-credits",
+      "kind": "recovery",
+      "input": "A provider portal is unavailable and only an older award email can be found.",
+      "expected": "Record the access failure, preserve the dated award evidence and continue checking other providers without inventing a current balance.",
+      "evidence": [
+        "Do not infer a current balance from an award or email.",
+        "Continue other checks when one account is unavailable."
+      ]
+    },
+    {
       "skill": "scout",
       "kind": "workflow",
       "input": "Find open grants for a synthetic caregiving product and add them to a synthetic register.",
