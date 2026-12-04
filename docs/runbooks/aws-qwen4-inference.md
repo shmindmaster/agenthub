@@ -63,11 +63,11 @@ IAM doc/policy (8000f series) and SSM port forwarding:
 - Public URL unchanged: `https://inference.shtrial.com/v1` (Cloudflare DNS -> Oregon gateway
   `i-03ca9964a28f553f9`). Anthropic-compatible base `https://inference.shtrial.com`.
 - `reasoning_effort`: `low` / `high` / `xhigh` (NOT `medium`); default `high`.
-- Opt-in launchers: `scripts/Invoke-ClaudeInkling.ps1` (Claude Code, `--effort high`,
-  `CLAUDE_CODE_MAX_CONTEXT_TOKENS=245760`) and `scripts/Invoke-CodexInkling.ps1` (isolated
-  `%LOCALAPPDATA%\AgentHub\codex-inkling` CODEX_HOME, provider `agenthub-qwen4`). Filenames kept
-  for compatibility. Fleet host configs roll out via `sync_inference_providers.py` after gateway
-  acceptance.
+- Opt-in launchers: `scripts/Invoke-ClaudeQwen4.ps1` (Claude Code, `--effort high`,
+  `CLAUDE_CODE_MAX_CONTEXT_TOKENS=245760`) and `scripts/Invoke-CodexQwen4.ps1` (isolated
+  `%LOCALAPPDATA%\AgentHub\codex-qwen4` CODEX_HOME, provider `agenthub-qwen4`; migrates a known
+  retired `codex-inkling` profile automatically). Fleet host configs roll out via
+  `sync_inference_providers.py` after gateway acceptance.
 
 ## Recovery
 

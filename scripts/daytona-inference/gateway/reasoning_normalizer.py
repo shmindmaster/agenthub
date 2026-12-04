@@ -21,6 +21,14 @@ except Exception:  # pragma: no cover - allows standalone unit testing without l
 
 
 REASONING_POLICY: dict[str, dict[str, Any]] = {
+    # Qwen4 (CORE-240 preferred private model): the chat template accepts low/high/xhigh/off
+    # and rejects medium, so map medium to high. vllm_chat_template also enables system coalescing.
+    "qwen4-35b-uncensored": {
+        "default": "high",
+        "supported": {"low", "high", "xhigh"},
+        "aliases": {"medium": "high", "minimal": "low"},
+        "vllm_chat_template": True,
+    },
     "qwen3.8-27b-unc-q8": {
         "default": "medium",
         "supported": {"low", "medium", "xhigh"},
