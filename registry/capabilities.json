@@ -1273,9 +1273,10 @@
       "managedSkillNames": [
         "scout",
         "prioritize",
-        "plan-application"
+        "plan-application",
+        "reconcile-credits"
       ],
-      "contentHash": "5F14D6C19827D69B1A09D480EE7C7A70E8B326D6259748CA26E2EB68B1643DA4",
+      "contentHash": "0D508F9BD20E1DC7167DDE080D612B52EE6C663C6DE2BF6F20C3885C58085A50",
       "hashBasis": "packages/funding",
       "status": "active-canonical",
       "hostMappings": [
@@ -1386,7 +1387,7 @@
         ],
         "optional": []
       },
-      "notes": "Funding research through three skills (scout, prioritize, plan-application) and a dependency-free Node reader for the register (skills/scout/scripts/register.mjs); no MCP server and no hook, so nothing connects until a skill is used. Discovery calls keyless public APIs (Grants.gov, NIH RePORTER, NSF Award Search, USAspending, Devpost) with plain HTTP, so every host gets the same result without a search plugin. The skills read and update the records folder named by FUNDING_RECORDS_ROOT and create no second store. Paid databases and sources that need a new account are owner decisions and are not wired. A single gateway MCP server is a recorded future option, not built.",
+      "notes": "Funding research and credit reconciliation through four skills (scout, prioritize, plan-application, reconcile-credits) and a dependency-free Node reader for the register (skills/scout/scripts/register.mjs); no MCP server and no hook, so nothing connects until a skill is used. Discovery calls keyless public APIs (Grants.gov, NIH RePORTER, NSF Award Search, USAspending, Devpost) with plain HTTP, so every host gets the same result without a search plugin. Discovery and planning use FUNDING_RECORDS_ROOT. Reconciliation uses the user-specified credit tracker and authorized connected accounts. No second store is created. Paid databases and sources that need a new account are owner decisions and are not wired. A single gateway MCP server is a recorded future option, not built.",
       "kind": "workflow",
       "maturity": "beta",
       "provenance": "agenthub-owned"

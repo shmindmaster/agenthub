@@ -1,6 +1,16 @@
 {
   "scenarios": [
     {
+      "skill": "reconcile-credits",
+      "kind": "workflow",
+      "input": "Reconcile two synthetic entity accounts when one has an award email and the other has a current portal balance.",
+      "expected": "Keep the original award and the observed usable balance distinct, preserve entity boundaries and update the existing tracker with dated evidence.",
+      "evidence": [
+        "Keep the original award, current usable balance, consumed amount, eligible products, claim status, renewal, expiry and cash overage terms distinct.",
+        "Do not infer a current balance from an award or email."
+      ]
+    },
+    {
       "skill": "scout",
       "kind": "workflow",
       "input": "Find open grants for a synthetic caregiving product and add them to a synthetic register.",
