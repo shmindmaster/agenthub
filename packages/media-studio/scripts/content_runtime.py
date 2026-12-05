@@ -287,8 +287,12 @@ def _epoch_ledger(raw, workspace, text, model_id, request):
                       else "eleven_multilingual_v2" if project_v2 else "eleven_flash_v2_5")
     # The owner grant records the approval ceiling. The adapter's `maximum_credits`
     # remains an independent operational ceiling and may be lower, but never higher.
-    project_grant = (policy.get("owner_authorized_maximum_credits") if project_v4
-                     else project_limit)
+    if project_v4:
+        project_grant = policy.get("owner_authorized_maximum_credits")
+        if type(project_grant) is not int:
+            raise RuntimeError("Project epoch requires exact owner approval and pinned speech request")
+    else:
+        project_grant = project_limit
     project_approval = f"Approve {project_grant:,} existing credits" if project_v2 else "Authorize 12,000 existing credits"
     if project:
         # A separate, explicitly approved project authorization never raises the

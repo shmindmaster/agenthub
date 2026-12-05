@@ -311,7 +311,8 @@ class ModelSettings(OfflineCase):
         payload = {"text": TEXT, "model_id": "eleven_v4", "voice_settings": {"stability": 0.5, "similarity_boost": 0.75},
                    "apply_text_normalization": "auto"}
         request = {"provider": "elevenlabs/rest/v1", "voice_id": VOICE, "model_id": "eleven_v4", "output_format": FORMAT,
-                   "revision": REVISION, "payload": payload, "quality_policy": "owner-voice-five-gates-v1"}
+                   "revision": REVISION, "payload": payload, "with_timestamps": False,
+                   "quality_policy": "owner-voice-five-gates-v1"}
         self.assertEqual(result["request_sha256"], content_runtime.request_key(request))
         self.assertEqual(result["text_sha256"], hashlib.sha256(TEXT.encode()).hexdigest())
         self.assertEqual(result["pronunciation_locators_sha256"], content_runtime.request_key([]))
