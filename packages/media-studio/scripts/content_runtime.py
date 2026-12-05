@@ -285,16 +285,24 @@ def _epoch_ledger(raw, workspace, text, model_id, request):
     project_v4 = project_v2 and policy.get("model_id") == "eleven_v4"
     selected_model = (lane["model"] if lane else "eleven_v4" if project_v4
                       else "eleven_multilingual_v2" if project_v2 else "eleven_flash_v2_5")
-    # Only a v4 manifest may approve less than the limit; every other kind keeps its one fixed grant.
-    project_grant = ceiling if project_v4 else project_limit
+    # The owner grant records the approval ceiling. The adapter's `maximum_credits`
+    # remains an independent operational ceiling and may be lower, but never higher.
+    if project_v4:
+        project_grant = policy.get("owner_authorized_maximum_credits")
+        if type(project_grant) is not int:
+            raise RuntimeError("Project epoch requires exact owner approval and pinned speech request")
+    else:
+        project_grant = project_limit
     project_approval = f"Approve {project_grant:,} existing credits" if project_v2 else "Authorize 12,000 existing credits"
     if project:
         # A separate, explicitly approved project authorization never raises the
         # generic recovery ceiling or rewrites an existing epoch's authority.
-        if (ceiling > project_limit or policy.get("owner_authorized_maximum_credits") != project_grant
-                or (project_v4 and type(policy.get("owner_authorized_maximum_credits")) is not int)
+        if (ceiling > project_limit
+                or (project_v4 and (type(project_grant) is not int or project_grant < ceiling))
+                or (not project_v4 and policy.get("owner_authorized_maximum_credits") != project_grant)
                 or policy.get("owner_authorization") != project_approval
-                or (project_v2 and (ceiling != project_grant or policy.get("model_id") != selected_model))
+                or (project_v2 and (not project_v4 and ceiling != project_grant
+                                    or policy.get("model_id") != selected_model))
                 or not epoch.startswith("elevenlabs-project-")
                 or policy.get("additional_batch_id") is not None
                 or not isinstance(request, dict)
