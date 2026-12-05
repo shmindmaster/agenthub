@@ -7,6 +7,7 @@ There is no default voice, model or budget. The quote subcommands are offline an
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 import math
@@ -154,6 +155,34 @@ def speech_payload(args):
             **({"pronunciation_dictionary_locators": locators} if locators else {})}
 
 
+def decode_timestamped_response(raw, text):
+    """Validate official timestamped-TTS JSON and return its audio and character clock."""
+    try:
+        value = json.loads(raw)
+        audio = base64.b64decode(value["audio_base64"], validate=True)
+        alignment = value["alignment"]
+        chars = alignment["characters"]
+        starts = alignment["character_start_times_seconds"]
+        ends = alignment["character_end_times_seconds"]
+        if (not audio or not isinstance(chars, list) or not chars
+                or not isinstance(starts, list) or not isinstance(ends, list)
+                or len(chars) != len(starts) or len(chars) != len(ends)
+                or "".join(chars) != text):
+            raise ValueError
+        previous = 0.0
+        for start, end in zip(starts, ends):
+            if (not isinstance(start, (int, float)) or not math.isfinite(start)
+                    or not isinstance(end, (int, float)) or not math.isfinite(end)
+                    or start < previous or end < start):
+                raise ValueError
+            previous = end
+        return audio, {"characters": chars, "character_start_times_seconds": starts,
+                       "character_end_times_seconds": ends,
+                       "normalized_alignment": value.get("normalized_alignment")}
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError):
+        raise RuntimeError("Timestamped response did not contain complete ordered audio and character alignment") from None
+
+
 def quote(args):
     print(json.dumps(governed.quote(args, args.voice_id, args.model_id, args.output_format, speech_payload(args))))
     return 0
@@ -163,7 +192,8 @@ def _prepare_output(args):
     """Refuse before any spend when the destination or its receipt is taken or unwritable."""
     output = pathlib.Path(args.output).expanduser()
     receipt_path = output.with_suffix(output.suffix + ".provenance.json")
-    if output.exists() or receipt_path.exists():
+    alignment_path = output.with_suffix(output.suffix + ".alignment.json") if getattr(args, "with_timestamps", False) else None
+    if output.exists() or receipt_path.exists() or (alignment_path and alignment_path.exists()):
         raise RuntimeError("Output or receipt already exists; reuse it or choose a new take path")
     # Resolve a usable local destination before consuming provider credits.
     try:
@@ -173,11 +203,17 @@ def _prepare_output(args):
         output.unlink()
     except OSError:
         raise RuntimeError("Output destination is not writable; no generation was requested") from None
-    return output, receipt_path
+    return output, receipt_path, alignment_path
 
 
-def _write_output(output, receipt_path, raw, receipt):
+def _write_output(output, receipt_path, raw, receipt, alignment_path=None, alignment=None):
     receipt["output"] = str(output.resolve())
+    if alignment_path is not None and alignment is not None:
+        alignment_bytes = json.dumps(alignment, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        alignment_path.write_bytes(alignment_bytes)
+        receipt["alignment"] = {"path": str(alignment_path.resolve()),
+                                "sha256": hashlib.sha256(alignment_bytes).hexdigest(),
+                                "method": "elevenlabs-timestamped-tts"}
     # Save the receipt first; a failed local save remains recoverable without repurchasing.
     with receipt_path.open("x", encoding="utf-8") as handle:
         handle.write(json.dumps(receipt, indent=2) + "\n")
@@ -198,9 +234,21 @@ def tts(args):
         return 0
     if args.max_credits is None or not args.max_credits.is_integer() or args.max_credits <= 0:
         raise RuntimeError("Paid generation requires a positive integer --max-credits")
-    output, receipt_path = _prepare_output(args)
+    output, receipt_path, alignment_path = _prepare_output(args)
     raw, receipt = governed.generate(sys.modules[__name__], args, authorized, args.voice_id, args.model_id, args.output_format, payload)
-    return _write_output(output, receipt_path, raw, receipt)
+    alignment = None
+    if args.with_timestamps:
+        provider_hash = receipt["output_sha256"]
+        raw, clock = decode_timestamped_response(raw, args.text)
+        receipt["provider_response_sha256"] = provider_hash
+        receipt["output_sha256"] = hashlib.sha256(raw).hexdigest()
+        receipt["output_bytes"] = len(raw)
+        receipt["content_type"] = "audio/mpeg"
+        alignment = {"schema": "media-studio/elevenlabs-timestamped-tts/1",
+                     "provider": "elevenlabs", "request_id": receipt.get("request_id"),
+                     "text_sha256": hashlib.sha256(args.text.encode("utf-8")).hexdigest(),
+                     "alignment": clock}
+    return _write_output(output, receipt_path, raw, receipt, alignment_path, alignment)
 
 
 def _subscription():
@@ -394,7 +442,7 @@ def _lane_paid(args, operation, content, payload, authorized, preflight, extra):
         return 0
     if args.max_credits is None or not args.max_credits.is_integer() or args.max_credits <= 0:
         raise RuntimeError("Paid generation requires a positive integer --max-credits")
-    output, receipt_path = _prepare_output(args)
+    output, receipt_path, _ = _prepare_output(args)
     raw, receipt = governed.generate_lane(sys.modules[__name__], args, authorized, operation,
                                           content, args.output_format, payload, preflight, extra)
     return _write_output(output, receipt_path, raw, receipt)
@@ -471,6 +519,8 @@ def speech_arguments(parser):
     parser.add_argument("--previous-text")
     parser.add_argument("--next-text")
     parser.add_argument("--output-format", default=DEFAULT_OUTPUT_FORMAT)
+    parser.add_argument("--with-timestamps", action="store_true",
+                        help="Use the governed timestamped-TTS endpoint and save its character alignment")
     parser.add_argument("--pronunciation-dictionary", action="append", metavar="ID:VERSION",
                         help=f"Repeatable, max {MAX_DICTIONARY_LOCATORS}, applied in order")
 
