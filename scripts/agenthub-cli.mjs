@@ -6,7 +6,7 @@
  * lifecycle logic stays in PowerShell.
  */
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -35,6 +35,7 @@ Commands:
 
 Options:
   --apply              Only for sync
+  -v, --version        Show the installed package version
   -h, --help           Show this help
 
 Docs: https://github.com/shmindmaster/agenthub#readme
@@ -87,6 +88,11 @@ function run(shell, args) {
 
 async function main() {
   const argv = process.argv.slice(2);
+  if (argv.length === 1 && (argv[0] === "--version" || argv[0] === "-v")) {
+    const pkg = JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8"));
+    process.stdout.write(`${pkg.version}\n`);
+    return;
+  }
   if (argv[0] === "doctor") {
     const { main: doctor } = await import("../src/doctor/cli.js");
     process.exitCode = await doctor(argv.slice(1));

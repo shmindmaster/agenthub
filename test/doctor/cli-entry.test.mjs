@@ -70,6 +70,17 @@ test('an unknown command exits 2 instead of pointing at the sync engine', () => 
   assert.match(r.stderr, /Unknown command 'frobnicate'/);
 });
 
+test('version reports the installed package version without PowerShell', () => {
+  const root = packageShapedCopy();
+  const expected = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
+  for (const option of ['--version', '-v']) {
+    const result = runCli(root, [option], emptyPath());
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout.trim(), expected);
+    assert.equal(result.stderr, '');
+  }
+});
+
 test('doctor runs from the npm package with no PowerShell on PATH', () => {
   const root = packageShapedCopy();
   const home = mkdtempSync(join(tmpdir(), 'agenthub-home-'));
