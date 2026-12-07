@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // Builds the media catalogue from the asset records in Media Studio job files.
 //
-// Reads every job.json under the jobs root (default MEDIA_STUDIO_ROOT or D:/Media-Studio), validates its
+// Reads every job.json under the jobs root (--jobs or MEDIA_STUDIO_ROOT), validates its
 // `asset` block against schemas/job.schema.json, resolves the collection against
 // registry/product-video-delivery.json plus the private overlay, and writes:
 //   <out>/assets/<assetId>.json  durable copy of each accepted record, kept when the job is retired
 //   <out>/catalog.json           every asset with its resolved links
 //   <out>/README.md              browsable table per collection
 //   <out>/sources.md             reverse index: which media depends on each source
-// Sources are read from the synced local copies (D:/OneDrive - MahumTech, F:/My Drive); sourceChanges lists
+// Sources are read from their synced local copies (localPath); sourceChanges lists
 // pinned sources whose content hash changed and sources that are missing. Neither fails the run.
 // Records already in <out>/assets are read too, so retiring a job never drops its asset from the catalogue.
 // Exits 1 when a record is invalid, names an unknown collection, or breaks the file-name convention.
@@ -54,34 +54,43 @@ export function findJobFiles(root, depth = 6) {
   return found.sort();
 }
 
-export function loadCollections(registry, overlay) {
+// The library root is machine-specific: the private overlay's libraryPolicy.currentRoot, else MEDIA_LIBRARY_ROOT.
+// Public rows only name a libraryFolder relative to it. Without a root, location checks are skipped.
+export function loadCollections(registry, overlay, env = {}) {
   const refs = overlay?.collectionReferences?.collections || {};
+  const root = (overlay?.libraryPolicy?.currentRoot || env.MEDIA_LIBRARY_ROOT || '').replace(/\\/g, '/').replace(/\/$/, '');
   const map = new Map();
   for (const row of [...(registry?.products || []), ...(overlay?.products || [])]) {
-    map.set(row.productId, { ...row, ...(refs[row.productId] || {}) });
+    const folder = (row.libraryFolder || '').replace(/\\/g, '/').replace(/^\/|\/$/g, '');
+    map.set(row.productId, { ...row, ...(refs[row.productId] || {}), libraryRoot: root && folder ? `${root}/${folder}` : null });
   }
   return map;
 }
-
-const COMPANION_SUFFIX = { poster: ' - Poster' };
-
-// Owner - [Collection or Series - ][NN - ]Short Title[ - Variant].ext. The owner is the collection's
-// fileOwner (e.g. Sarosh for career collections) or its displayName.
+export function namingPolicy(registry) {
+  const lp = registry?.libraryPolicy || {};
+  return { maxFolderWords: lp.maxFolderNameWords || 2, minTitleWords: lp.fileTitleWords?.min || 3, maxTitleWords: lp.fileTitleWords?.max || 4 };
+}
+const COMPANION_SUFFIX = { poster: ' Poster' };
+const words = (s) => s.split(/\s+/).filter((w) => w && w !== '-');
+// Short Title[ Variant].ext inside the collection folder: 3-4 words, no owner prefix (the folder already names it),
+// a leading two-digit number only for an ordered series. Companions share the stem; a poster adds " Poster".
 // Media accepted before this date keeps its existing name until the physical library migration renames it.
 export const NAMING_EFFECTIVE = '2026-12-07';
-
-export function checkNames(asset, collection) {
+export function checkNames(asset, collection, policy = namingPolicy()) {
   const problems = [];
   const files = asset.delivery?.files || [];
   const master = files.find((f) => f.role === 'master');
   if (!master) return files.length ? ['delivery has files but no master'] : [];
   if (asset.delivery.acceptedAt.slice(0, 10) < NAMING_EFFECTIVE) return problems;
-  const owner = collection.fileOwner || collection.displayName;
   const masterName = basename(master.libraryPath.replace(/\\/g, '/'));
   const stem = masterName.slice(0, masterName.length - extname(masterName).length);
-  if (!stem.startsWith(`${owner} - `)) problems.push(`master "${masterName}" must start with "${owner} - "`);
-  if (/\b(final|v\d+|take\s*\d+|render|draft)\b/i.test(stem.slice(owner.length))) problems.push(`master "${masterName}" carries a version or stage word; keep those in the record`);
-  if (/_/.test(stem)) problems.push(`master "${masterName}" uses underscores; use " - " and spaces`);
+  const owners = [collection.displayName, ...(collection.aliases || [])].filter(Boolean);
+  if (owners.some((o) => stem.toLowerCase().startsWith(`${o.toLowerCase()} `))) problems.push(`master "${masterName}" repeats the collection name; the folder already gives it`);
+  if (/\b(final|v\d+|take\s*\d+|render|draft)\b/i.test(stem)) problems.push(`master "${masterName}" carries a version or stage word; keep those in the record`);
+  if (/_/.test(stem)) problems.push(`master "${masterName}" uses underscores; use spaces`);
+  const titleWords = words(stem.replace(/^\d{2}\s+/, ''));
+  if (titleWords.length < policy.minTitleWords || titleWords.length > policy.maxTitleWords) problems.push(`master "${masterName}" has ${titleWords.length} words; use ${policy.minTitleWords}-${policy.maxTitleWords}`);
+  if (asset.namedCollection && words(asset.namedCollection).length > policy.maxFolderWords) problems.push(`named collection "${asset.namedCollection}" is longer than ${policy.maxFolderWords} words`);
   const masterDir = dirname(master.libraryPath.replace(/\\/g, '/'));
   const root = (collection.libraryRoot || '').replace(/\\/g, '/').replace(/\/$/, '');
   if (root && !(masterDir === root || masterDir.startsWith(`${root}/`))) problems.push(`master is outside the collection library root ${root}`);
@@ -94,9 +103,7 @@ export function checkNames(asset, collection) {
     if (name.slice(0, name.length - extname(name).length) !== want) problems.push(`${f.role} "${name}" must share the master's name: "${want}${extname(name)}"`);
   }
   return problems;
-}
-
-const sourceKey = (s) => s.current.localPath ? `path:${s.current.localPath.replace(/\\/g, '/').toLowerCase()}`
+}const sourceKey = (s) => s.current.localPath ? `path:${s.current.localPath.replace(/\\/g, '/').toLowerCase()}`
   : s.current.repositoryUrl ? `github:${s.current.repositoryUrl}${s.current.paths?.length ? `:${s.current.paths.join(',')}` : ''}`
   : s.current.driveId && s.current.itemId ? `onedrive:${s.current.driveId}/${s.current.itemId}`
   : s.current.webUrl ? `url:${s.current.webUrl}` : null;
@@ -123,7 +130,7 @@ export function checkSourceFreshness(entries, hash = hashLocal) {
   return changes;
 }
 
-export function buildCatalog({ records, collections, schema }) {
+export function buildCatalog({ records, collections, schema, policy = namingPolicy() }) {
   const assetSchema = schema.properties.asset;
   const problems = [];
   const assets = new Map();
@@ -137,7 +144,7 @@ export function buildCatalog({ records, collections, schema }) {
     if (prior && fromJob && prior.fromJob) { problems.push(`${origin}: assetId "${asset.assetId}" is also claimed by ${prior.origin}`); continue; }
     // Job records are read before retained copies, so a live job record wins over its own retained copy.
     if (prior) continue;
-    problems.push(...checkNames(asset, collection).map((p) => `${origin}: ${p}`));
+    problems.push(...checkNames(asset, collection, policy).map((p) => `${origin}: ${p}`));
     for (const s of asset.sources || []) {
       if (s.provider === 'onedrive' && s.baseline.status === 'pinned' && !(s.baseline.sha256 || s.baseline.cTag || s.baseline.version)) problems.push(`${origin}: pinned OneDrive source "${s.title || s.current.localPath || s.current.webUrl}" needs sha256, cTag or version`);
       if (s.provider === 'github' && s.baseline.status === 'pinned' && !s.baseline.commit) problems.push(`${origin}: pinned GitHub source "${s.title || s.current.repositoryUrl}" needs commit`);
@@ -202,7 +209,9 @@ export function renderSources(reverse, entries) {
 const readJson = (p) => JSON.parse(readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
 
 export function run(flags, env = process.env) {
-  const jobsRoot = resolve(flags.jobs || env.MEDIA_STUDIO_ROOT || 'D:/Media-Studio');
+  const jobsDir = flags.jobs || env.MEDIA_STUDIO_ROOT;
+  if (!jobsDir) throw new Error('set MEDIA_STUDIO_ROOT or pass --jobs <dir>');
+  const jobsRoot = resolve(jobsDir);
   const out = resolve(flags.out || join(jobsRoot, 'catalog'));
   const registry = readJson(flags.registry || join(repoRoot, 'registry', 'product-video-delivery.json'));
   const overlayPath = flags.overlay || [env.AGENTHUB_OVERLAY, join(repoRoot, '..', 'agenthub-private')]
@@ -224,7 +233,7 @@ export function run(flags, env = process.env) {
     const file = join(retained, name);
     try { const rec = readJson(file); records.push({ asset: rec.asset, origin: rec.origin || file, jobTitle: rec.title, retained: true }); } catch (e) { problems.push(`${file}: unreadable retained record (${e.message})`); }
   }
-  const built = buildCatalog({ records, collections: loadCollections(registry, overlay), schema });
+  const built = buildCatalog({ records, collections: loadCollections(registry, overlay, env), schema, policy: namingPolicy(registry) });
   problems.push(...built.problems);
   const sourceChanges = checkSourceFreshness(built.entries, flags.hashLocal);
   const summary = { jobsRoot, out, overlay: Boolean(overlay), assets: built.entries.length, jobsWithoutAsset: jobsWithout, sources: built.reverse.size, sourceChanges, problems };

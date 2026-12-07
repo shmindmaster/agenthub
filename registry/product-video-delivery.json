@@ -1,10 +1,13 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "libraryPolicy": {
-    "currentRoot": "F:/My Drive/Videos",
-    "targetRoot": "F:/My Drive/Media",
-    "rootMigration": "pending",
+    "rootSource": "Machine-specific. Read from the private overlay (privacy/product-video-delivery.json libraryPolicy.currentRoot) or MEDIA_LIBRARY_ROOT. Never recorded in this public file.",
     "maxFolderDepthBelowRoot": 2,
+    "maxFolderNameWords": 2,
+    "fileTitleWords": {
+      "min": 3,
+      "max": 4
+    },
     "forbiddenFolderNames": [
       "Review",
       "Reviews",
@@ -30,7 +33,7 @@
     "overwriteAllowed": false,
     "firstHumanTouchpoint": "final-presentation",
     "automatedAcceptanceRequired": true,
-    "acceptedOutputsDestination": "collection.libraryRoot"
+    "acceptedOutputsDestination": "libraryRoot/libraryFolder"
   },
   "workspacePolicy": {
     "environmentOverride": "AGENTHUB_PRODUCT_VIDEO_WORK_ROOT",
@@ -42,11 +45,11 @@
     "productId": "Stable lowercase collection id. Never renamed; job records and asset ids refer to it.",
     "displayName": "Official spelling. The library folder and the owner part of every file name use it.",
     "aliases": "Other spellings seen in sources. Resolve them to this collection; never create a folder for one.",
-    "repositoryUrl": "Portable GitHub identity. repositoryRoot is only this host's checkout.",
+    "repositoryUrl": "Portable GitHub identity. Local checkouts are machine-specific and are not recorded here.",
     "docsUrl": "Where the product's technical truth is maintained. null = not established.",
-    "libraryRoot": "Accepted media for the collection. A named collection may sit one level below it.",
+    "libraryFolder": "Collection folder relative to the library root, e.g. ABACare. One or two words per folder; a named collection may sit one level below it.",
     "deliveryEligible": "true for a writable delivery destination. Reference collections are browse-only.",
-    "providerReferences": "Drive folder ids and OneDrive source roots live in the private overlay (privacy/product-video-delivery.json collectionReferences), never here."
+    "providerReferences": "The library root, Drive folder ids, OneDrive source roots, personal and career collections, reference collections and restricted folders live in the private overlay (privacy/product-video-delivery.json), never here."
   },
   "products": [
     {
@@ -54,10 +57,9 @@
       "displayName": "GentleNext",
       "aliases": [],
       "kind": "product",
-      "repositoryRoot": "C:/Repos/shmindmaster/gentlenext",
       "repositoryUrl": "https://github.com/shmindmaster/gentlenext",
       "docsUrl": "https://github.com/shmindmaster/gentlenext/tree/main/docs",
-      "libraryRoot": "F:/My Drive/Videos/GentleNext",
+      "libraryFolder": "GentleNext",
       "deliveryEligible": true
     },
     {
@@ -65,10 +67,9 @@
       "displayName": "Lawli",
       "aliases": [],
       "kind": "product",
-      "repositoryRoot": "C:/Repos/shmindmaster/lawli",
       "repositoryUrl": "https://github.com/shmindmaster/lawli",
       "docsUrl": "https://github.com/shmindmaster/lawli/tree/main/docs",
-      "libraryRoot": "F:/My Drive/Videos/Lawli",
+      "libraryFolder": "Lawli",
       "deliveryEligible": true
     },
     {
@@ -76,10 +77,9 @@
       "displayName": "LexAlign",
       "aliases": [],
       "kind": "product",
-      "repositoryRoot": "C:/Repos/shmindmaster/lexalign",
       "repositoryUrl": "https://github.com/shmindmaster/lexalign",
       "docsUrl": "https://github.com/shmindmaster/lexalign/tree/main/docs",
-      "libraryRoot": "F:/My Drive/Videos/LexAlign",
+      "libraryFolder": "LexAlign",
       "deliveryEligible": true
     },
     {
@@ -87,10 +87,9 @@
       "displayName": "SubOps",
       "aliases": [],
       "kind": "product",
-      "repositoryRoot": "C:/Repos/shmindmaster/subops",
       "repositoryUrl": "https://github.com/shmindmaster/subops",
       "docsUrl": "https://github.com/shmindmaster/subops/tree/main/docs",
-      "libraryRoot": "F:/My Drive/Videos/SubOps",
+      "libraryFolder": "SubOps",
       "deliveryEligible": true
     },
     {
@@ -100,10 +99,9 @@
         "Warranty Gains"
       ],
       "kind": "product",
-      "repositoryRoot": "C:/Repos/shmindmaster/warrantygains",
       "repositoryUrl": "https://github.com/shmindmaster/warrantygains",
       "docsUrl": "https://github.com/shmindmaster/warrantygains/tree/main/docs",
-      "libraryRoot": "F:/My Drive/Videos/WarrantyGains",
+      "libraryFolder": "WarrantyGains",
       "deliveryEligible": true
     },
     {
@@ -113,10 +111,9 @@
         "ABA Care"
       ],
       "kind": "product",
-      "repositoryRoot": "C:/Repos/shmindmaster/abacare",
       "repositoryUrl": "https://github.com/shmindmaster/abacare",
       "docsUrl": "https://github.com/shmindmaster/abacare/tree/dev/docs",
-      "libraryRoot": "F:/My Drive/Videos/ABACare",
+      "libraryFolder": "ABACare",
       "deliveryEligible": true
     },
     {
@@ -124,10 +121,9 @@
       "displayName": "CoLedger",
       "aliases": [],
       "kind": "product",
-      "repositoryRoot": "C:/Repos/shmindmaster/coledger",
       "repositoryUrl": "https://github.com/shmindmaster/coledger",
       "docsUrl": "https://github.com/shmindmaster/coledger/tree/main/docs",
-      "libraryRoot": "F:/My Drive/Videos/CoLedger",
+      "libraryFolder": "CoLedger",
       "deliveryEligible": true
     },
     {
@@ -135,10 +131,9 @@
       "displayName": "Heatlot",
       "aliases": [],
       "kind": "product",
-      "repositoryRoot": "C:/Repos/shmindmaster/heatlot",
       "repositoryUrl": "https://github.com/shmindmaster/heatlot",
       "docsUrl": "https://github.com/shmindmaster/heatlot/tree/main/docs",
-      "libraryRoot": "F:/My Drive/Videos/Heatlot",
+      "libraryFolder": "Heatlot",
       "deliveryEligible": true
     },
     {
@@ -148,10 +143,9 @@
         "Duckie App"
       ],
       "kind": "client-product",
-      "repositoryRoot": "C:/Repos/musa-dev-team/duckie-app",
       "repositoryUrl": "https://github.com/musa-dev-team/duckie-app",
       "docsUrl": null,
-      "libraryRoot": "F:/My Drive/Videos/Duckie",
+      "libraryFolder": "Duckie",
       "deliveryEligible": true
     },
     {
@@ -159,37 +153,12 @@
       "displayName": "Revolva",
       "aliases": [],
       "kind": "product",
-      "repositoryRoot": "C:/Repos/shmindmaster/revolva",
       "repositoryUrl": "https://github.com/shmindmaster/revolva",
       "docsUrl": "https://github.com/shmindmaster/revolva/tree/main/docs",
-      "libraryRoot": "F:/My Drive/Videos/Revolva",
+      "libraryFolder": "Revolva",
       "deliveryEligible": true
     }
   ],
-  "referenceCollections": [
-    {
-      "collectionId": "research",
-      "displayName": "Research",
-      "libraryRoot": "F:/My Drive/Videos/Research",
-      "deliveryEligible": false,
-      "note": "Licensed third-party recordings (Gartner, Info-Tech). Browse-only and restricted; never a delivery destination."
-    }
-  ],
-  "excludedFolders": {
-    "recordedOn": "2026-10-22",
-    "folders": [
-      "Personal",
-      "Personal Music",
-      "Personal Recordings",
-      "Private Reference",
-      "Gartner",
-      "Info-Tech",
-      "Personal - Family and Music",
-      "Family",
-      "Learning - Licensed Research",
-      "Research"
-    ],
-    "reason": "Personal or restricted (Family holds family and personal recordings, renamed from Personal on 2026-12-07; Gartner and Info-Tech recordings are licensed and restricted). Never a delivery library root; validation fails if one is registered."
-  },
-  "registrationNote": "Public registry lists product and client collections only. Career, interview and personal collections, and every provider id or OneDrive link, stay in the private overlay. media-studio skills/finish/references/library.md owns the folder layout and names."
+  "referenceCollections": [],
+  "registrationNote": "Public registry lists product and client collections with relative folders only. The library root and every machine path, personal, career and reference collection, restricted folder, provider id and OneDrive link stay in the private overlay. media-studio skills/finish/references/library.md owns the folder layout and names."
 }

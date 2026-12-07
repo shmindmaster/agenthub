@@ -4,14 +4,16 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
-import { run, checkNames } from '../scripts/media-catalog.mjs';
+import { run, checkNames, loadCollections } from '../scripts/media-catalog.mjs';
 
 const registry = {
-  schemaVersion: 2,
-  products: [{ productId: 'acme', displayName: 'Acme', aliases: [], repositoryUrl: 'https://github.com/example/acme', docsUrl: 'https://github.com/example/acme/tree/main/docs', libraryRoot: 'F:/Lib/Acme', deliveryEligible: true }],
+  schemaVersion: 3,
+  libraryPolicy: { maxFolderNameWords: 2, fileTitleWords: { min: 3, max: 4 } },
+  products: [{ productId: 'acme', displayName: 'Acme', aliases: [], repositoryUrl: 'https://github.com/example/acme', docsUrl: 'https://github.com/example/acme/tree/main/docs', libraryFolder: 'Acme', deliveryEligible: true }],
 };
 const overlay = {
-  products: [{ productId: 'person', displayName: 'Person Career', fileOwner: 'Person', aliases: [], libraryRoot: 'F:/Lib/Person', deliveryEligible: true }],
+  libraryPolicy: { currentRoot: 'F:/Lib' },
+  products: [{ productId: 'person', displayName: 'Person', aliases: [], libraryFolder: 'Person', deliveryEligible: true }],
   collectionReferences: { collections: { acme: { driveFolderId: 'abcdefghijkl', driveFolderUrl: 'https://drive.google.com/drive/folders/abcdefghijkl' } } },
 };
 const sha = 'a'.repeat(64);
@@ -22,9 +24,9 @@ const asset = (over = {}) => ({
     { role: 'implementation', provider: 'github', current: { repositoryUrl: 'https://github.com/example/acme', paths: ['src/portal'] }, baseline: { status: 'pinned', commit: 'abc1234' } },
   ],
   delivery: { acceptedAt: '2026-12-07', candidateId: 'cut-a', files: [
-    { role: 'master', libraryPath: 'F:/Lib/Acme/Portal/Acme - Portal Walkthrough.mp4', driveFileId: 'fileid123456', webUrl: 'https://drive.google.com/file/d/fileid123456/view', sha256: sha },
-    { role: 'captions', libraryPath: 'F:/Lib/Acme/Portal/Acme - Portal Walkthrough.srt', sha256: sha },
-    { role: 'poster', libraryPath: 'F:/Lib/Acme/Portal/Acme - Portal Walkthrough - Poster.jpg', sha256: sha },
+    { role: 'master', libraryPath: 'F:/Lib/Acme/Portal/Portal Setup Walkthrough.mp4', driveFileId: 'fileid123456', webUrl: 'https://drive.google.com/file/d/fileid123456/view', sha256: sha },
+    { role: 'captions', libraryPath: 'F:/Lib/Acme/Portal/Portal Setup Walkthrough.srt', sha256: sha },
+    { role: 'poster', libraryPath: 'F:/Lib/Acme/Portal/Portal Setup Walkthrough Poster.jpg', sha256: sha },
   ] },
   ...over,
 });
@@ -118,34 +120,42 @@ test('--check writes nothing', () => {
   try { run(f.flags({ check: true }), {}); assert.equal(existsSync(join(f.root, 'catalog')), false); } finally { f.cleanup(); }
 });
 
-test('file names follow Owner - Title with companions sharing the stem', () => {
-  const collection = { displayName: 'Acme', libraryRoot: 'F:/Lib/Acme' };
+test('file names are 3-4 words without the collection name, companions share the stem', () => {
+  const collection = { displayName: 'Acme', aliases: ['Acme Inc'], libraryRoot: 'F:/Lib/Acme' };
   assert.deepEqual(checkNames(asset(), collection), []);
   const bad = asset({ namedCollection: undefined });
   bad.delivery.files = [
-    { role: 'master', libraryPath: 'F:/Lib/Acme/03 - Portal Walkthrough final.mp4', sha256: sha },
+    { role: 'master', libraryPath: 'F:/Lib/Acme/Acme Portal Walkthrough final.mp4', sha256: sha },
     { role: 'captions', libraryPath: 'F:/Lib/Acme/other.srt', sha256: sha },
   ];
   const p = checkNames(bad, collection).join('\n');
-  assert.match(p, /must start with "Acme - "/);
+  assert.match(p, /repeats the collection name/);
   assert.match(p, /version or stage word/);
   assert.match(p, /captions "other.srt" must share the master's name/);
+  const long = asset({ namedCollection: undefined });
+  long.delivery.files = [{ role: 'master', libraryPath: 'F:/Lib/Acme/Portal Setup And Billing Walkthrough.mp4', sha256: sha }];
+  assert.match(checkNames(long, collection).join('\n'), /has 5 words; use 3-4/);
+  const short = asset({ namedCollection: undefined });
+  short.delivery.files = [{ role: 'master', libraryPath: 'F:/Lib/Acme/Portal.mp4', sha256: sha }];
+  assert.match(checkNames(short, collection).join('\n'), /has 1 words; use 3-4/);
+  const ordered = asset({ namedCollection: undefined });
+  ordered.delivery.files = [{ role: 'master', libraryPath: 'F:/Lib/Acme/01 Portal Setup Walkthrough.mp4', sha256: sha }];
+  assert.deepEqual(checkNames(ordered, collection), []);
+  const wordy = asset({ namedCollection: 'Customer Portal Launch' });
+  wordy.delivery.files = [{ role: 'master', libraryPath: 'F:/Lib/Acme/Customer Portal Launch/Portal Setup Walkthrough.mp4', sha256: sha }];
+  assert.match(checkNames(wordy, collection).join('\n'), /longer than 2 words/);
   const deep = asset();
-  deep.delivery.files = [{ role: 'master', libraryPath: 'F:/Lib/Acme/Portal/Review/Acme - Portal Walkthrough.mp4', sha256: sha }];
+  deep.delivery.files = [{ role: 'master', libraryPath: 'F:/Lib/Acme/Portal/Review/Portal Setup Walkthrough.mp4', sha256: sha }];
   assert.match(checkNames(deep, collection).join('\n'), /more than one named-collection level/);
   const outside = asset();
-  outside.delivery.files = [{ role: 'master', libraryPath: 'F:/Lib/Other/Acme - Portal Walkthrough.mp4', sha256: sha }];
+  outside.delivery.files = [{ role: 'master', libraryPath: 'F:/Lib/Other/Portal Setup Walkthrough.mp4', sha256: sha }];
   assert.match(checkNames(outside, collection).join('\n'), /outside the collection library root/);
 });
-
-test('career collections use their fileOwner in file names', () => {
-  const collection = { displayName: 'Person Career', fileOwner: 'Person', libraryRoot: 'F:/Lib/Person' };
-  const a = asset({ collectionId: 'person', namedCollection: undefined });
-  a.delivery.files = [{ role: 'master', libraryPath: 'F:/Lib/Person/Person - SAP and Maximo - Architecture Walkthrough.mp4', sha256: sha }];
-  assert.deepEqual(checkNames(a, collection), []);
-});
-
-test('a pinned local source is flagged when its content changes or it goes missing', () => {
+test('the library root comes from the overlay, else MEDIA_LIBRARY_ROOT, and public rows stay relative', () => {
+  assert.equal(loadCollections(registry, overlay).get('acme').libraryRoot, 'F:/Lib/Acme');
+  assert.equal(loadCollections(registry, null, { MEDIA_LIBRARY_ROOT: 'G:/Media/' }).get('acme').libraryRoot, 'G:/Media/Acme');
+  assert.equal(loadCollections(registry, null, {}).get('acme').libraryRoot, null);
+});test('a pinned local source is flagged when its content changes or it goes missing', () => {
   const f = fixture({});
   try {
     const src = join(f.root, 'spec.md');
