@@ -49,7 +49,7 @@ Cast by **delivery quality** (clear instructional, warm conversational, confiden
 - **Deepgram:** the default for stock (non-cloned) voices: Flux TTS batch through the governed adapter (Flux Sienna and Haley; Aura-2 is not governed yet). ABACare films use the AssemblyAI clones instead.
 - **Azure Speech DragonHD:** the next route after Deepgram. Approved voices such as Emma2/Andrew2 for conversational walkthroughs; Ava/Andrew where suitable.
 - **Azure OpenAI / OpenAI speech:** directed narration including Marin/Cedar **only when the specific governed route is enabled for this task**.
-- **ElevenLabs:** premium speech, dialogue and effects are candidates **only under the applicable authorization and frozen-lane policy**, including the Deloitte pursuit films (Revolva, Empowera, CoLedger), and only with a written reason in the job.
+- **ElevenLabs:** premium speech, dialogue and effects are candidates **only under the applicable authorization and frozen-lane policy**, including a pursuit named only in the private manifest, and only with a written reason in the job.
 - **AssemblyAI:** TTS for ABACare films with the clones, or a personal film where the owner asks for one, run by `scripts/narration-preflight.mjs`, plus transcription, timing, alignment and independent quality checks. A personal film gets the Deepgram default unless the owner asks for a clone on that film (`privateVoiceApprovals` quotes the request). ABACare casting is in `../../produce/references/narration-preflight.md`. `ah-assemblyai` lists both voice IDs and the consent check; consent lasts 60 days and is renewable.
 - Other providers: candidates only after checking `route_media.py --catalog`, actual model/voice compatibility, authorization, and pricing.
 

@@ -8,6 +8,14 @@
   "$schema": "https://app.kilo.ai/config.json",
   "model": "qwen-token-plan/qwen4-max",
   "provider": {
+    "anthropic": {
+      "options": { "apiKey": "{env:ANTHROPIC_API_KEY}" },
+      "models": {
+        "claude-sonnet-5-5": { "name": "Claude Sonnet 5.5" },
+        "claude-opus-5-5": { "name": "Claude Opus 5.5" },
+        "claude-haiku-5-5": { "name": "Claude Haiku 5.5" }
+      }
+    },
     "qwen-token-plan": {
       "npm": "@ai-sdk/openai-compatible",
       "name": "QwenCloud Token Plan",

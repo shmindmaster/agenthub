@@ -17,6 +17,7 @@
    intact across an -Apply run. It writes no backup copies and prints the before
    and after SHA-256 of every file it changes.
    For kilo.jsonc, managed root fields and provider IDs take the package values;
+   an existing user's selected model is retained.
    extra root fields and provider IDs are retained, including MCP configuration.
    An existing file that cannot be parsed is refused rather than overwritten.
    -UserProfile redirects the target (default: the current user's profile).
@@ -88,6 +89,7 @@ function Merge-KiloSettings([string]$Managed, $Installed) {
         $have = Remove-JsonComments $Installed | ConvertFrom-Json
         if ($null -eq $have -or $have -isnot [pscustomobject]) { throw 'Installed Kilo settings must be a JSON object.' }
         foreach ($p in $have.PSObject.Properties) {
+            if ($p.Name -eq 'model') { $want.model = $p.Value; continue }
             if (-not $want.PSObject.Properties[$p.Name]) {
                 $want | Add-Member -NotePropertyName $p.Name -NotePropertyValue $p.Value
             } elseif ($p.Name -in @('provider', 'mcp')) {

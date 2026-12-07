@@ -705,7 +705,7 @@
         "mobile-device-lab",
         "mobile-platform-standard"
       ],
-      "contentHash": "2698C4788871E518762112210C46A56F63932940DF7ED11A1341BB7640FD71B5",
+      "contentHash": "969A9257014F84E38945FEC28E8E17A5DD21FE7FE8CABD760E877E31D9503E84",
       "hashBasis": "packages/mobile-development",
       "status": "active-canonical",
       "catalogEntrypoint": "packages/mobile-development/mobile.ps1 catalog",
@@ -876,7 +876,7 @@
         "produce",
         "finish"
       ],
-      "contentHash": "81DA27B23D2AD5B544DFD203D5537B661E26AC3FC2E44E3AE500A33AF8B30CFD",
+      "contentHash": "9B74C18257F487BF07994EAA6086177ADB9337DF0D2F98AA423C563F49020890",
       "hashBasis": "packages/media-studio",
       "status": "active-canonical",
       "hostMappings": [
@@ -1011,7 +1011,7 @@
       "managedSkillNames": [
         "dispatch"
       ],
-      "contentHash": "8CBA0A947367CE2E6AFCF7DB7C6DFBF83C20661A7CE22549A0D9ABC03506AEBA",
+      "contentHash": "505C6FA809020B0D77B67A6B0705FBDD8B5C402E286E4473692AA92F2C4E239F",
       "hashBasis": "packages/coding-agent-dispatch",
       "status": "active-canonical",
       "hostMappings": [
@@ -1144,7 +1144,7 @@
       "managedSkillNames": [
         "assemblyai"
       ],
-      "contentHash": "80416B20B42CE14DB394805000310E780C03E74F937EC82AAB8C9D3A8DD610D5",
+      "contentHash": "F8AF05682EE2D7715246064C4E975CBA99F8122C350C3988CDB29DF4C3D500F6",
       "hashBasis": "packages/assemblyai",
       "status": "active-canonical",
       "hostMappings": [

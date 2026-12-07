@@ -33,8 +33,8 @@
       "role": "general",
       "family": "qwen4",
       "contextWindow": 262144,
-      "maxInputTokens": 245760,
-      "maxOutputTokens": 16384,
+      "maxInputTokens": 229376,
+      "maxOutputTokens": 32768,
       "streaming": true,
       "toolCalling": true,
       "structuredOutput": true,
@@ -51,6 +51,7 @@
         "supported": true,
         "default": "high",
         "supportedEfforts": [
+          "none",
           "low",
           "high",
           "xhigh"

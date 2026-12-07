@@ -341,7 +341,7 @@
       "loginCommand": "gh auth login"
     },
     "codex": {
-      "model": "gpt-6.1-sol",
+      "model": "gpt-6.2-sol",
       "authMode": "account",
       "loginCommand": "codex login"
     },
@@ -561,7 +561,7 @@
         "keyEnv": "DEVIN_CLOUD_API_KEY",
         "keyEnvNote": "An in-process override only (a caller that already resolved the key, or a test); never persist it in the User or Machine environment or a host config (owner direction 2026-11-19). Deliberately not DEVIN_API_KEY: the local adapter strips DEVIN_API_KEY, DEVIN_API_TOKEN, DEVIN_SERVICE_USER_TOKEN and DEVIN_ORG_ID so the CLI's stored account login is never overridden.",
         "keyOpRef": "op://personal-overlay/devin-cloud/credential",
-        "keyOpRefNote": "1Password vault 'personal overlay', item 'personal overlay item', field 'credential' (the item also holds non-secret org_id, api_base and mcp_url fields). A secret reference, not a secret. It uses vault and item ids because op read rejects '&' in a reference, so a reference built from the vault name never resolves. The key path is the 1Password service account: op read through OP_SERVICE_ACCOUNT_TOKEN, stdout held in memory only; with op or the token missing, or the item absent, the adapter refuses with exit 3 naming this item.",
+        "keyOpRefNote": "The real 1Password reference is personal overlay privacy/devin-cloud-key.json. This public keyOpRef is a placeholder. op read rejects '&' in a vault name, so the overlay stores vault and item ids. The adapter reads the overlay value through OP_SERVICE_ACCOUNT_TOKEN and refuses with exit 3 when op, the token or the item is missing.",
         "serviceUser": "agenthub-dispatch",
         "serviceUserRole": "Member",
         "keyExpiresOn": "2027-02-17",

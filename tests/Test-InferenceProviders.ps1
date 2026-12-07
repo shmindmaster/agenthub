@@ -132,6 +132,23 @@ p7 = normalize_reasoning_payload(
 assert len(p7["messages"]) == 2 and p7["messages"][0] == {"role": "system", "content": "S1\n\nS2"}, p7
 assert p7["messages"][1]["role"] == "user", p7
 
+def q4(extra, **kw):
+    body = {"model": "qwen4-35b-uncensored", "messages": [{"role": "user", "content": "U"}, {"role": "developer", "content": "late"}], **extra}
+    return normalize_reasoning_payload(body, **kw)
+
+for sent, want in [(None, "high"), ("medium", "high"), ("max", "xhigh"), ("minimal", "low"), ("xhigh", "xhigh")]:
+    got = q4({} if sent is None else {"reasoning_effort": sent})
+    assert got["reasoning_effort"] == want, (sent, got)
+    assert got["extra_body"]["chat_template_kwargs"] == {"enable_thinking": True, "reasoning_effort": want}, got
+assert q4({})["messages"][1] == {"role": "developer", "content": "late"}, "Qwen4 system messages must stay in place"
+for off in [{"reasoning_effort": "none"}, {"reasoning_effort": "off"}, {"thinking": {"type": "disabled"}}, {"chat_template_kwargs": {"enable_thinking": False}}]:
+    got = q4(dict(off))
+    assert got["reasoning_effort"] == "none" and got["extra_body"]["chat_template_kwargs"] == {"enable_thinking": False}, (off, got)
+    assert "thinking" not in got and "chat_template_kwargs" not in got, got
+kept = q4({"chat_template_kwargs": {"preserve_thinking": False, "reasoning_effort": "low"}})
+assert kept["extra_body"]["chat_template_kwargs"] == {"preserve_thinking": False, "enable_thinking": True, "reasoning_effort": "low"}, kept
+assert q4({"output_config": {"effort": "max"}})["reasoning_effort"] == "xhigh"
+
 sys.path.insert(0, str(repo / "scripts/daytona-inference"))
 import gpu
 
@@ -633,7 +650,8 @@ try {
         Assert-True ($oc.small_model -eq 'zai-glm-plan/glm-5.4-flash') 'OpenCode small_model changed'
         Assert-True ($oc.providers.'agenthub-daytona'.settings.headerTimeout -eq 1200000) 'OpenCode SHTrial header timeout must survive fleet sync'
         $im = $oc.providers.'agenthub-daytona'.models.'qwen4-35b-uncensored'
-        Assert-True ($null -ne $im -and $im.limit.context -eq 262144 -and $im.limit.output -eq 16384 -and (-not $im.disabled)) 'Qwen4 context/output/disabled mismatch'
+        Assert-True ($null -ne $im -and $im.limit.context -eq 262144 -and $im.limit.output -eq 32768 -and $im.limit.input -eq 229376 -and (-not $im.disabled)) 'Qwen4 context/output/disabled mismatch'
+        Assert-True ($im.compatibility.reasoningField -eq 'reasoning_content') 'OpenCode must read the reasoning field the gateway streams'
         Assert-True (@($oc.providers.'agenthub-daytona'.models.PSObject.Properties).Count -eq 1) 'OpenCode must expose exactly one SHTrial model'
 
         $codexCfg = Get-Content "$fakeHome/.codex/config.toml" -Raw -Encoding UTF8
@@ -667,6 +685,10 @@ try {
         $zcCfg = Get-Content "$fakeHome/.zcode/v2/provider_config.json" -Raw -Encoding UTF8 | ConvertFrom-Json
         Assert-True ($zcCfg.config.providerOrder -notcontains 'daytona-turbo-heretic-q6') 'Legacy ZCode providerOrder entry must be pruned'
         Assert-True ($zcCfg.config.providerOrder -contains 'account:zai-start-plan') 'ZCode account:zai-start-plan must be preserved'
+        $zcModel = $zcCfg.config.modelConfigRules.providerModelRules | Where-Object { $_.providerId -eq 'agenthub-daytona' }
+        Assert-True ($zcModel.config.properties.inputFormat.supportsImage -and $zcModel.config.properties.supportsToolCall) 'ZCode Qwen4 rule must declare images and tools'
+        Assert-True (($zcModel.config.optionSpecs.reasoningLevel.values -join ',') -eq 'none,low,high,xhigh') 'ZCode Qwen4 rule must offer the reasoning levels'
+        Assert-True ($zcModel.config.optionSpecs.maxOutputTokens.max -eq 32768) 'ZCode Qwen4 output limit mismatch'
     }
     finally {
         $env:AGENTHUB_INFERENCE_KEY = $prevKey

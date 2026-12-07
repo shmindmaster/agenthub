@@ -394,11 +394,11 @@ if ($verifiedRevisionCount -eq 0) {
   Fail 'no MCP server has a verified protocol.revision; the registry records a protocol contract that was never established against any server'
 }
 # Delivery roots (2026-10-21): every registered product is unique, delivers under F:/My Drive/Videos, and never into a
-# personal or restricted folder, its own subfolders included. The floor is the 2026-11-04 baseline of sixteen
-# products, after retiring Sabhi and RepoContext; dropping a mapping is a deliberate edit to this baseline, never a silent shrink.
-$deliveryBaseline = 16
+# personal or restricted folder, its own subfolders included. Career and interview destinations moved to the private
+# overlay on 2026-12-05. The public floor is the ten product and client rows that remain.
+$deliveryBaseline = 10
 $deliveryProducts = @(@($delivery.products) | Where-Object { $null -ne $_ })
-if ($deliveryProducts.Count -lt $deliveryBaseline) { Fail "product video delivery registry must contain at least $deliveryBaseline products (lists $($deliveryProducts.Count)); it covered $deliveryBaseline on 2026-11-04 and must not shrink silently" }
+if ($deliveryProducts.Count -lt $deliveryBaseline) { Fail "product video delivery registry must contain at least $deliveryBaseline products (lists $($deliveryProducts.Count)); career rows live in the private overlay and this public floor must not shrink silently" }
 $deliveryIds = @($deliveryProducts | ForEach-Object { [string]$_.productId })
 $dupIds = @($deliveryIds | Group-Object | Where-Object Count -gt 1 | ForEach-Object Name)
 if ($dupIds.Count) { Fail "product video delivery registry repeats productId: $($dupIds -join ', ')" }

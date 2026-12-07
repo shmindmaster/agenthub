@@ -68,7 +68,20 @@ function Find-DevinCloudAgentHubRoot {
 
 function Get-DevinCloudFleet {
     $root = Find-DevinCloudAgentHubRoot
-    return (Get-Content -LiteralPath (Join-Path $root 'registry\fleet-profile.json') -Raw -Encoding UTF8 | ConvertFrom-Json)
+    $fleet = (Get-Content -LiteralPath (Join-Path $root 'registry\fleet-profile.json') -Raw -Encoding UTF8 | ConvertFrom-Json)
+    # The public registry holds a placeholder. The real op:// reference stays in the private overlay.
+    $overlay = $env:AGENTHUB_OVERLAY
+    if (-not [string]::IsNullOrWhiteSpace($overlay)) {
+        $secretPath = Join-Path $overlay 'privacy\devin-cloud-key.json'
+        if (Test-Path -LiteralPath $secretPath) {
+            $secret = Get-Content -LiteralPath $secretPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            $auth = $fleet.dispatchPolicy.'devin-cloud'.cloudBudgetAuthorization
+            if ($auth -and -not [string]::IsNullOrWhiteSpace([string]$secret.keyOpRef)) {
+                $auth.keyOpRef = [string]$secret.keyOpRef
+            }
+        }
+    }
+    return $fleet
 }
 
 # Reads dispatchPolicy.devin-cloud. Refuses unless the policy is explicitly
@@ -107,9 +120,8 @@ function Get-DevinCloudOpCommand {
     return $null
 }
 
-# The reference uses vault and item ids (op read rejects '&', so the vault name
-# "personal overlay" cannot appear in it); the human-readable names come from
-# cloudBudgetAuthorization.keyOpRefNote in the registry, not from this code.
+# The public registry stores a placeholder. The real reference is the private
+# overlay privacy/devin-cloud-key.json. op read rejects '&' in a vault name.
 function Get-DevinCloudKeyRefusalText {
     param($Config, [string]$Why)
     $where = if ([string]::IsNullOrWhiteSpace([string]$Config.KeyOpRefNote)) { '' } else { " Item: $($Config.KeyOpRefNote)" }

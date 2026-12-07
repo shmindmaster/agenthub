@@ -96,7 +96,14 @@ $merged = [System.Collections.Generic.List[object]]::new()
 foreach ($entry in $existing) {
     $id = [string]$entry.model
     $canonicalEntry = $canonical | Where-Object { [string]$_.model -eq $id } | Select-Object -First 1
-    if ($canonicalEntry) { $merged.Add($canonicalEntry) } else { $merged.Add($entry) }
+    if ($canonicalEntry) {
+        # A per-user key helper can refresh a process environment; it is not a
+        # canonical credential and must survive an unrelated managed update.
+        if ($entry.PSObject.Properties['apiKeyHelper'] -and -not $canonicalEntry.PSObject.Properties['apiKeyHelper']) {
+            $canonicalEntry | Add-Member -NotePropertyName 'apiKeyHelper' -NotePropertyValue $entry.apiKeyHelper
+        }
+        $merged.Add($canonicalEntry)
+    } else { $merged.Add($entry) }
 }
 foreach ($entry in $canonical) {
     $present = $existing | Where-Object { [string]$_.model -eq [string]$entry.model }

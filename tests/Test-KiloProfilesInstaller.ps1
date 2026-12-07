@@ -18,7 +18,8 @@ try {
     [IO.File]::WriteAllText($path, $fixture)
     & $installer -UserProfile $tmp -Apply | Out-Null
     $data = Get-Content -Raw -Encoding UTF8 -LiteralPath $path | ConvertFrom-Json
-    if ($data.model -ne 'qwen-token-plan/qwen4-max') { throw 'managed model was not updated' }
+    if ($data.model -ne 'previous/model') { throw 'selected model was not preserved' }
+    if ($data.provider.anthropic.options.apiKey -ne '{env:ANTHROPIC_API_KEY}') { throw 'Anthropic environment reference missing' }
     if ($data.provider.'owner-provider'.options.baseURL -ne 'https://example.test/v1') { throw 'owner provider lost' }
     if ($data.provider.'qwen-token-plan'.options.apiKey -ne '{env:QWEN_TOKEN_PLAN_API_KEY}') { throw 'managed provider not updated' }
     if ($data.mcp.'owner-server'.url -ne 'https://example.test/mcp' -or $data.ownerSetting -ne 'keep // this literal') { throw 'owner settings lost' }

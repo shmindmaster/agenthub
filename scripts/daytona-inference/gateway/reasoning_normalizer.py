@@ -4,8 +4,8 @@
    (mapping 'high' -> 'medium' for Qwen/Flash-Next backends that accept
    low/medium/xhigh) without silently switching checkpoints, falling back to
    paid providers, or overriding valid explicit reasoning requests such as 'xhigh'.
-2. Coalesces multiple or mid-conversation system/developer messages into a single
-   leading system instruction so llama.cpp Qwen Jinja templates (and vLLM) never
+2. For aliases that need it, coalesces mid-conversation system/developer messages into a
+   single leading system instruction so llama.cpp Qwen Jinja templates never
    fail with 'System message must be at the beginning' on Codex /v1/responses.
 """
 
@@ -21,13 +21,16 @@ except Exception:  # pragma: no cover - allows standalone unit testing without l
 
 
 REASONING_POLICY: dict[str, dict[str, Any]] = {
-    # Qwen4 (CORE-240 preferred private model): the chat template accepts low/high/xhigh/off
-    # and rejects medium, so map medium to high. vllm_chat_template also enables system coalescing.
+    # Qwen4 (CORE-240): the template accepts low/high/xhigh and rejects medium/max; the vLLM API
+    # value "none" turns thinking off. vLLM renders mid-conversation system/developer messages in
+    # place, so they are not coalesced (moving them to the top would break the prefix cache).
     "qwen4-35b-uncensored": {
         "default": "high",
-        "supported": {"low", "high", "xhigh"},
-        "aliases": {"medium": "high", "minimal": "low"},
+        "supported": {"none", "low", "high", "xhigh"},
+        "aliases": {"off": "none", "minimal": "low", "medium": "high", "max": "xhigh"},
         "vllm_chat_template": True,
+        "coalesce_system": False,
+        "thinking_controls": True,
     },
     "qwen3.8-27b-unc-q8": {
         "default": "medium",
@@ -111,6 +114,33 @@ def _resolve_effort(raw_effort: Any, policy: dict[str, Any]) -> str:
     return effort
 
 
+def _client_template_kwargs(data: dict[str, Any]) -> dict[str, Any]:
+    """Merge chat_template_kwargs sent at the top level or inside extra_body."""
+    merged: dict[str, Any] = {}
+    extra_body = data.get("extra_body")
+    for source in (data.pop("chat_template_kwargs", None), (extra_body or {}).get("chat_template_kwargs")):
+        if isinstance(source, dict):
+            merged.update(source)
+    return merged
+
+
+def _requested_effort(data: dict[str, Any], template_kwargs: dict[str, Any]) -> Any:
+    """Read a thinking request that does not use reasoning_effort (Anthropic or template form)."""
+    thinking = data.get("thinking")
+    if isinstance(thinking, dict) and thinking.get("type") == "disabled":
+        data.pop("thinking")
+        data.pop("output_config", None)
+        return "none"
+    if data.get("reasoning_effort"):
+        return data["reasoning_effort"]
+    output_config = data.get("output_config")
+    if isinstance(output_config, dict) and output_config.get("effort"):
+        return output_config["effort"]
+    if template_kwargs.get("enable_thinking") is False:
+        return "none"
+    return template_kwargs.get("reasoning_effort")
+
+
 def normalize_reasoning_payload(data: dict[str, Any], call_type: str | None = None) -> dict[str, Any]:
     """Normalize reasoning_effort, Responses reasoning.effort, and leading system messages."""
     model = str(data.get("model") or "").strip()
@@ -120,10 +150,14 @@ def normalize_reasoning_payload(data: dict[str, Any], call_type: str | None = No
     if policy is None:
         return data
 
-    _coalesce_system_messages(data)
+    if policy.get("coalesce_system", True):
+        _coalesce_system_messages(data)
+
+    controls = bool(policy.get("thinking_controls"))
+    template_kwargs = _client_template_kwargs(data) if controls else {}
 
     is_responses = call_type == "responses" or "input" in data or isinstance(data.get("reasoning"), dict)
-    raw_effort = data.get("reasoning_effort")
+    raw_effort = _requested_effort(data, template_kwargs) if controls else data.get("reasoning_effort")
     if is_responses and isinstance(data.get("reasoning"), dict):
         raw_effort = data["reasoning"].get("effort") or raw_effort
 
@@ -145,7 +179,14 @@ def normalize_reasoning_payload(data: dict[str, Any], call_type: str | None = No
         if not isinstance(extra_body, dict):
             extra_body = {}
             data["extra_body"] = extra_body
-        if "chat_template_kwargs" not in extra_body:
+        if controls:
+            # vLLM rejects enable_thinking=false together with an effort, so send one or the other.
+            template_kwargs.pop("reasoning_effort", None)
+            template_kwargs["enable_thinking"] = effort != "none"
+            if effort != "none":
+                template_kwargs["reasoning_effort"] = effort
+            extra_body["chat_template_kwargs"] = template_kwargs
+        elif "chat_template_kwargs" not in extra_body:
             extra_body["chat_template_kwargs"] = {
                 "enable_thinking": True,
                 "reasoning_effort": effort,

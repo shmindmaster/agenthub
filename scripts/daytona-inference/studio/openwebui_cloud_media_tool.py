@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import os
 import re
 import secrets
 import time
@@ -27,12 +28,29 @@ from pydantic import BaseModel, Field
 _SAFE_TOKEN = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 _SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 _OPENAI_ABACARE_GRANT_UNTIL = date(2026, 11, 26)
-_ASSEMBLYAI_CLONES = {
-    "sarosh": "redacted-voice-id",
-    "sarosh-hussain": "redacted-voice-id",
-    "the co-founder": "redacted-voice-id",
-    "consented-cofounder": "redacted-voice-id",
-}
+
+
+def _assemblyai_clones(raw: str = "", overlay: str = "") -> dict[str, str]:
+    """Clone slug to provider voice id. Ids stay in the private overlay or a valve, never in git."""
+    text = (raw or "").strip()
+    if not text:
+        text = (os.environ.get("ASSEMBLYAI_CLONE_VOICES") or "").strip()
+    path = (os.environ.get("ASSEMBLYAI_CLONE_VOICES_FILE") or "").strip()
+    if not text and not path:
+        root = (overlay or os.environ.get("AGENTHUB_OVERLAY") or "").strip()
+        if root:
+            path = str(Path(root) / "privacy" / "assemblyai-clones.json")
+    if not text and path and Path(path).is_file():
+        text = Path(path).read_text(encoding="utf-8")
+    if not text:
+        return {}
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {str(key).lower(): str(value) for key, value in data.items() if str(value).strip()}
 
 
 class Tools:
@@ -47,6 +65,10 @@ class Tools:
         azure_ai_services_key: str = Field(default="", description="AZURE_AI_SERVICES_KEY for mt-foundary-resource.")
         deepgram_api_key: str = Field(default="", description="DEEPGRAM_API_KEY (MahumTech project, stock voices default).")
         assemblyai_api_key: str = Field(default="", description="ASSEMBLYAI_API_KEY (ABACare AI LLC + consented clones).")
+        assemblyai_clone_voices: str = Field(
+            default="",
+            description="JSON object of clone slug to voice id. Leave empty in git. Set on the server or via ASSEMBLYAI_CLONE_VOICES.",
+        )
         runware_api_key: str = Field(default="", description="RUNWARE_API_KEY (ABACare Startup API credit).")
         elevenlabs_api_key: str = Field(default="", description="ELEVENLABS_API_KEY (exception-only with written reason).")
         openrouter_api_key: str = Field(default="", description="OPENROUTER_API_KEY for OpenRouter image models.")
@@ -162,7 +184,7 @@ class Tools:
         report: dict[str, Any] = {
             "routing_rules": {
                 "stock_voice_non_abacare": "deepgram (MahumTech, Flux expressivity=0)",
-                "voice_abacare_and_clones": "assemblyai (ABACare, clones sarosh-hussain / consented-cofounder valid to 2027-01-22)",
+                "voice_abacare_and_clones": "assemblyai (ABACare; clone ids come from the valve or the private overlay)",
                 "images_abacare": f"openai gpt-image-2.6-flare until {_OPENAI_ABACARE_GRANT_UNTIL.isoformat()}, then runware",
                 "images_other": "azure mt-foundary-resource gpt-image-2.5-flare",
                 "video_music_cloud": "runware API credit (not Runware Serverless)",
@@ -495,8 +517,9 @@ class Tools:
         ent = self._norm_entity(entity)
         chosen = (provider or "auto").strip().lower()
         req_voice = voice.strip()
+        clones = _assemblyai_clones(self.valves.assemblyai_clone_voices)
         if chosen == "auto":
-            if req_voice.lower() in _ASSEMBLYAI_CLONES or ent == "abacare":
+            if req_voice.lower() in clones or ent == "abacare":
                 chosen = "assemblyai"
             else:
                 chosen = "deepgram"
@@ -533,7 +556,7 @@ class Tools:
                 ak = (self.valves.assemblyai_api_key or "").strip()
                 if not ak:
                     raise RuntimeError("ASSEMBLYAI_API_KEY valve not configured.")
-                v = _ASSEMBLYAI_CLONES.get(req_voice.lower(), req_voice or "aai-jane")
+                v = clones.get(req_voice.lower(), req_voice or "aai-jane")
                 _, audio_bytes, _ = self._http(
                     "https://tts.us.assemblyai.com/v1/openai/audio/speech",
                     method="POST",

@@ -671,7 +671,7 @@ if (process.env.CAD_FIXTURE_EXIT || args.includes('cad-fixture-exit')) process.e
         Check 'list reports devin-cloud callable through its adapter with a key source' ($r.Out -match "(?m)^devin-cloud\tcallable\tcloud-adapter" -and $r.Out -notmatch 'SYNTHETIClistKEY') $r.Out
         [Environment]::SetEnvironmentVariable('DEVIN_CLOUD_API_KEY', $null, 'Process')
         $r = Run @('-HostId','devin-cloud','-Prompt','ok','-Cwd',$scratch,'-RunId','sh4969-nokey')
-        Check 'devin-cloud without a key refuses with exit 3 naming the 1Password item' ($r.Exit -eq 3 -and $r.Err -match 'personal overlay' -and $r.Err -match 'OP_SERVICE_ACCOUNT_TOKEN' -and [string]::IsNullOrWhiteSpace($r.Out)) "exit=$($r.Exit) $($r.Err)"
+        Check 'devin-cloud without a key refuses with exit 3 naming the 1Password item' ($r.Exit -eq 3 -and $r.Err -match 'personal overlay' -and $r.Err -match 'OP_SERVICE_ACCOUNT_TOKEN' -and [string]::IsNullOrWhiteSpace($r.Out)) "exit=$($r.Exit)"
         # The dispatcher withholds the in-process override from its children but still
         # hands it to the adapter: with no service-account token, only the override can
         # get the run as far as the (refused) loopback connection.

@@ -755,11 +755,32 @@
       "baseUrl": "https://inference.shtrial.com/v1",
       "apiKey": "${AGENTHUB_INFERENCE_KEY}",
       "provider": "generic-chat-completion-api",
-      "maxOutputTokens": 16384,
+      "maxOutputTokens": 32768,
       "maxContextLimit": 262144,
       "extraArgs": {
         "model": "qwen4-35b-uncensored"
       }
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "displayName": "Claude Sonnet 5.5 (Anthropic API)",
+      "baseUrl": "https://api.anthropic.com",
+      "apiKey": "${ANTHROPIC_API_KEY}",
+      "provider": "anthropic"
+    },
+    {
+      "model": "claude-opus-5-5",
+      "displayName": "Claude Opus 5.5 (Anthropic API)",
+      "baseUrl": "https://api.anthropic.com",
+      "apiKey": "${ANTHROPIC_API_KEY}",
+      "provider": "anthropic"
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "displayName": "Claude Haiku 5.5 (Anthropic API)",
+      "baseUrl": "https://api.anthropic.com",
+      "apiKey": "${ANTHROPIC_API_KEY}",
+      "provider": "anthropic"
     },
     {
       "model": "qwen4-max-tp",

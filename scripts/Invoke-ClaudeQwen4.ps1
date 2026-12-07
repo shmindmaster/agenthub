@@ -3,7 +3,7 @@
 # Use Claude Code's bearer-token variable for the gateway virtual key.
 $ErrorActionPreference = 'Stop'
 
-$names = @('ANTHROPIC_BASE_URL', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_MAX_CONTEXT_TOKENS')
+$names = @('ANTHROPIC_BASE_URL', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_MAX_CONTEXT_TOKENS', 'CLAUDE_CODE_MAX_OUTPUT_TOKENS')
 $previous = @{}
 foreach ($name in $names) {
     $previous[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
@@ -15,7 +15,8 @@ try {
     $env:ANTHROPIC_BASE_URL = 'https://inference.shtrial.com'
     Remove-Item Env:ANTHROPIC_API_KEY -ErrorAction SilentlyContinue
     $env:ANTHROPIC_AUTH_TOKEN = $key
-    $env:CLAUDE_CODE_MAX_CONTEXT_TOKENS = '245760'
+    $env:CLAUDE_CODE_MAX_CONTEXT_TOKENS = '229376'
+    $env:CLAUDE_CODE_MAX_OUTPUT_TOKENS = '32768'
     & claude --bare --model qwen4-35b-uncensored --effort high @args
     exit $LASTEXITCODE
 }

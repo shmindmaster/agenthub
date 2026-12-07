@@ -168,6 +168,8 @@ with warp, yolo mode has no agent-profile denylist, so the child carries the
 `GIT_CONFIG_*`/`GH_CONFIG_DIR` push guard.
 
 `-Role` (SH-4418, SH-4674, SH-4676) picks a per-host role profile. OpenCode uses native V2 agents from `opencode/agents/` and refuses missing profiles. Factory maps `engineer`, `reviewer` and `tester` through `dispatchPolicy.factory.roles` to native droids in `~/.factory/droids`, installed from `factory/droids/` by `factory/Install-FactoryDroids.ps1`; stable BYOK model ids come from `factory/custom-models.json`. The Factory parent relays exactly one Task delegation, and each droid's frontmatter constrains available tools. Any other host refuses roles other than `peer`.
+
+Factory and Kilo include optional Anthropic Sonnet, Opus, and Haiku routes using `ANTHROPIC_API_KEY` from the environment. Applying Kilo profiles preserves an existing selected model; Factory retains an existing per-user API key helper when updating a managed model. New processes need an environment containing the desired key.
 `-ReadOnly` runs a host in a read-only mode the host itself enforces, never
 through prompt wording: claude (`--permission-mode plan`), codex
 (`--sandbox read-only`), factory (`exec` without `--auto`), opencode (the `readonly` agent, whose frontmatter
