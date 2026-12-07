@@ -29,3 +29,22 @@ AgentHub stages tracked files under its local runtime directory and uses ZCode t
 Same-channel app update verification, desktop UI acceptance, and an authenticated tool invocation from an AutoClaw conversation remain open. To check the official update channel in the app, use Settings → About. [AutoClaw installation and updates](https://autoclaw.z.ai/en/docs/getting-started/install/)
 
 AutoClaw may mirror its account-owned `autoglm-browser-agent` into the shared Windows skills directory on startup. The owner removed AutoGLM from all coding agents on 2026-12-01. Remove the account runtime copy as well as the shared mirror to prevent the vendor app from recreating it.
+
+## Private Qwen4 model
+
+AutoClaw keeps model connections encrypted in its own account runtime, so AgentHub's provider sync
+does not write them. Add it once in the app: **Settings -> Models & API -> Add custom model**.
+
+| Field | Value |
+|---|---|
+| Protocol | OpenAI chat completions |
+| Base URL | `https://inference.shtrial.com/v1` |
+| API key | the value of your `AGENTHUB_INFERENCE_KEY` |
+| Model ID | `qwen4-35b-uncensored` |
+| Context window | 262144 |
+| Max output | 32768 |
+| Images | on |
+| Reasoning | on |
+
+Field names can differ between releases. After saving, select the model and run one task that reads a
+file. Server behaviour is in [aws-qwen4-inference.md](aws-qwen4-inference.md).

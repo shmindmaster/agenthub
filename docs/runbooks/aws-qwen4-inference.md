@@ -22,10 +22,11 @@ same gateway. The Inkling worker is retired. Registry source of truth:
 - Cost admission: org daily budget `mahumtech-daily-gross-usage` ($50/day policy). The gateway
   proxy reserves 2 extra hours at $2.50/h when admitting a run.
 
-## Guarded launcher (working-copy pattern)
+## Guarded launcher
 
-Base launcher: `agenthub-private/scripts/shtrial_ohio_guarded_launch.py`. Keep a working copy per
-change; apply the Qwen4 transforms below rather than editing the shared base in place.
+Launcher: `agenthub-private/scripts/shtrial_ohio_guarded_launch.py` (the Qwen4 version is on branch
+`core-240-qwen4-launcher` until merged). The worker launched on 2026-12-07 runs `--max-num-seqs 4`;
+the committed recipe uses 8, which applies only at the next launch.
 
 - Image: `vllm/vllm-openai@sha256:63a160daa7b2c7eac713d2097c6d84d52d4ccf9a935788acdd610a563d39d286`
 - Model revision: `0b86787a3396095bc19ab2746ac58040ee53cc01`
@@ -42,7 +43,7 @@ change; apply the Qwen4 transforms below rather than editing the shared base in 
 ```
 
 - Environment: `VLLM_USE_RUST_FRONTEND=1`
-- Limits: max input 245760 tokens, max output 16384 tokens.
+- Limits: context 262144, max input 229376, max output 32768 tokens.
 
 ## Guard and leases
 
@@ -52,22 +53,62 @@ guard runs only while the worker is intended to be up.
 
 ## Transport (SSM port-forward only)
 
-The worker has no public inbound path. Successor proxy/forward systemd units use exact-instance
-IAM doc/policy (8000f series) and SSM port forwarding:
-
-- Port `18961`: SSM forward to the worker's vLLM port.
-- Port `18962`: proxy listener; LiteLLM `api_base http://172.18.0.1:18962/v1`.
+The worker has no public inbound path. An SSM port forward plus proxy unit on the gateway exposes it
+to LiteLLM. Ports change with each replacement route (`api_base http://172.18.0.1:18978/v1` on
+2026-12-07), so read the live value from the gateway's `/model/info` and follow
+`agenthub-private/guidance/shtrial-quick-recovery.md`.
 
 ## Public endpoint and clients
 
-- Public URL unchanged: `https://inference.shtrial.com/v1` (Cloudflare DNS -> Oregon gateway
+- Public URL: `https://inference.shtrial.com/v1` (Cloudflare DNS -> Oregon gateway
   `i-03ca9964a28f553f9`). Anthropic-compatible base `https://inference.shtrial.com`.
-- `reasoning_effort`: `low` / `high` / `xhigh` (NOT `medium`); default `high`.
-- Opt-in launchers: `scripts/Invoke-ClaudeQwen4.ps1` (Claude Code, `--effort high`,
-  `CLAUDE_CODE_MAX_CONTEXT_TOKENS=245760`) and `scripts/Invoke-CodexQwen4.ps1` (isolated
-  `%LOCALAPPDATA%\AgentHub\codex-qwen4` CODEX_HOME, provider `agenthub-qwen4`; migrates a known
-  retired `codex-inkling` profile automatically). Fleet host configs roll out via
-  `sync_inference_providers.py` after gateway acceptance.
+- Model id `qwen4-35b-uncensored`, key in `AGENTHUB_INFERENCE_KEY`.
+- Fleet host configs come from `registry/inference-providers.json` via
+  `pwsh -NoProfile -File scripts/Sync-InferenceProviders.ps1 -Apply`.
+
+## Request behaviour (measured on the public route, 2026-12-07)
+
+| Setting | Behaviour |
+|---|---|
+| `reasoning_effort` | `none`, `low`, `high` (default), `xhigh`. Gateway aliases: `off`->`none`, `minimal`->`low`, `medium`->`high`, `max`->`xhigh` |
+| Thinking off | `reasoning_effort: none`, `chat_template_kwargs.enable_thinking: false`, or Anthropic `thinking: {type: disabled}` |
+| `thinking_token_budget` | Honoured through the gateway (16 asked, 16 used) |
+| Reasoning in replies | `reasoning_content` on chat completions (stream and non-stream); `reasoning` item on Responses. The Anthropic route returns text blocks only |
+| Reasoning in history | Replayed from either `reasoning_content` or `reasoning`; `preserve_thinking` is not needed |
+| Mid-conversation system/developer messages | Honoured in place |
+| Output | `max_tokens` 32768 accepted; JSON schema, streaming parallel tool calls, usage in stream, image input |
+| Responses tools | Only `function` and `namespace` run. The gateway drops hosted `web_search` and freeform `custom` tools, which the server would reject with HTTP 400 |
+| Sampling defaults | From the model's generation config: temperature 1.0, top_p 0.95, top_k 20 |
+
+Keep one effort level for a whole session: the template writes the effort into the start of the
+prompt, so changing it discards the prefix cache. Leave thinking on for coding; with `none` the same
+reasoning question was answered wrongly. Video input and context above 262144 are not tested.
+
+The gateway hook is `scripts/daytona-inference/gateway/reasoning_normalizer.py`, mounted read-only at
+`/opt/agenthub/inference-gateway`. Replace the file and restart `agenthub-litellm` to load it. The
+LiteLLM model entry carries max input 229376, max output 32768, capability flags and 1200 s
+`timeout` / `stream_timeout`.
+
+## Coding agents
+
+One read-a-file tool call returned the right answer on 2026-12-07 from each of: OpenCode, ZCode
+(bundled CLI), Codex, Claude Code, Kilo, Factory Droid, Grok, Copilot CLI and Cline. VS Code
+Insiders and Amp configs audit as current but were not exercised. ZCode Desktop's UI was not
+exercised.
+
+| Agent | How to use |
+|---|---|
+| OpenCode, Kilo | model `agenthub-daytona/qwen4-35b-uncensored` |
+| ZCode | provider "SHTrial Private Inference"; the headless CLI sent effort `xhigh` and max output 32768 |
+| Claude Code | `scripts/Invoke-ClaudeQwen4.ps1` (opt-in; effort high, max input 229376, output 32768) |
+| Codex | `scripts/Invoke-CodexQwen4.ps1 [exec options] "prompt"`; it already runs `codex exec`, so do not add `exec` |
+| Factory Droid | `droid exec -m custom:Qwen4-35B-Uncensored-0` (the numeric suffix is the entry's position) |
+| Grok | `-m agenthub-daytona-qwen4-35b-uncensored` |
+| Copilot CLI | `--model agenthub-daytona/qwen4-35b-uncensored` |
+| Cline | `-P openai-compatible -m qwen4-35b-uncensored` (`agenthub-daytona` is not a Cline provider id) |
+| AutoClaw | Manual, see [autoclaw.md](autoclaw.md#private-qwen4-model) |
+
+Claude Desktop, Cursor, Devin and Antigravity keep their native models.
 
 ## Recovery
 
