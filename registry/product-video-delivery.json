@@ -185,10 +185,11 @@
       "Gartner",
       "Info-Tech",
       "Personal - Family and Music",
+      "Family",
       "Learning - Licensed Research",
       "Research"
     ],
-    "reason": "Personal or restricted (Gartner and Info-Tech recordings are licensed and restricted). Never a delivery library root; validation fails if one is registered."
+    "reason": "Personal or restricted (Family holds family and personal recordings, renamed from Personal on 2026-12-07; Gartner and Info-Tech recordings are licensed and restricted). Never a delivery library root; validation fails if one is registered."
   },
   "registrationNote": "Public registry lists product and client collections only. Career, interview and personal collections, and every provider id or OneDrive link, stay in the private overlay. media-studio skills/finish/references/library.md owns the folder layout and names."
 }

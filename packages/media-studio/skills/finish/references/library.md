@@ -25,6 +25,7 @@ The library root is `libraryPolicy.currentRoot` in the registry (`F:/My Drive/Vi
 - Stop at two folder levels below the root.
 - Folders never name a file type, a stage or a state: no `Review`, `Draft`, `Final`, `Candidates`, `Archive`, `Old`, `Versions`, training, notes, evidence or recordings folders. The registry's `forbiddenFolderNames` lists the ones validation rejects.
 - Reference collections (licensed Gartner and Info-Tech recordings under `Research`) are browse-only. They are never a delivery destination.
+- `Family` holds family and personal recordings. It is private and never a delivery destination; the registry's `excludedFolders` lists it.
 - A separate folder for access control is fine when the access boundary is real. Audience labels in the record do not enforce access.
 
 ### One home, many uses
