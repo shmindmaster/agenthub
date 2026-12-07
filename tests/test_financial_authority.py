@@ -996,6 +996,14 @@ def test_boto3_query_errors_surface_as_aws_cli_error():
     with pytest.raises(spot.AwsCliError, match="AccessDeniedException"):
         aws_billing.backfill_periods(None, T0.date(), overlay_policy(),
                                      ce_query=aws_billing.boto3_ce_query(client=Broken()))
+    class Timeout:
+        def get_cost_and_usage(self, **req):
+            err = RuntimeError("read timeout")
+            err.response = None  # botocore network errors carry no response
+            raise err
+
+    with pytest.raises(spot.AwsCliError, match="RuntimeError"):
+        aws_billing.boto3_ce_query(client=Timeout())(**aws_billing.ce_request("2026-03-01", "2026-03-10"))
     with pytest.raises(ValueError):
         aws_billing.backfill_periods(None, T0.date(), overlay_policy())
 

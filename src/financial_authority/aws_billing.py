@@ -128,7 +128,9 @@ def boto3_ce_query(client: Any = None, session: Any = None) -> CeQuery:
         try:
             return client.get_cost_and_usage(**req)
         except Exception as exc:  # botocore ClientError / BotoCoreError
-            code = getattr(exc, "response", {}).get("Error", {}).get("Code", type(exc).__name__)
+            # botocore ClientError carries .response; network/endpoint errors may carry None.
+            err = (getattr(exc, "response", None) or {}).get("Error") or {}
+            code = err.get("Code") or type(exc).__name__
             raise AwsCliError(f"ce get-cost-and-usage failed: {code}", 1, str(exc)[-500:]) from exc
 
     return query
