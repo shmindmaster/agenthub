@@ -1,81 +1,178 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
+  "libraryPolicy": {
+    "currentRoot": "F:/My Drive/Videos",
+    "targetRoot": "F:/My Drive/Media",
+    "rootMigration": "pending",
+    "maxFolderDepthBelowRoot": 2,
+    "forbiddenFolderNames": [
+      "Review",
+      "Reviews",
+      "Candidates",
+      "Draft",
+      "Drafts",
+      "Final",
+      "Finals",
+      "WIP",
+      "Archive",
+      "Archived",
+      "Old",
+      "Versions",
+      "Superseded"
+    ],
+    "canonicalPolicy": "packages/media-studio/skills/finish/references/library.md"
+  },
   "deliveryPolicy": {
-    "reviewSubdirectory": "Review",
-    "candidateDirectoryTemplate": "{candidateId}",
+    "reviewCandidatesLocation": "job-workspace",
+    "candidateDirectoryTemplate": "{jobWorkspace}/review/{candidateId}",
     "classification": "review-only",
     "immutableCandidateDirectories": true,
     "overwriteAllowed": false,
     "firstHumanTouchpoint": "final-presentation",
-    "automatedAcceptanceRequired": true
+    "automatedAcceptanceRequired": true,
+    "acceptedOutputsDestination": "collection.libraryRoot"
   },
   "workspacePolicy": {
     "environmentOverride": "AGENTHUB_PRODUCT_VIDEO_WORK_ROOT",
     "defaultRoot": "%LOCALAPPDATA%/AgentHub/media-studio",
     "targetRepositoriesReadOnlyByDefault": true,
-    "generatedRepositoryFoldersAllowed": false,
-    "acceptedOutputsDestination": "product.reviewRoot"
+    "generatedRepositoryFoldersAllowed": false
+  },
+  "collectionFields": {
+    "productId": "Stable lowercase collection id. Never renamed; job records and asset ids refer to it.",
+    "displayName": "Official spelling. The library folder and the owner part of every file name use it.",
+    "aliases": "Other spellings seen in sources. Resolve them to this collection; never create a folder for one.",
+    "repositoryUrl": "Portable GitHub identity. repositoryRoot is only this host's checkout.",
+    "docsUrl": "Where the product's technical truth is maintained. null = not established.",
+    "libraryRoot": "Accepted media for the collection. A named collection may sit one level below it.",
+    "deliveryEligible": "true for a writable delivery destination. Reference collections are browse-only.",
+    "providerReferences": "Drive folder ids and OneDrive source roots live in the private overlay (privacy/product-video-delivery.json collectionReferences), never here."
   },
   "products": [
     {
       "productId": "gentlenext",
+      "displayName": "GentleNext",
+      "aliases": [],
+      "kind": "product",
       "repositoryRoot": "C:/Repos/shmindmaster/gentlenext",
-      "reviewRoot": "F:/My Drive/Videos/GentleNext",
-      "kind": "product"
+      "repositoryUrl": "https://github.com/shmindmaster/gentlenext",
+      "docsUrl": "https://github.com/shmindmaster/gentlenext/tree/main/docs",
+      "libraryRoot": "F:/My Drive/Videos/GentleNext",
+      "deliveryEligible": true
     },
     {
       "productId": "lawli",
+      "displayName": "Lawli",
+      "aliases": [],
+      "kind": "product",
       "repositoryRoot": "C:/Repos/shmindmaster/lawli",
-      "reviewRoot": "F:/My Drive/Videos/Lawli",
-      "kind": "product"
+      "repositoryUrl": "https://github.com/shmindmaster/lawli",
+      "docsUrl": "https://github.com/shmindmaster/lawli/tree/main/docs",
+      "libraryRoot": "F:/My Drive/Videos/Lawli",
+      "deliveryEligible": true
     },
     {
       "productId": "lexalign",
+      "displayName": "LexAlign",
+      "aliases": [],
+      "kind": "product",
       "repositoryRoot": "C:/Repos/shmindmaster/lexalign",
-      "reviewRoot": "F:/My Drive/Videos/LexAlign",
-      "kind": "product"
+      "repositoryUrl": "https://github.com/shmindmaster/lexalign",
+      "docsUrl": "https://github.com/shmindmaster/lexalign/tree/main/docs",
+      "libraryRoot": "F:/My Drive/Videos/LexAlign",
+      "deliveryEligible": true
     },
     {
       "productId": "subops",
+      "displayName": "SubOps",
+      "aliases": [],
+      "kind": "product",
       "repositoryRoot": "C:/Repos/shmindmaster/subops",
-      "reviewRoot": "F:/My Drive/Videos/SubOps",
-      "kind": "product"
+      "repositoryUrl": "https://github.com/shmindmaster/subops",
+      "docsUrl": "https://github.com/shmindmaster/subops/tree/main/docs",
+      "libraryRoot": "F:/My Drive/Videos/SubOps",
+      "deliveryEligible": true
     },
     {
       "productId": "warrantygains",
+      "displayName": "WarrantyGains",
+      "aliases": [
+        "Warranty Gains"
+      ],
+      "kind": "product",
       "repositoryRoot": "C:/Repos/shmindmaster/warrantygains",
-      "reviewRoot": "F:/My Drive/Videos/WarrantyGains",
-      "kind": "product"
+      "repositoryUrl": "https://github.com/shmindmaster/warrantygains",
+      "docsUrl": "https://github.com/shmindmaster/warrantygains/tree/main/docs",
+      "libraryRoot": "F:/My Drive/Videos/WarrantyGains",
+      "deliveryEligible": true
     },
     {
       "productId": "abacare",
+      "displayName": "ABACare",
+      "aliases": [
+        "ABA Care"
+      ],
+      "kind": "product",
       "repositoryRoot": "C:/Repos/shmindmaster/abacare",
-      "reviewRoot": "F:/My Drive/Videos/ABACare",
-      "kind": "product"
+      "repositoryUrl": "https://github.com/shmindmaster/abacare",
+      "docsUrl": "https://github.com/shmindmaster/abacare/tree/dev/docs",
+      "libraryRoot": "F:/My Drive/Videos/ABACare",
+      "deliveryEligible": true
     },
     {
       "productId": "coledger",
+      "displayName": "CoLedger",
+      "aliases": [],
+      "kind": "product",
       "repositoryRoot": "C:/Repos/shmindmaster/coledger",
-      "reviewRoot": "F:/My Drive/Videos/CoLedger",
-      "kind": "product"
+      "repositoryUrl": "https://github.com/shmindmaster/coledger",
+      "docsUrl": "https://github.com/shmindmaster/coledger/tree/main/docs",
+      "libraryRoot": "F:/My Drive/Videos/CoLedger",
+      "deliveryEligible": true
     },
     {
       "productId": "heatlot",
+      "displayName": "Heatlot",
+      "aliases": [],
+      "kind": "product",
       "repositoryRoot": "C:/Repos/shmindmaster/heatlot",
-      "reviewRoot": "F:/My Drive/Videos/Heatlot",
-      "kind": "product"
+      "repositoryUrl": "https://github.com/shmindmaster/heatlot",
+      "docsUrl": "https://github.com/shmindmaster/heatlot/tree/main/docs",
+      "libraryRoot": "F:/My Drive/Videos/Heatlot",
+      "deliveryEligible": true
     },
     {
       "productId": "duckie",
+      "displayName": "Duckie",
+      "aliases": [
+        "Duckie App"
+      ],
+      "kind": "client-product",
       "repositoryRoot": "C:/Repos/musa-dev-team/duckie-app",
-      "reviewRoot": "F:/My Drive/Videos/Duckie",
-      "kind": "client-product"
+      "repositoryUrl": "https://github.com/musa-dev-team/duckie-app",
+      "docsUrl": null,
+      "libraryRoot": "F:/My Drive/Videos/Duckie",
+      "deliveryEligible": true
     },
     {
       "productId": "revolva",
+      "displayName": "Revolva",
+      "aliases": [],
+      "kind": "product",
       "repositoryRoot": "C:/Repos/shmindmaster/revolva",
-      "reviewRoot": "F:/My Drive/Videos/Revolva",
-      "kind": "product"
+      "repositoryUrl": "https://github.com/shmindmaster/revolva",
+      "docsUrl": "https://github.com/shmindmaster/revolva/tree/main/docs",
+      "libraryRoot": "F:/My Drive/Videos/Revolva",
+      "deliveryEligible": true
+    }
+  ],
+  "referenceCollections": [
+    {
+      "collectionId": "research",
+      "displayName": "Research",
+      "libraryRoot": "F:/My Drive/Videos/Research",
+      "deliveryEligible": false,
+      "note": "Licensed third-party recordings (Gartner, Info-Tech). Browse-only and restricted; never a delivery destination."
     }
   ],
   "excludedFolders": {
@@ -86,11 +183,12 @@
       "Personal Recordings",
       "Private Reference",
       "Gartner",
+      "Info-Tech",
       "Personal - Family and Music",
       "Learning - Licensed Research",
       "Research"
     ],
-    "reason": "Personal or restricted (Gartner recordings are licensed and restricted). Never a delivery review root; validation fails if one is registered."
+    "reason": "Personal or restricted (Gartner and Info-Tech recordings are licensed and restricted). Never a delivery library root; validation fails if one is registered."
   },
-  "registrationNote": "Public registry lists product and client film destinations only. Career, interview and personal portfolio destinations stay in the private overlay. media-studio skills/finish/references/library.md owns the public folder layout."
+  "registrationNote": "Public registry lists product and client collections only. Career, interview and personal collections, and every provider id or OneDrive link, stay in the private overlay. media-studio skills/finish/references/library.md owns the folder layout and names."
 }

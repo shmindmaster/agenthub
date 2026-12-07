@@ -107,7 +107,106 @@
         "derivative": { "type": "object", "additionalProperties": false, "required": ["parentJobId", "parentCandidate", "sourceAssets"], "properties": { "parentJobId": { "type": "string" }, "parentCandidate": { "$ref": "#/$defs/hashedFile" }, "sourceAssets": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/hashedFile" } } } }
       }
     },
-    "title": { "type": "string", "minLength": 1 },
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["assetId", "collectionId", "lifecycle"],
+      "description": "Enduring identity and lineage of the accepted media (skills/finish/references/library.md). assetId survives renames, moves and replacement renders; collectionId is a productId from registry/product-video-delivery.json or the private overlay.",
+      "properties": {
+        "assetId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{2,80}$" },
+        "collectionId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+        "namedCollection": { "type": "string", "minLength": 1, "description": "Optional second-level folder: a feature, campaign, series, customer engagement or event." },
+        "purpose": { "enum": ["demo", "walkthrough", "training", "explainer", "briefing", "rehearsal", "case-study", "introduction", "marketing", "reference"] },
+        "audienceClass": { "enum": ["owner", "team", "customer", "public", "licensed"], "description": "Catalogue filter only. It never grants or restricts access." },
+        "parentAssetId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{2,80}$", "description": "Set on a variant: another language, shape or edit of the parent asset." },
+        "variant": { "type": "object", "additionalProperties": false, "properties": { "language": { "type": "string", "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$" }, "shape": { "enum": ["16x9", "9x16", "4x5", "1x1"] }, "edition": { "type": "string", "minLength": 1 } } },
+        "lifecycle": { "enum": ["current", "review-needed", "unverified", "superseded", "retired"] },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["role", "provider", "current", "baseline"],
+            "properties": {
+              "role": { "enum": ["authored", "implementation", "documentation", "reference"] },
+              "provider": { "enum": ["onedrive", "github", "other"] },
+              "title": { "type": "string", "minLength": 1 },
+              "current": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Where to edit the source today. OneDrive: driveId and itemId are the identity, webUrl is refreshed from them. GitHub: repositoryUrl plus paths.",
+                "properties": {
+                  "webUrl": { "type": "string", "minLength": 1 },
+                  "driveId": { "type": "string", "minLength": 1 },
+                  "itemId": { "type": "string", "minLength": 1 },
+                  "localPath": { "type": "string", "minLength": 1 },
+                  "repositoryUrl": { "type": "string", "pattern": "^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" },
+                  "paths": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+                }
+              },
+              "sections": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+              "baseline": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["status"],
+                "description": "The source state this release was produced or reviewed against. unverified when it is not established; a source found today does not prove an old film used it.",
+                "properties": {
+                  "status": { "enum": ["pinned", "unverified"] },
+                  "cTag": { "type": "string", "minLength": 1, "description": "OneDrive content tag; unchanged by rename-only edits." },
+                  "eTag": { "type": "string", "minLength": 1 },
+                  "version": { "type": "string", "minLength": 1 },
+                  "lastModified": { "type": "string", "minLength": 1 },
+                  "commit": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" },
+                  "checkedAt": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}" }
+                }
+              }
+            }
+          }
+        },
+        "delivery": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["acceptedAt", "files"],
+          "properties": {
+            "acceptedAt": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}" },
+            "candidateId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$" },
+            "files": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["role", "libraryPath", "sha256"],
+                "properties": {
+                  "role": { "enum": ["master", "captions", "audio", "poster", "notes", "transcript"] },
+                  "libraryPath": { "type": "string", "minLength": 1 },
+                  "driveFileId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{10,}$" },
+                  "webUrl": { "type": "string", "minLength": 1 },
+                  "revisionId": { "type": "string", "minLength": 1 },
+                  "sha256": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" },
+                  "bytes": { "type": "integer", "minimum": 1 }
+                }
+              }
+            }
+          }
+        },
+        "review": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["checkedAt", "outcome"],
+          "properties": {
+            "checkedAt": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}" },
+            "outcome": { "enum": ["current", "review-needed", "unverified"] },
+            "evidence": { "type": "string", "minLength": 1 },
+            "unresolvedSourceChanges": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+          }
+        },
+        "publications": {
+          "type": "array",
+          "items": { "type": "object", "additionalProperties": false, "required": ["destination"], "properties": { "destination": { "type": "string", "minLength": 1 }, "url": { "type": "string", "minLength": 1 }, "publishedAt": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}" } } }
+        }
+      }
+    },    "title": { "type": "string", "minLength": 1 },
     "audience": { "type": "string" },
     "durationSeconds": { "type": "number", "minimum": 1 },
     "voice": {

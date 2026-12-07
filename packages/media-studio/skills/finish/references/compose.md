@@ -14,7 +14,7 @@ Check the runtime first; repair a stale one from `MEDIA_STUDIO_PACKAGE_ROOT`; ne
 ```powershell
 $kit = Join-Path $env:LOCALAPPDATA 'AgentHub/media-studio/briefing-kit'
 $tools = Join-Path $env:LOCALAPPDATA 'AgentHub/media-studio/_shared/tools'
-foreach ($m in "$kit/package.json", "$tools/plugin.json") { if ((Get-Content $m -Raw | ConvertFrom-Json).version -ne '4.8.7') { throw "Stale runtime: $m" } }
+foreach ($m in "$kit/package.json", "$tools/plugin.json") { if ((Get-Content $m -Raw | ConvertFrom-Json).version -ne '4.9.0') { throw "Stale runtime: $m" } }
 ```
 
 ## Pick the tool
@@ -35,13 +35,13 @@ Capture stays local. Renders follow `render-lanes.md`; report lane and cost.
 
 Use a new id and checksum for each render; never overwrite a reviewed candidate. After `review` passes:
 
-- Deliver to `F:/My Drive/Videos/<Area>/<Customer or company>/`, two folder levels at most. Files are `NN - Title.mp4` with the `.srt` beside them and one `README.md` index. Read `references/library.md` before naming a folder or file.
+- Review candidates stay in the job workspace (`<job>/review/<candidateId>`); only the accepted file reaches the library. Deliver to the owning collection's `libraryRoot`, optionally one named-collection folder below it. Files are `Owner - Short Title.mp4` with companions sharing the stem and one `README.md` index. Write the job's `asset` block and run `node scripts/media-catalog.mjs`. Read `references/library.md` before naming a folder or file.
 - Delete a superseded master and its reproducible intermediates. No `_old`, type or archive folders.
 - Never put media in git or a product repository. Status names the rung: merged to dev, in main, deployed, production-verified.
 
 ## References
 
-- `references/library.md`: Read before delivering. It holds the folder layout, file names and kind words.
+- `references/library.md`: Read before delivering. It holds the collection layout, file names, asset record and use-point checks.
 - `references/runtime.md`: Read when the runtime check throws.
 - `references/briefing.md`: Read when rendering with Remotion.
 - `references/loudness.md`: Read when the target is not web or the bed needs tuning.
