@@ -7,8 +7,6 @@ import re
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 REQUIRED_TOP = (
     "schema_version", "currency", "accounting_timezone", "display_timezone",
     "monthly_period", "annual_period", "cost_basis", "allocation", "accounts",
@@ -37,9 +35,18 @@ class PolicyError(ValueError):
 
 
 def load_policy(path: str | Path) -> dict[str, Any]:
-    """Load a YAML or JSON policy document (JSON is a YAML subset)."""
+    """Load a YAML or JSON policy document (JSON is a YAML subset).
+
+    A `.json` file is read with the standard library so runtimes without PyYAML
+    (the in-cloud reconciler Lambda) can load a policy rendered to JSON.
+    """
     with open(path, "r", encoding="utf-8") as fh:
-        data = yaml.safe_load(fh)
+        if str(path).lower().endswith(".json"):
+            data = json.load(fh)
+        else:
+            import yaml  # lazy: optional outside YAML policies
+
+            data = yaml.safe_load(fh)
     if not isinstance(data, dict):
         raise PolicyError([f"policy file {path} does not contain a mapping"])
     return data

@@ -1053,3 +1053,15 @@ def test_assume_role_session_passes_external_id(monkeypatch):
                                "RoleSessionName": "s1", "DurationSeconds": 900, "ExternalId": "ext-1"}
     assert calls["sessions"][-1] == {"aws_access_key_id": "AKIA", "aws_secret_access_key": "s",
                                      "aws_session_token": "t"}
+
+
+def test_json_policy_loads_without_yaml_and_keeps_hash(tmp_path, monkeypatch):
+    import yaml
+
+    p = overlay_policy()
+    yml = tmp_path / "p.yaml"
+    yml.write_text(yaml.safe_dump(p), encoding="utf-8")
+    js = tmp_path / "p.json"
+    js.write_text(json.dumps(pol.load_policy(yml), default=str), encoding="utf-8")
+    monkeypatch.setitem(sys.modules, "yaml", None)  # any yaml import now fails
+    assert pol.policy_hash(pol.load_policy(js)) == pol.policy_hash(p)

@@ -52,6 +52,7 @@ python scripts/agenthub-finance.py [--policy FILE] [--ledger DB] [--dry-run] [--
 | `spot` | Read-only Spot discovery (AZ ids, quota, live workers); `--dry-run` prints the AWS commands. |
 | `inference plan --task task.json` | Rank candidates and atomically admit the winner. |
 | `budget status` / `budget reconcile [--backfill-aws]` | Show envelopes / backfill Cost Explorer MTD + prior YTD actuals by `SERVICE` + `INSTANCE_TYPE` (or record an explicit actual with `--account --month --category --actual`). |
+| In-cloud reconciliation | `aws_billing.reconcile_account_from_aws(..., ce_query=boto3_ce_query(session=...))` runs the same backfill from role credentials (no CLI profile); `assume_role_session` reaches another account's controller role. The private overlay schedules this every 6 hours. |
 | `worker request\|advance\|fail\|observe --state FILE --request-id ID` | Spot worker lifecycle. |
 | `benchmark -n N` | Reservation throughput. |
 | `diagnose` | Report problems; nonzero when any exist. |
