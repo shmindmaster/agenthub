@@ -2,17 +2,18 @@
 
 Find, verify, rank and plan funding for a product portfolio, against one set of records that every run reads and updates.
 
-Three skills, no MCP server and no hook, so nothing connects or runs until a skill is used:
+Four skills, no MCP server and no hook, so nothing connects or runs until a skill is used:
 
 | Skill | Does |
 |---|---|
 | `scout` | Finds opportunities, confirms each on its official page, screens eligibility and records it in the register |
 | `prioritize` | Scores screened opportunities against the products and ranks the engineering work that funding depends on |
 | `plan-application` | Profiles one funder and builds an application strategy for the owner to approve |
+| `reconcile-credits` | Verifies entity-scoped awards, balances, usage and deadlines against provider evidence and updates existing trackers |
 
 ## Records
 
-The skills read and update the folder named by `FUNDING_RECORDS_ROOT`. They never create a second store. `skills/scout/scripts/register.mjs` validates the register and answers whether a program was already decided; it only reads.
+The discovery and planning skills read and update the folder named by `FUNDING_RECORDS_ROOT`. The reconciliation skill uses the user's existing credit tracker and authorized connected accounts. Neither creates a second store. `skills/scout/scripts/register.mjs` validates the register and answers whether a program was already decided; it only reads.
 
 ## Sources
 
@@ -24,10 +25,10 @@ No MCP server ships with this plugin. Paid databases (Crunchbase, Dealroom, Pitc
 
 ## Boundary
 
-The skills research, record and draft. They do not submit an application, create an account, contact a funder or spend.
+The discovery and planning skills research, record and draft. Reconciliation follows the user's authorization for existing provider accounts, claims and tracker updates.
 
 ## Test
 
 ```
-node --test packages/funding/tests/
+node --test packages/funding/tests/register.test.mjs
 ```

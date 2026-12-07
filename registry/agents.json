@@ -58,7 +58,7 @@
       "id": "grokbot",
       "fleetRole": "inventory-only",
       "name": "Grok Bot Desktop",
-      "version": "1.2.3",
+      "version": "1.6.0",
       "versionProbe": "file-version",
       "versionProbeNote": "Read Windows executable metadata without launching the app.",
       "executable": "{userHome}/AppData/Local/Programs/Grok Bot/Grok Bot.exe",
@@ -67,8 +67,8 @@
       },
       "supportedCapabilities": ["mcp", "plugins"],
       "status": "inventory-only",
-      "versionObserved": "Version 1.2.3 is recorded for Windows inventory. Release currency and account connector discovery are separate checks.",
-      "notes": "SH-5032. Distinct from Grok Build. The Apps catalog and custom HTTPS connector are documented at https://docs.x.ai/grok-bot/computer-and-apps. Custom connector approval and OAuth run in the app account. No verified AgentHub deployment or dispatch route."
+      "versionObserved": "2026-12-01: PE FileVersion 1.6.0 (was 1.2.3). Release currency and account connector discovery are separate checks.",
+      "notes": "CORE-207 (successor to SH-5032). Distinct from Grok Build. Docs: https://docs.grok.com/grok-bot/mcp and /computer-and-apps. Install routes are account-side only: Connect apps > Add a custom connector (Remote HTTPS or Command on the cloud computer), asking a Bot in chat, or tinkabot; private skills are saved from chat; no CLI, API, config file or plugin-package import exists, and custom connectors have no deep link. 2026-12-01 local check: settings.json lists 0 mcpBoxServers, a local-exec daemon runs on this PC, and localToolPermission is always (local tool calls are not prompted). No verified AgentHub deployment or dispatch route."
     },
     {
       "id": "manus",
@@ -165,7 +165,7 @@
       "id": "codex",
       "fleetRole": "retained",
       "name": "OpenAI Codex",
-      "version": "0.171.0",
+      "version": "0.174.0",
       "executable": "{userHome}/bin/codex.cmd",
       "executableNote": "Stable launcher prefers the installed Codex CLI junction, then the Desktop bundled CLI. CLI and Desktop versions are independent.",
       "nativePaths": {
@@ -196,7 +196,7 @@
       "id": "opencode",
       "fleetRole": "retained",
       "name": "OpenCode",
-      "version": "2.4.1",
+      "version": "2.4.5",
       "versionObserved": "2026-11-20: verified using the registered launcher version command.",
       "executable": "{userHome}/.local/bin/opencode.cmd",
       "nativePaths": {
@@ -287,7 +287,7 @@
       "id": "antigravity",
       "fleetRole": "supported",
       "name": "Google Antigravity",
-      "version": "1.5.13",
+      "version": "1.5.18",
       "executable": "{userHome}/AppData/Local/agy/bin/agy.exe",
       "versionProbe": "cli",
       "versionPackageId": "Google.AntigravityCLI",
@@ -328,7 +328,7 @@
       "id": "antigravity-desktop",
       "fleetRole": "supported",
       "name": "Antigravity Desktop",
-      "version": "2.35.1",
+      "version": "2.38.0",
       "executable": "{userHome}/AppData/Local/Programs/antigravity/Antigravity.exe",
       "versionProbe": "file-version",
       "versionProbeNote": "Corrected 2026-10-14. The GUI executable is present. Read (Get-Item).VersionInfo.FileVersion and do not launch the window. FileVersion on this date was 2.23.0. No upgrade or downgrade was performed by this inventory correction. Observed 2026-10-21 by tests/Test-AgentVersionAccuracy.ps1: `(Get-Item).VersionInfo.FileVersion` printed 2.24.0.",
@@ -463,7 +463,7 @@
       "id": "cursor",
       "fleetRole": "supported",
       "name": "Cursor",
-      "version": "3.31.15",
+      "version": "3.33.23",
       "executable": "{userHome}/AppData/Local/Programs/cursor/resources/app/bin/cursor.cmd",
       "nativePaths": {
         "vendorExecutable": "{userHome}/AppData/Local/Programs/cursor/resources/app/bin/cursor.cmd",
@@ -733,7 +733,7 @@
       "status": "active",
       "notes": "Installed on 2026-11-09, OpenCode-compatible fork. Promoted to active 2026-11-10 on owner direction; dispatch enabled the same day after the governed command and the guarded peer agent were verified (fleet-profile dispatchPolicy.kilo). `kilo` and `kilocode` are two shims for the same install (identical version and help). Plugins install with `kilo plugin <npm>` (npm array in config); plugin format is PLUGIN.yaml. Loads ~/.agents/skills natively by default, which the plugin-only policy keeps empty. No Kilo VS Code extension installed. Subagents established 2026-11-14 (SH-4675): markdown agents under ~/.config/kilo/agent (peer, engineer, reviewer read-only, tester with the AH-Browser automate wrapper), managed by packages/coding-agent-dispatch/kilo/Install-KiloProfiles.ps1; discovery verified with `kilo agent list`. Rules support remains not established.",
       "acpNote": "`kilo acp` and `kilo serve` are help-discovered entry points (2026-11-10); ACP protocol initialization, session handoff and authenticated inference are not established.",
-      "headlessDispatchNote": "`kilo run --auto --format json --dir <cwd> --model mimo/mimo-v2.6-pro --agent peer <prompt>` verified 2026-11-10: returned READY, exit 0, and a denied command stayed denied under --auto. Auth is the MiMo provider through MIMO_API_KEY in kilo.jsonc -- a separately authorized Token Plan key, not an account login. 2026-11-27: the owner cancelled the Qwen Cloud Token Plan and its routes were removed. Z.ai Coding Plan (ZAI_CODING_PLAN_API_KEY) provider verified 2026-11-14 by live dispatcher smokes (see dispatchPolicy.kilo.allowedModelsNote)."
+      "headlessDispatchNote": "`kilo run --auto --format json --dir <cwd> --model mimo/mimo-v2.6-pro --agent peer <prompt>` verified 2026-11-10: returned READY, exit 0, and a denied command stayed denied under --auto. Auth is the MiMo provider through MIMO_API_KEY in kilo.jsonc -- a separately authorized Token Plan key, not an account login. 2026-12-03: owner requested QwenCloud Token Plan routes restored; configuration validation and live availability are tracked separately in CORE-238. Historical 2026-11-27: the plan was cancelled and its routes removed. Z.ai Coding Plan (ZAI_CODING_PLAN_API_KEY) provider verified 2026-11-14 by live dispatcher smokes (see dispatchPolicy.kilo.allowedModelsNote)."
     }
   ],
   "inactiveAgents": [

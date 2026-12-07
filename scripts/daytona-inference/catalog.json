@@ -140,7 +140,7 @@
       "flagshipVision": true,
       "flagshipEnabled": false,
       "flagshipPrecision": "Q8_0",
-      "flagshipNote": "Deferred by the implementation playbook: the recipe launches no second server (FLAGSHIP_ENABLED=0) and the weights stay on the volume. Separately, the native checkpoint OpenUncensored/Inkling-2-Mini-Uncensored is Inkling2LoopForConditionalGeneration (model_type inkling2_loop), which the installed vLLM does not implement.",
+      "flagshipNote": "Deferred by the implementation playbook: the recipe launches no second server (FLAGSHIP_ENABLED=0) and the weights stay on the volume. Separately, the native checkpoint OpenUncensored/Inkling-2-Mini-Uncensored is Inkling2LoopForConditionalGeneration (model_type inkling2_loop), which the installed vLLM does not implement. Inkling retired fleet-wide by CORE-240: Qwen4-35B-A3B-Uncensored on the AWS Ohio Spot worker behind inference.shtrial.com is the preferred private model.",
       "engine": "dual",
       "port": 8003,
       "flagshipPort": 8002,
@@ -730,14 +730,14 @@
     }
   },
   "optionalDormantCatalog": {
-    "inkling-2-mini": {
+    "qwen4-35b-a3b": {
       "status": "dormant",
       "formats": [
-        "Q8_0",
         "BF16",
-        "Q6_K"
+        "FP8",
+        "GGUF"
       ],
-      "note": "Optional routine specialist; do not dedicate a GPU slot by default."
+      "note": "Optional routine specialist; do not dedicate a GPU slot by default. Inkling-2-Mini retired (CORE-240)."
     }
   }
 }

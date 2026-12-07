@@ -1479,9 +1479,9 @@ $psi.StandardErrorEncoding = [Text.UTF8Encoding]::new($false)
 # OpenCode 2 uses native Console account OAuth; its Go subscription is the opencode-go provider.
 # Remove both provider overrides so they cannot replace the stored account.
 # Exception (owner direction 2026-10-24): an explicit -AnthropicApiKey claude run keeps
-# ANTHROPIC_API_KEY; ANTHROPIC_API_KEY_BACKUP is still removed.
+# ANTHROPIC_API_KEY. The ABACare HIPAA key is removed from every claude child.
 $accountScrub = @{
-    'claude'       = @('ANTHROPIC_API_KEY', 'ANTHROPIC_API_KEY_BACKUP')
+    'claude'       = @('ANTHROPIC_API_KEY', 'ANTHROPIC_API_KEY_ABACARE_HIPAA')
     'codex'        = @('OPENAI_API_KEY')
     'cline'        = @('CLINE_API_KEY', 'OPENROUTER_API_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'DEEPSEEK_API_KEY')
     'devin'        = @('DEVIN_API_KEY', 'DEVIN_API_TOKEN', 'DEVIN_SERVICE_USER_TOKEN', 'DEVIN_ORG_ID')

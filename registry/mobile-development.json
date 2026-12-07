@@ -310,9 +310,9 @@
       "activationMode": "on-demand-local",
       "mcpServerId": "appium-mobile",
       "mcpAuthority": "registry/mcps.json",
-      "hosts": ["claude", "codex"],
-      "invocation": "mobile.ps1 mcp enable <claude|codex>",
-      "readiness": "A newly loaded host task exposes the Appium MCP tool catalog; disable it after mobile work."
+      "hosts": ["claude", "codex", "cursor", "grok"],
+      "invocation": "packages/mobile-development/mcp.json (the enabled native plugin starts Appium automatically)",
+      "readiness": "A newly loaded host task exposes the Appium MCP tool catalog."
     }
   ],
   "taskMap": {

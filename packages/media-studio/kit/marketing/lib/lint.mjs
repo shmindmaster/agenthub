@@ -85,8 +85,26 @@ export function consentProblem(consent, { now = Date.now(), voiceName } = {}) {
 
 // The governed AssemblyAI script records only the voice slug, so a clone is known by slug. Same set as approvedOwners in
 // narration-preflight.mjs (the only private voices it will generate); tests/import-provider.test.mjs fails when they differ.
-export const OWNER_CLONE_VOICES = new Set(['sarosh-hussain', 'consented-cofounder']);
-const isCloneVoice = (id) => OWNER_CLONE_VOICES.has(String(id ?? '').trim().toLowerCase());
+export const OWNER_CLONE_VOICES = new Set(['sarosh-hussain']);
+function overlayCloneSlugs() {
+  const extra = new Set();
+  const root = process.env.AGENTHUB_OVERLAY;
+  if (!root) return extra;
+  try {
+    const file = join(root, 'privacy', 'assemblyai-clones.json');
+    if (!existsSync(file)) return extra;
+    const data = JSON.parse(readFileSync(file, 'utf8'));
+    for (const key of Object.keys(data)) {
+      const slug = String(key).trim().toLowerCase();
+      if (slug) extra.add(slug);
+    }
+  } catch { /* a public checkout has no overlay */ }
+  return extra;
+}
+const isCloneVoice = (id) => {
+  const slug = String(id ?? '').trim().toLowerCase();
+  return OWNER_CLONE_VOICES.has(slug) || overlayCloneSlugs().has(slug);
+};
 const isCloneReceipt = (r) => Boolean(r) && (r.clone === true || r.visibility === 'private' || isCloneVoice(r.voice));
 const exceptionOk = (e) => Boolean(e) && String(e.reason || '').trim() && String(e.approvedBy || '').trim();
 /** Message when two entities disagree and no exception is recorded, else null. */

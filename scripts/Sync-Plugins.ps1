@@ -68,10 +68,21 @@ function Get-ManifestObservation([string]$Path, [string]$Manifest = 'plugin.json
     if (Test-Path -LiteralPath $Path) { return New-Observation '' '' 'unmanaged' 'Existing package has no recognizable manifest.' }
 }
 
-function Get-VersionedObservation([string]$Path, [string]$Manifest = 'plugin.json') {
+function Get-CodexManifestObservation([string]$Path, [string]$ExpectedName) {
+    $manifest = 'plugin.json'
+    if (-not (Test-Path -LiteralPath (Join-Path $Path $manifest) -PathType Leaf)) {
+        $manifest = '.codex-plugin/plugin.json'
+    }
+    return Get-ManifestObservation $Path $manifest $ExpectedName
+}
+
+function Get-VersionedObservation([string]$Path, [string]$Manifest = 'plugin.json', [switch]$Codex) {
     if (-not (Test-Path -LiteralPath $Path -PathType Container)) { return }
     $dirs = @(Get-ChildItem -LiteralPath $Path -Directory | Where-Object Name -Match '^\d+\.\d+\.\d+$' | Sort-Object { [version]$_.Name } -Descending)
-    if ($dirs.Count) { return Get-ManifestObservation $dirs[0].FullName $Manifest (Split-Path -Leaf $Path) }
+    if ($dirs.Count) {
+        if ($Codex) { return Get-CodexManifestObservation $dirs[0].FullName (Split-Path -Leaf $Path) }
+        return Get-ManifestObservation $dirs[0].FullName $Manifest (Split-Path -Leaf $Path)
+    }
 }
 
 function Get-LinkedObservation([string]$Path, [string]$Source) {
@@ -130,6 +141,17 @@ function Test-PluginRollbackSource([string]$Candidate, [string]$OriginalSource, 
     return $record.contentHash -eq (Get-PluginSnapshotHash $full)
 }
 
+function Get-CursorCacheCopy([string]$Name, [string]$Marketplace) {
+    $base = Join-Path $UserProfile ".cursor/plugins/cache/$Marketplace/$Name"
+    $complete = @(Get-ChildItem -LiteralPath $base -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+        $marker = Get-Item -LiteralPath (Join-Path $_.FullName '.cache-complete') -Force -ErrorAction SilentlyContinue
+        if ($marker) { [pscustomobject]@{ path = $_.FullName; at = $marker.LastWriteTimeUtc } }
+    } | Sort-Object at -Descending)
+    if ($complete.Count) { return $complete[0].path }
+}
+
+$cursorInstallStep = 'Cursor has no headless plugin install (cursor-agent has only plugin marketplace add/list/update/remove). Install it once at user scope from Cursor Customize > Plugins, or /plugin in cursor-agent; the install is synced to the account and serves the IDE and Cursor Agent.'
+
 function Get-PluginObservation($Row, [switch]$Fresh) {
     $name = $Row.plugin
     $market = $Row.marketplace
@@ -155,12 +177,12 @@ function Get-PluginObservation($Row, [switch]$Fresh) {
         }
         'codex' {
             $base = Join-Path $UserProfile ".codex/plugins/cache/$market/$name"
-            if (-not $live) { return Get-VersionedObservation $base }
+            if (-not $live) { return Get-VersionedObservation $base -Codex }
             $entries = @(Get-PluginClientList codex -Fresh:$Fresh | Where-Object pluginId -eq "$name@$market")
             if ($entries.Count -gt 1) { return New-Observation '' '' 'unmanaged' 'Duplicate canonical Codex registration.' }
             if ($entries.Count -eq 1 -and $entries[0].version -match '^\d+\.\d+\.\d+$') {
                 $installed = Join-Path $base $entries[0].version
-                $copy = Get-ManifestObservation $installed 'plugin.json' $name
+                $copy = Get-CodexManifestObservation $installed $name
                 if (-not $copy) { return New-Observation $entries[0].version '' 'drift' 'Registered Codex cache is missing.' }
                 if ($copy.version -and $copy.version -ne $entries[0].version) {
                     return New-Observation $entries[0].version $installed 'drift' 'Codex registration and cache versions differ.'
@@ -168,7 +190,14 @@ function Get-PluginObservation($Row, [switch]$Fresh) {
                 return $copy
             }
         }
-        'cursor' { return Get-ManifestObservation (Join-Path $UserProfile ".cursor/plugins/local/$name") 'plugin.json' $name }
+        'cursor' {
+            if ($Row.route -eq 'native-local-plugin') { return Get-ManifestObservation (Join-Path $UserProfile ".cursor/plugins/local/$name") 'plugin.json' $name }
+            # Native marketplace install (owner direction 2026-12-01). Cursor keeps each installed
+            # plugin as a complete copy per indexed commit; the account-side install list itself is
+            # only in state.vscdb, which AgentHub never reads or writes.
+            $copy = Get-CursorCacheCopy $name $market
+            if ($copy) { return Get-ManifestObservation $copy '.cursor-plugin/plugin.json' $name }
+        }
         'amp' {
             $path = Join-Path $UserProfile ".config/amp/plugins/$name"
             $metadata = Read-Document (Join-Path $path '.source.json')
@@ -351,9 +380,19 @@ function Set-PluginStatus($Row, [switch]$Fresh) {
     }
     if ($observation.status -and $observation.status -ne 'current') { $Row.status = $observation.status; $Row.detail = $observation.detail; return }
     if ($observation.status -eq 'current' -and $observation.path -eq $Row.source) { $Row.status = 'current'; return }
-    if (-not $observation) { $Row.status = 'missing'; return }
-    if ($observation.version -ne $Row.expected -or ($observation.path -and -not (Test-SkillCopy $Row.source $observation.path $nativeHost))) {
+    if (-not $observation) {
+        $Row.status = 'missing'
+        if ($nativeHost -eq 'cursor' -and $Row.route -ne 'native-local-plugin') {
+            $Row.detail = "Not installed from the $($Row.marketplace) Cursor marketplace. $cursorInstallStep"
+        }
+        return
+    }
+    if ($observation.version -ne $Row.expected) {
         $Row.status = 'drift'
+        $Row.detail = "Installed plugin version '$($observation.version)' differs from expected '$($Row.expected)'."
+    } elseif ($observation.path -and -not (Test-SkillCopy $Row.source $observation.path $nativeHost)) {
+        $Row.status = 'drift'
+        $Row.detail = 'Installed plugin content differs from the source package.'
     } else { $Row.status = 'current' }
 }
 
@@ -361,6 +400,29 @@ function Get-MappingMarketplace([bool]$Private, [string]$OwnerHost) {
     if (-not $Private) { return 'agenthub' }
     if ($OwnerHost -eq 'factory') { return 'agenthub-private' }
     return 'sarosh-private'
+}
+
+function Get-CodexMarketplaceSource([string[]]$Roots, [string]$Market, [string]$Name) {
+    # Codex installs from its marketplace entry, which may name a Codex-specific package
+    # (sarosh-private ah-docwise -> packages/docwise-codex). The audit must compare the
+    # cache against that package, not the capability's canonical one.
+    foreach ($candidateRoot in @($Roots | Where-Object { $_ })) {
+        $catalog = Read-Document (Join-Path $candidateRoot '.agents/plugins/marketplace.json')
+        if (-not $catalog -or [string]$catalog.name -ne $Market) { continue }
+        $entry = @($catalog.plugins | Where-Object { [string]$_.name -eq $Name }) | Select-Object -First 1
+        if (-not $entry -or [string]$entry.source.source -ne 'local' -or -not $entry.source.path) { return $null }
+        $path = [IO.Path]::GetFullPath((Join-Path $candidateRoot ([string]$entry.source.path)))
+        $manifestPath = Join-Path $path 'plugin.json'
+        if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
+            $manifestPath = Join-Path $path '.codex-plugin/plugin.json'
+        }
+        $manifest = Read-Document $manifestPath
+        if ($manifest.name -eq $Name -and $manifest.version) {
+            return [pscustomobject]@{ path = $path; version = [string]$manifest.version }
+        }
+        return $null
+    }
+    return $null
 }
 
 function Get-MappingRoute($Cap, [string]$OwnerHost, [string]$DeploymentStatus) {
@@ -372,13 +434,26 @@ function Get-MappingRoute($Cap, [string]$OwnerHost, [string]$DeploymentStatus) {
     return $DeploymentStatus
 }
 
+# Claude and other directory routes read plugins straight from this checkout, so
+# any tracked change, and any untracked file inside a plugin package or a
+# marketplace manifest folder, would deploy something CI never saw. An untracked
+# file elsewhere (another tool's .cursor/settings.json, say) deploys nothing and
+# must not block a release (2026-12-02: one did, and the Cursor pin stayed stale).
+function Get-UnpublishedPluginSourceChanges {
+    param([string]$Root)
+    $tracked = @(& git -C $Root status --porcelain --untracked-files=no)
+    $untracked = @(& git -C $Root ls-files --others --exclude-standard | Where-Object { $_ -match '^(packages/|\.[A-Za-z0-9-]+-plugin/)' })
+    return @($tracked | ForEach-Object { ([string]$_).Substring(3) }) + $untracked
+}
+
 function Assert-PublishedPluginSource {
     if (-not $live) { throw 'Apply requires the invoking user profile. Use audit for alternate profiles.' }
     $branch = & git -C $root branch --show-current
     $head = & git -C $root rev-parse HEAD
     $origin = & git -C $root remote get-url origin
-    if ($branch -ne 'main' -or $origin -notmatch '(^|[/:])shmindmaster/agenthub(\.git)?$' -or
-        @(& git -C $root status --porcelain).Count) { throw 'Apply requires the clean AgentHub main checkout.' }
+    if ($branch -ne 'main' -or $origin -notmatch '(^|[/:])shmindmaster/agenthub(\.git)?$') { throw 'Apply requires the AgentHub main checkout.' }
+    $dirty = @(Get-UnpublishedPluginSourceChanges -Root $root)
+    if ($dirty.Count) { throw "Apply requires a clean AgentHub main checkout; unpublished changes would deploy: $($dirty -join ', ')" }
     $remote = & git -C $root ls-remote --exit-code origin refs/heads/main
     if ($LASTEXITCODE -ne 0 -or ($remote -split '\s+')[0] -ne $head) { throw 'The checkout must match published origin/main.' }
     $null = Get-GreenCiRun $head
@@ -391,6 +466,56 @@ function Get-GreenCiRun([string]$Head) {
     $run = $runs | Where-Object conclusion -EQ 'success' | Select-Object -First 1
     if (-not $run) { throw 'Apply requires successful CI for the exact published commit.' }
     return [string]$run.databaseId
+}
+
+function Invoke-MobileMcpPackagePrewarm([string]$Launcher, [string]$Package) {
+    $node = Get-Command node -CommandType Application -ErrorAction Stop | Select-Object -First 1
+    $start = [Diagnostics.ProcessStartInfo]::new()
+    $start.FileName = $node.Source
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    foreach ($argument in @($Launcher, '--install-only', $Package)) { [void]$start.ArgumentList.Add($argument) }
+    $process = [Diagnostics.Process]::new()
+    $process.StartInfo = $start
+    try {
+        if (-not $process.Start()) { throw 'Could not start Node.' }
+        $stdout = $process.StandardOutput.ReadToEndAsync()
+        $stderr = $process.StandardError.ReadToEndAsync()
+        if (-not $process.WaitForExit(1200000)) {
+            $process.Kill($true)
+            $process.WaitForExit()
+            throw "Package installation timed out for $Package."
+        }
+        # Drain both streams before disposal without writing npm output to the report.
+        $null = $stdout.GetAwaiter().GetResult()
+        $null = $stderr.GetAwaiter().GetResult()
+        if ($process.ExitCode -ne 0) { throw "Package installation failed for $Package (exit $($process.ExitCode))." }
+    } finally { $process.Dispose() }
+}
+
+function Initialize-MobilePluginMcp([object[]]$Rows) {
+    $pending = @($Rows | Where-Object {
+        $_.capability -eq 'mobile-development' -and $_.status -in 'missing', 'drift' -and
+        $_.route -ne 'runtime' -and (Get-RowNativeHost $_) -in 'claude', 'codex', 'cursor', 'grok'
+    })
+    if (-not $pending.Count) { return }
+    $sources = @($pending | Select-Object -ExpandProperty source -Unique)
+    if ($sources.Count -ne 1) { throw 'Mobile plugin preflight found multiple package sources.' }
+    $source = $sources[0]
+    $launcher = Join-Path $source 'scripts/launch-pinned-mcp.mjs'
+    if (-not (Test-Path -LiteralPath $launcher -PathType Leaf)) { throw 'Mobile plugin preflight launcher is missing.' }
+    $manifest = Read-Document (Join-Path $source 'mcp.json')
+    $legacyManifest = Read-Document (Join-Path $source '.mcp.json')
+    foreach ($server in 'appium-mobile', 'mobile-mcp') {
+        $pins = @($manifest.mcpServers.$server.args | Where-Object { $_ -match '^(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*@\d+\.\d+\.\d+(?:-[0-9a-z.-]+)?$' })
+        $legacyPins = @($legacyManifest.mcpServers.$server.args | Where-Object { $_ -match '^(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*@\d+\.\d+\.\d+(?:-[0-9a-z.-]+)?$' })
+        if ($pins.Count -ne 1 -or $legacyPins.Count -ne 1 -or $pins[0] -cne $legacyPins[0]) {
+            throw "Mobile plugin preflight could not identify a consistent exact pin for $server."
+        }
+        Invoke-MobileMcpPackagePrewarm $launcher $pins[0]
+    }
 }
 
 if ($nativeMarketplace) {
@@ -439,6 +564,7 @@ if ($nativeMarketplace) {
 }
 
 $rows = foreach ($cap in Get-AgentHubEffectiveCapabilities -CapabilitiesDocument $capabilities -OverlayRoot $overlay) {
+    if ($cap.id -in @($capabilities.fleetSuppressedCapabilities)) { continue }
     $source = Resolve-AgentHubPackageRoot -RepositoryRoot $root -Capability $cap -OverlayRoot $overlay
     $manifest = Read-Document (Join-Path $source 'plugin.json')
     if (-not $manifest) { continue }
@@ -454,12 +580,21 @@ $rows = foreach ($cap in Get-AgentHubEffectiveCapabilities -CapabilitiesDocument
         $ownerMapping = if ($nativeOwner -ne $target) { @($cap.hostMappings | Where-Object { [string]$_.hostId -eq $nativeOwner }) | Select-Object -First 1 } else { $mapping }
         $route = Get-MappingRoute $cap $nativeOwner ([string]$ownerMapping.deploymentStatus)
         $market = Get-MappingMarketplace $private $nativeOwner
+        $rowSource = $source
+        $rowVersion = $manifest.version
+        if ($nativeOwner -eq 'codex') {
+            $codexSource = Get-CodexMarketplaceSource @($root, $overlay) $market $manifest.name
+            if ($codexSource) {
+                $rowSource = $codexSource.path
+                $rowVersion = $codexSource.version
+            }
+        }
         $row = [pscustomobject]@{
             host=$target; plugin=$manifest.name; capability=$cap.id; route=$route
             nativeOwnerHost=$nativeOwner
             expectedEnabled=($ownerMapping.nativePluginEnabled ?? $true)
-            expected=$manifest.version; observed=$null; status=$null; detail=$null
-            source=$source; sourceHash=$cap.contentHash; relative=[string]$cap.canonicalSource; marketplace=$market
+            expected=$rowVersion; observed=$null; status=$null; detail=$null
+            source=$rowSource; sourceHash=$cap.contentHash; relative=[string]$cap.canonicalSource; marketplace=$market
             previousPath=$null; catalog=$cap.deployedCatalog
         }
         # The owner must be an active host with a self-owned mapping for the
@@ -506,6 +641,7 @@ function Invoke-PluginInstall($Row) {
             else { Invoke-Client droid @('plugin','install',$qualified,'--scope','user') | Out-Null }
         }
         'cursor' {
+            if ($Row.route -ne 'native-local-plugin') { throw 'The Cursor marketplace route has no headless install.' }
             Invoke-Client pwsh @('-NoProfile','-File',(Join-Path $PSScriptRoot 'Install-CursorLocalPlugins.ps1'),'-Root',$root,'-PackagePaths',$source) | Out-Null
         }
         'amp' { Invoke-Client python @((Join-Path $PSScriptRoot 'Install-AmpPlugins.py'),$name) | Out-Null }
@@ -517,6 +653,11 @@ function Invoke-PluginInstall($Row) {
         'antigravity' {
             if ($name -eq 'ah-product') {
                 Invoke-Client pwsh @('-NoProfile','-File',(Join-Path $PSScriptRoot 'Install-AntigravityProductPlugin.ps1')) | Out-Null
+            } elseif (-not (Test-Path -LiteralPath (Join-Path $source '.antigravity-plugin/plugin.json'))) {
+                # Without an Antigravity manifest the stripped projection fails strict validation,
+                # and agy converts the full Claude-format package itself (MCP servers included).
+                if ($present) { Invoke-Client agy @('plugin','uninstall',$name) | Out-Null }
+                Invoke-Client agy @('plugin','install',$source) | Out-Null
             } else {
                 # Strict validation rejects other hosts' root manifest and MCP files, so install
                 # a projection of the tracked package without them.
@@ -525,7 +666,9 @@ function Invoke-PluginInstall($Row) {
                     $files = if ($source.Replace('\','/') -match '/(overlays/personal|agenthub-private)/') {
                         @(Get-AgentHubFilesystemRelativeFiles -Path $source)
                     } else { @(Get-AgentHubGitTrackedRelativeFiles -Path $source) }
-                    foreach ($relative in $files | Where-Object { $_ -notin 'plugin.json','mcp.json','.mcp.json' }) {
+                    # agy reads hooks only from a root hooks.json; a nested hooks/hooks.json is never
+                    # loaded and only adds a strict-mode warning, so the projection leaves it out.
+                    foreach ($relative in $files | Where-Object { $_.Replace([char]92,'/') -notin 'plugin.json','mcp.json','.mcp.json','hooks/hooks.json' }) {
                         $target = Join-Path $projection $relative
                         [void][IO.Directory]::CreateDirectory((Split-Path -Parent $target))
                         Copy-Item -LiteralPath (Join-Path $source $relative) -Destination $target
@@ -552,6 +695,52 @@ function Invoke-PluginInstall($Row) {
         }
         default { throw 'No supported installer for this host mapping.' }
     }
+}
+
+# Cursor marketplace rows: re-index the registered marketplace once per run so a
+# published version reaches Cursor, then re-observe. Registration itself belongs to
+# Sync-AgentHub -Apply (managedMarketplaces), and the plugin install is Cursor's.
+$cursorRefreshed = @{}
+$cursorRefreshFailure = @{}
+function Update-CursorMarketplaceRow($Row) {
+    $market = $Row.marketplace
+    # A failed list or update is cached as a failure, so every later row of the
+    # same marketplace fails with it instead of reporting a re-index that never ran.
+    if ($cursorRefreshFailure.ContainsKey($market)) { throw $cursorRefreshFailure[$market] }
+    if (-not $cursorRefreshed.ContainsKey($market)) {
+        try {
+            $listed = @(Invoke-Client cursor-agent @('plugin','marketplace','list','--format','json') | ConvertFrom-Json)
+            $entry = @($listed | Where-Object name -EQ $market) | Select-Object -First 1
+            if (-not $entry) {
+                $cursorRefreshed[$market] = "The $market Cursor marketplace is not registered. Run scripts/Sync-AgentHub.ps1 -Apply, which runs cursor-agent plugin marketplace add."
+            } else {
+                # Cursor pins a marketplace to the commit it resolved when it was added, and
+                # update only re-indexes that pin. When the remote's HEAD has moved on,
+                # re-register it; installed plugins and their caches survive the remove.
+                $head = ''
+                if ($entry.gitUrl -and $entry.gitRef) {
+                    # An unreadable remote (no credentials, offline) falls back to a plain re-index.
+                    try { $head = ([string](Invoke-Client git @('ls-remote',[string]$entry.gitUrl,'HEAD')) -split '\s+')[0] } catch { $head = '' }
+                }
+                if ($head -match '^[0-9a-f]{40}$' -and $head -ne [string]$entry.gitRef) {
+                    Invoke-Client cursor-agent @('plugin','marketplace','remove',$market) | Out-Null
+                    Invoke-Client cursor-agent @('plugin','marketplace','add',[string]$entry.gitUrl) | Out-Null
+                } else {
+                    Invoke-Client cursor-agent @('plugin','marketplace','update',$market) | Out-Null
+                }
+                $cursorRefreshed[$market] = ''
+            }
+        } catch {
+            $cursorRefreshFailure[$market] = $_.Exception.Message
+            throw
+        }
+    }
+    Set-PluginStatus $Row -Fresh
+    if ($Row.status -notin 'missing','drift') { return }
+    $Row.detail = if ($cursorRefreshed[$market]) { $cursorRefreshed[$market] }
+        elseif ($Row.status -eq 'missing') { "Marketplace $market re-indexed. $cursorInstallStep" }
+        else { "Marketplace $market re-indexed; the installed copy is $($Row.observed). Update it from Cursor Customize > Plugins or reinstall it with /plugin in cursor-agent." }
+    $Row.status = 'blocked'
 }
 
 # Rollback follows the same owner rule as install: a failed change on a
@@ -611,17 +800,18 @@ function Get-PluginCleanup($Row) {
         if (-not $HostId -or $HostId -eq 'claude') {
             Get-AgentHubOldPluginVersions -HostId claude -Plugin $name -Root $base -ActivePath $Row.previousPath -Version $version -RegisteredPaths $refs -Manifest '.claude-plugin/plugin.json'
         }
-        if ($Row.host -in 'cursor','cursor-agent') {
-            $path = Join-Path $UserProfile ".cursor/plugins/local/$name"
-            if (Test-Path -LiteralPath $path) {
-                New-AgentHubPluginCleanup cursor $name 'cursor-import-duplicate' $path 'unmanaged' 'Verify that Cursor actually imported the Claude plugin before removing its local copy.'
-            }
+    }
+
+    if ($owner -eq 'cursor' -and $Row.host -eq 'cursor' -and $Row.route -ne 'native-local-plugin') {
+        $path = Join-Path $UserProfile ".cursor/plugins/local/$name"
+        if (Test-Path -LiteralPath $path) {
+            New-AgentHubPluginCleanup cursor $name 'cursor-local-duplicate' $path 'unmanaged' 'The marketplace install is current. Cursor keys plugins by marketplace and name, so this local copy lists every skill twice; remove it once nothing else owns it.'
         }
     }
 
     if ($owner -eq 'codex') {
         $base = Join-Path $UserProfile ".codex/plugins/cache/$market/$name"
-        Get-AgentHubOldPluginVersions -HostId codex -Plugin $name -Root $base -ActivePath $Row.previousPath -Version $version
+        Get-AgentHubOldPluginVersions -HostId codex -Plugin $name -Root $base -ActivePath $Row.previousPath -Version $version -Manifest @('plugin.json', '.codex-plugin/plugin.json')
         $inventory = @(Get-PluginClientList codex | Where-Object name -eq $name)
         $entries = @($inventory | Where-Object pluginId -ne "$name@$market")
         if ($market -eq 'agenthub' -and $name -eq 'ah-media-studio') {
@@ -806,11 +996,29 @@ if ($Apply) {
     $deploymentLock = [IO.File]::Open((Join-Path $receiptRoot 'deployment.lock'), [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
     try {
     [IO.File]::WriteAllText($receiptPath, (@{ release=$release; changes=@() } | ConvertTo-Json))
+    try {
+        Initialize-MobilePluginMcp $rows
+    } catch {
+        $failed = $true
+        $preflightFailure = $_.Exception.Message
+        foreach ($row in $rows | Where-Object {
+            $_.capability -eq 'mobile-development' -and $_.status -in 'missing', 'drift' -and
+            $_.route -ne 'runtime' -and (Get-RowNativeHost $_) -in 'claude', 'codex', 'cursor', 'grok'
+        }) {
+            $row.status = 'failed'
+            $row.detail = "Mobile plugin preflight failed: $preflightFailure"
+        }
+    }
     foreach ($row in $rows) {
+        if ($failed) { break }
         if ($row.status -notin 'missing', 'drift') { continue }
         # Rows sharing a native owner install once: before attempting, re-observe
         # fresh so a surface whose owner install just verified is skipped.
         if (-not (Test-PluginRowPending $row)) { continue }
+        if ((Get-RowNativeHost $row) -eq 'cursor' -and $row.route -ne 'native-local-plugin') {
+            try { Update-CursorMarketplaceRow $row } catch { $row.status = 'blocked'; $row.detail = "Cursor marketplace refresh failed: $($_.Exception.Message)" }
+            continue
+        }
         if ((Get-RowNativeHost $row) -eq 'vscode-insiders') {
             if (-not $row.detail) {
                 $row.detail = 'Register the package through chat.pluginLocations or its approved Copilot catalog.'

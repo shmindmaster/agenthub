@@ -3,6 +3,7 @@
   "generatedAt": "2026-09-13",
   "migrationAliases": {},
   "migrationAliasesNote": "Maps a key a host config actually carries to the canonical server id. Prune keeps only what the canonical set names after Resolve-McpAliasKey, so an unaliased drifted key is deleted rather than reconciled. Recorded 2026-08-19: .claude/settings.json carried repowise-workspace under the key 'repowise', and migrationAliases was empty, so a prune run would have removed the only working repowise registration on the machine. Verified the canonical args are safe to converge on: 'repowise mcp' defaults to stdio, so the deployed '--transport stdio' is redundant and dropping it changes nothing. 2026-10-23: chrome-devtools-mcp was removed. Do not register it again, and do not map chrome-devtools to playwright. 2026-10-23: Devin retained mcp-playwright as an unmanaged duplicate npm launcher. Reconcile it to the canonical on-demand playwright lifecycle rather than starting an extra default server.",
+  "fleetSuppressedMcpIds": ["assemblyai", "assemblyai-docs", "clerk", "descript", "sentry", "google-drive"],
   "retiredMcpIds": [
     "chrome-devtools",
     "chrome-devtools-isolated",
@@ -66,11 +67,11 @@
     ],
     "rules": [
       "Prefer a shared remote endpoint over a locally spawned process.",
-      "A local server runs as one process shared across agents; multiple hosts must not each spawn their own instance of the same server.",
-      "A local server is started by the plugin or skill that needs it, not eagerly at session start, so no process is running for a session that never uses it.",
+      "Prefer one shared process where the server supports sharing. Native plugin stdio servers that cannot share a connection use one server process per host-managed connection, without a resident package manager.",
+      "Local MCP servers load automatically through their owning plugin or skill. Do not add a second direct startup registration for a plugin-owned server.",
       "A coding host named in pluginOnly gets MCP servers from plugins: its own official marketplace, then its community marketplace, then an ah-* plugin. The sync writes no direct entry there unless pluginOnly lists it with a reason."
     ],
-    "note": "Recorded from an explicit owner preference on 2026-08-04: local MCP processes were multiplying across hosts and costing CPU and memory for sessions that never invoked them. activationMode carries this per server. 'shared-remote' means the fleet talks to one hosted endpoint and starts nothing locally. 'on-demand-local' means a local process is permitted, but only invoked through an owning capability, and only when that capability is used. A local server that would be eagerly started by every host at session start does not satisfy this policy regardless of how its activationMode reads.",
+    "note": "shared-remote uses one hosted endpoint. on-demand-local means the owning capability supplies the entry and host settings do not duplicate it. For an enabled native plugin, connection timing and cleanup are managed by the host and may vary by host or session.",
     "pluginOnly": {
       "recordedOn": "2026-11-04",
       "note": "Owner direction 2026-11-04: no direct MCP entries beyond what a host needs, on every coding host. Each key under hosts is a plugin-only host, and its value lists the only direct entries allowed there, with the reason. pluginOwnersByHost on each server records which plugin carries it. tests/Test-PluginOnlyMcp.ps1 fails on any other entry. Hosts not listed here keep the older write-everything behaviour.",
@@ -93,6 +94,7 @@
           "devin": "No vendor plugin carries the official Devin MCP server. Preserve the owner-configured remote entry using the native Codex http_headers_helper. On Windows the live command is Get-DevinMcpHeadersForStrippedHost.ps1, which copies the User-scope 1Password token into the process and then runs Get-DevinMcpHeaders.ps1, because the helper child drops OP_SERVICE_ACCOUNT_TOKEN (openai/codex issue 46244). Fleet sync never generates this entry."
         },
         "cursor": {
+          "docwise-remote": "Native hosted DocWise with an environment-backed bearer token.",
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. Shared repository index for public repos.",
           "parallel-research": "Preserve the optional native OAuth registration for Parallel research. Keep it disabled while consent and account attribution are pending.",
           "tavily": "Preserve the Cursor native hosted MCP with Tavily OAuth.",
@@ -100,6 +102,7 @@
           "aws-mcp": "AWS documents a direct hosted OAuth endpoint for Cursor. Use its native remote MCP configuration and consent flow, with no local proxy."
         },
         "grok": {
+          "docwise-remote": "Native hosted DocWise in the Grok Build terminal. The personal Grok Bot connector is configured separately.",
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. Shared repository index for public repos. Private indexes stay on the authenticated devin server.",
           "parallel-research": "Preserve the optional native OAuth registration for Parallel research. Keep it disabled while consent and account attribution are pending.",
           "parallel": "Preserve the existing native hosted Parallel route when Grok imports Claude plugins.",
@@ -129,6 +132,7 @@
           "tavily": "Preserve Antigravity’s native serverUrl entry and native OAuth for the hosted Tavily endpoint."
         },
         "copilot": {
+          "docwise-remote": "Native hosted DocWise with an environment-backed bearer token.",
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. Shared repository index for public repos.",
           "tavily": "Preserve the Copilot CLI user-level HTTP registration. Check OAuth support in the installed CLI before relying on tools."
         },
@@ -159,6 +163,7 @@
           "tavily": "Preserve the Tavily-hosted Streamable HTTP entry and native OAuth state in Cline CLI and the extension. Authorize each surface in Cline."
         },
         "opencode": {
+          "docwise-remote": "Native hosted DocWise with an environment-backed bearer token.",
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. OpenCode stores it as a remote MCP server.",
           "parallel-research": "Preserve the optional native OAuth registration for Parallel research. Keep it disabled while consent and account attribution are pending.",
           "tavily": "Preserve the OpenCode native hosted remote MCP and its OAuth settings.",
@@ -178,6 +183,7 @@
           "google-drive": "Preserve the existing Google-hosted Drive MCP in OpenCode's native remote configuration. Google Workspace OAuth is independent."
         },
         "amp": {
+          "docwise-remote": "Native hosted DocWise in the Amp client with an environment-backed bearer token.",
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. Shared repository index for public repos.",
           "parallel-research": "Preserve the optional native OAuth registration for Parallel research. Keep it disabled while consent and account attribution are pending.",
           "tavily": "Preserve the Amp CLI hosted remote entry and its native OAuth state.",
@@ -264,6 +270,51 @@
   ],
   "mcpServers": [
     {
+      "id": "docwise-remote",
+      "name": "DocWise hosted MCP (bearer from DOCWISE_MCP_TOKEN)",
+      "scope": "global-default",
+      "transport": "http",
+      "activationMode": "shared-remote",
+      "url": "https://docwise-aws.mahumtech.com/mcp",
+      "headers": {
+        "Authorization": "Bearer ${env:DOCWISE_MCP_TOKEN}"
+      },
+      "credentialPolicy": "bearer-env-var-only; the token is read from the DOCWISE_MCP_TOKEN user environment variable at connect time and is never written to any config, package or registry file. Without the variable the endpoint answers 401.",
+      "protocol": {
+        "revision": null,
+        "verifiedOn": "2026-12-02",
+        "verification": "Not probed with a token: the endpoint returns 401 without a bearer, so the revision cannot be established non-interactively. Deliberately left null rather than assumed."
+      },
+      "owner": {
+        "type": "capability",
+        "id": "docwise"
+      },
+      "hosts": [
+        "claude",
+        "codex",
+        "factory",
+        "copilot",
+        "cursor",
+        "opencode",
+        "grok",
+        "amp"
+      ],
+      "hostConfigOverrides": {
+        "cursor": {
+          "headerEnvStyle": "native"
+        },
+        "copilot": {
+          "tools": ["search_docs", "get_document", "index_status"]
+        }
+      },
+      "pluginOwnersByHost": {
+        "claude": "ah-docwise@sarosh-private",
+        "codex": "ah-docwise@sarosh-private",
+        "factory": "ah-docwise@sarosh-private"
+      },
+      "notes": "Claude, Codex and Droid use the private plugin. Copilot CLI, Cursor, OpenCode, Grok Build and Amp use native hosted registrations with host-specific environment references. This endpoint provides read-only document access; availability requires DOCWISE_MCP_TOKEN in the host environment."
+    },
+    {
       "id": "linkedin",
       "name": "LinkedIn MCP (mcp-server-linkedin, plugin-gated)",
       "scope": "on-demand-desktop",
@@ -317,9 +368,9 @@
       "scope": "on-demand-desktop",
       "transport": "stdio",
       "activationMode": "on-demand-local",
-      "command": "npx",
+      "command": "node",
       "args": [
-        "-y",
+        "{registryRoot}/packages/mobile-development/scripts/launch-pinned-mcp.mjs",
         "appium-mcp@1.97.1"
       ],
       "env": {
@@ -338,8 +389,8 @@
         "verification": "stdio initialize against appium-mcp@1.92.4 returned protocolVersion 2025-11-25 and serverInfo 'MCP Appium' 1.92.4, re-verified 2026-08-19 when the pin moved from 1.92.0. The 1.92.0 record additionally exercised concurrent Android (UiAutomator2, emulator-5554) and iOS (XCUITest, iPhone 17 / iOS 26.5) sessions with screenshots from each; that device-level run has NOT been repeated against 1.92.4, so this line claims the handshake only. Pin moved to 1.97.1 on 2026-10-13 (npm dist-tag latest; engines.node >=22). The handshake and device runs have NOT been repeated against 1.97.1, so revision and verifiedOn above still describe 1.92.4."
       },
       "localProcessPolicy": {
-        "instancing": "single-shared-process",
-        "note": "The exact appium-mcp package argument above is the sole pin authority; @latest is prohibited so a re-resolve cannot silently move the lab. It does not start the Android emulator or macOS guest; those expensive resources stay cold until packages/mobile-development/mobile.ps1 start is invoked. Host list narrowed to claude and codex on 2026-08-19: this entry previously named 18 hosts on the reasoning that registering a stdio provider is lightweight, and measurement disproved it -- every host that opened spawned a node process of roughly 93 MB even when no mobile work was done, 647 MB across 7 live processes at the time of measurement. Registration is only lightweight where the host starts nothing until a tool is called; on these hosts it is not. Re-add a host only through a newly approved mobile-development contract.",
+        "instancing": "one-process-per-plugin-connection",
+        "note": "The registry pin matches the portable and legacy plugin manifests. The host controls each stdio connection and may open more than one. Each connection runs Appium in one Node process after installation, with no resident npm launcher. The plugin does not start the Android emulator or macOS guest.",
         "versionPinVerifiedOn": "2026-08-19"
       },
       "owner": {
@@ -348,7 +399,9 @@
       },
       "hosts": [
         "claude",
-        "codex"
+        "codex",
+        "cursor",
+        "grok"
       ],
       "experimentalFlagsEnabled": [],
       "notes": "Registered 2026-08-10. Windows-host only: it needs adb for Android, and its iOS half is a remote client to the macOS guest rather than a local driver, because Xcode and simctl do not exist on Windows. packages/mobile-development/mobile.ps1 and its retained lab scripts resolve guest and runtime expectations from registry/mobile-development.json. NO_UI is set per the package guidance to cut generated-UI token overhead."
@@ -359,9 +412,9 @@
       "scope": "on-demand-desktop",
       "transport": "stdio",
       "activationMode": "on-demand-local",
-      "command": "npx",
+      "command": "node",
       "args": [
-        "-y",
+        "{registryRoot}/packages/mobile-development/scripts/launch-pinned-mcp.mjs",
         "@mobilenext/mobile-mcp@1.0.17"
       ],
       "credentialPolicy": "none-in-config; no account or token. mobile_login_to_cloud_provider and the remote-device tools reach Mobile Next Cloud and are never used: devices are local only.",
@@ -375,8 +428,8 @@
         "verification": "stdio initialize against @mobilenext/mobile-mcp@1.0.17 on the owner PC returned protocolVersion 2025-11-25, serverInfo mobile-mcp 1.0.17 and 35 tools. mobile_list_available_devices listed the USB iPhone (Shash, iOS 27.2.1, type real, online) and mobile_launch_app launched app.shmindmaster.rexa on it. mobile_list_elements_on_screen failed: the on-device agent is not installed yet. No Android or Simulator run was made."
       },
       "localProcessPolicy": {
-        "instancing": "single-shared-process",
-        "note": "The exact package argument above is the pin; @latest is prohibited. The server starts only when a host opens it for a mobile task and starts no emulator, Simulator or VM itself. Hosts narrowed to claude and codex, the same reviewed set as appium-mobile."
+        "instancing": "one-process-per-plugin-connection",
+        "note": "The registry pin matches the native plugin manifests. Each host-managed connection runs one Node process after installation and starts no emulator, Simulator or VM itself."
       },
       "owner": {
         "type": "capability",
@@ -384,7 +437,9 @@
       },
       "hosts": [
         "claude",
-        "codex"
+        "codex",
+        "cursor",
+        "grok"
       ],
       "notes": "Added 2026-11-11 (SH-4412) beside appium-mobile, which stays until mobile-mcp has proven the Android emulator and Simulator routes it would replace. MobileBuildMCP (getsentry) is macOS-only and runs inside a Daytona v2 Mac reservation (not yet run); it is documented in references/mobile-mcp.md and not registered until a run there is verified."
     },

@@ -47,7 +47,7 @@ class VarietyTests(unittest.TestCase):
         r = gate.judge(scenes("flow", "flow", "flow", "chart", "svg"), enforce_style=True)
         self.assertTrue(any("'flow' fills" in x for x in r["reasons"]))
 
-    def test_the_fedex_picture_v2_shape_is_flagged(self):
+    def test_a_repetitive_picture_v2_shape_is_flagged(self):
         # 14 beats: 3 flow, 2 timeline, 4 checklist, then proof/stat/hero/table/split/cta and no drawing or capture
         kinds = ["proof", "timeline", "timeline", "split", "checklist", "stat", "hero", "table", "flow", "checklist", "flow", "checklist", "flow", "cta"]
         r = gate.judge(scenes(*kinds), enforce_style=True)

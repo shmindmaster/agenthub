@@ -39,12 +39,17 @@
       "id": "cursor",
       "mode": "native-cursor-package",
       "manifest": ".cursor-plugin/plugin.json",
+      "marketplaceManifest": ".cursor-plugin/marketplace.json",
+      "marketplaceRegistration": "cursor-agent plugin marketplace add <gitUrl> [--git-ref <ref>]; list --format json; update <name>; remove <name>",
+      "pluginInstall": "one-time, interactive: Cursor Customize > Plugins, or /plugin in cursor-agent, at user scope",
+      "installedCache": "~/.cursor/plugins/cache/<marketplace>/<plugin>/<commit>/",
       "globalSkillsDir": "~/.cursor/skills",
       "subagents": "unverified",
       "mcpPath": "~/.cursor/mcp.json",
       "mcpKey": "mcpServers",
-      "documentation": "https://cursor.com/docs",
-      "verifiedAgainst": "https://cursor.com/docs"
+      "documentation": "https://cursor.com/docs/plugins",
+      "verifiedAgainst": "https://cursor.com/docs/reference/plugins",
+      "installNote": "Verified 2026-12-01 against cursor-agent 2026.11.22 (agent plugin --help lists only marketplace add/list/remove/update), the Cursor CLI changelog (v2026.07.13: marketplace management from the shell) and Cursor staff on forum.cursor.com (2026-07-19 and 2026-10-29): there is no plugin install subcommand and no non-interactive user-scope install. A user-scope install from the IDE or /plugin is synced to the account, so one install serves Cursor and Cursor Agent. The only headless route is project scope, a committed .cursor/settings.json with plugins.\"<marketplace>/<plugin>\".enabled = true, which AgentHub does not use for user-wide plugins. Never write Cursor's state.vscdb."
     },
     {
       "id": "factory",
@@ -115,14 +120,17 @@
     },
     {
       "id": "grok",
-      "mode": "auto-reads-claude-package",
-      "manifest": null,
+      "mode": "native-root-package",
+      "manifest": "plugin.json",
+      "manifestPrecedence": ["plugin.json", ".claude-plugin/plugin.json", ".cursor-plugin/plugin.json"],
+      "manifestNote": "Measured 2026-12-01 on grok 1.0.92 with grok plugin validate against scratch packages carrying different names per manifest: root plugin.json wins over .grok-plugin/plugin.json, .claude-plugin/plugin.json and .cursor-plugin/plugin.json, and .claude-plugin wins over .cursor-plugin. Grok shares the .cursor-plugin format but reads it only as the last fallback, so every ah-* package loads through the portable root manifest; the .cursor-plugin projection must still agree on name and version (tests/Test-PluginManifests.ps1).",
+      "mcpToolNameLimit": "Grok drops any MCP tool whose qualified name <server>__<tool> is ambiguous, which happens whenever the tool name itself contains a double underscore. grok mcp doctor --json on 2026-12-01 reported every AWS tool (aws___read_documentation, aws___search_documentation, aws___list_regions, aws___get_regional_availability, aws___retrieve_skill) as 'invalid or ambiguous qualified name'. Name AgentHub MCP tools without __.",
       "documentation": "https://docs.x.ai/build/features/skills-plugins-marketplaces",
       "globalSkillsDir": "~/.grok/skills",
       "subagents": "unverified",
       "mcpPath": "~/.grok/config.toml",
       "mcpKey": "[mcp_servers.<id>]",
-      "verifiedAgainst": "grok plugin --help (CLI, 2026-08-03)"
+      "verifiedAgainst": "grok plugin --help and grok plugin validate (CLI 1.0.92, 2026-12-01)"
     },
     {
       "id": "opencode",

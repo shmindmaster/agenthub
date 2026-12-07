@@ -6,12 +6,17 @@ outside the checkout. A mutex coalesces concurrent connects. The directory and
 files are owner-only (0700/0600 on Unix, protected current-user ACLs on Windows);
 Windows values are additionally DPAPI-encrypted for the current user. Cache
 misses, expiry and corruption re-read 1Password; failed or empty reads are not
-cached. Delete that directory to refresh immediately after key rotation.
+cached. If that re-read fails because 1Password is rate-limited, unreachable or
+slow (a timeout, or an error naming a rate limit or network fault), the helper
+reuses the expired entry for up to 7 days after its last successful read,
+without renewing it. A removed item, revoked access or an empty value never
+falls back. Delete that directory to refresh immediately
+after key rotation, or to cut off the fallback.
 Process environment overrides bypass the cache, and policy is checked on every
 connect. Devin Cloud session actions continue to resolve credentials without
 the MCP disk cache.
 
-Version 0.8.14 (the root `plugin.json` is the single version authority; `SKILL.md`
+Version 0.13.17 (the root `plugin.json` is the single version authority; `SKILL.md`
 metadata and every host projection carry the same number and
 `tests/validate-dispatch.ps1` enforces parity). The package is a full plugin:
 `.claude-plugin`, `.codex-plugin`, `.cursor-plugin`, `.devin-plugin` and
@@ -128,7 +133,9 @@ output alone do not prove working inference.
 `dispatchPolicy.claude` stays disabled. It requires
 `dispatchPolicy.claude.apiKeyOptIn`, refuses after its `expiresUtc`, passes its
 `model` unless `-Model` is given, and is refused for every other host. The key
-is shared promotional credit; the skill documents when to use it.
+is shared promotional credit; the skill documents when to use it. A `claude`
+child never receives `ANTHROPIC_API_KEY_ABACARE_HIPAA`, with or without the
+switch.
 
 `-Model` chooses the model per task for codex, grok, opencode, cline, warp,
 factory, devin, kilo, mimo-code and qwen. Owner direction 2026-11-10: a model
@@ -163,6 +170,8 @@ with warp, yolo mode has no agent-profile denylist, so the child carries the
 `GIT_CONFIG_*`/`GH_CONFIG_DIR` push guard.
 
 `-Role` (SH-4418, SH-4674, SH-4676) picks a per-host role profile. OpenCode uses native V2 agents from `opencode/agents/` and refuses missing profiles. Factory maps `engineer`, `reviewer` and `tester` through `dispatchPolicy.factory.roles` to native droids in `~/.factory/droids`, installed from `factory/droids/` by `factory/Install-FactoryDroids.ps1`; stable BYOK model ids come from `factory/custom-models.json`. The Factory parent relays exactly one Task delegation, and each droid's frontmatter constrains available tools. Any other host refuses roles other than `peer`.
+
+Factory and Kilo include optional Anthropic Sonnet, Opus, and Haiku routes using `ANTHROPIC_API_KEY` from the environment. Applying Kilo profiles preserves an existing selected model; Factory retains an existing per-user API key helper when updating a managed model. New processes need an environment containing the desired key.
 `-ReadOnly` runs a host in a read-only mode the host itself enforces, never
 through prompt wording: claude (`--permission-mode plan`), codex
 (`--sandbox read-only`), factory (`exec` without `--auto`), opencode (the `readonly` agent, whose frontmatter

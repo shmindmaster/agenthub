@@ -42,6 +42,20 @@ export function packageMatrix(packages) {
   });
 }
 
+export function routeMatrices(packages, useE2b) {
+  const core = ['ubuntu-latest', 'macos-latest', 'windows-latest'].flatMap(os =>
+    Array.from({ length: os === 'windows-latest' ? 8 : 4 }, (_, shard) => ({ os, shard })));
+  const packageRows = packageMatrix(packages);
+  const docs = ['ubuntu-latest', 'windows-latest'].map(os => ({ os }));
+  const hosted = rows => useE2b ? rows.filter(row => row.os !== 'ubuntu-latest') : rows;
+  return {
+    core: hosted(core),
+    packages: hosted(packageRows),
+    docs: hosted(docs),
+    e2bPackages: packageRows.filter(row => row.os === 'ubuntu-latest'),
+  };
+}
+
 function main() {
   let plan;
   try {
@@ -61,6 +75,7 @@ function main() {
     plan = { core: true, doctor: true, docs: true, packages: readdirSync('packages', {withFileTypes:true}).filter(x => x.isDirectory() && /^[a-z0-9-]+$/.test(x.name)).map(x => x.name) };
   }
   const matrix = packageMatrix(plan.packages);
-  appendFileSync(process.env.GITHUB_OUTPUT, `core=${plan.core}\ndoctor=${plan.doctor}\ndocs=${plan.docs}\npackages=${matrix.length > 0}\npackage_matrix=${JSON.stringify({include:matrix})}\n`);
+  const routes = routeMatrices(plan.packages, process.env.E2B_CI_ROUTE === 'true');
+  appendFileSync(process.env.GITHUB_OUTPUT, `core=${plan.core}\ndoctor=${plan.doctor}\ndocs=${plan.docs}\npackages=${matrix.length > 0}\nhosted_packages=${routes.packages.length > 0}\npackage_matrix=${JSON.stringify({include:routes.packages})}\ne2b_package_matrix=${JSON.stringify({include:routes.e2bPackages})}\ncore_matrix=${JSON.stringify({include:routes.core})}\ndocs_matrix=${JSON.stringify({include:routes.docs})}\n`);
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

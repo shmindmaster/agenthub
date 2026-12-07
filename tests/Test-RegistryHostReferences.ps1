@@ -261,8 +261,8 @@ function Get-CloudBudgetAuthorizationViolations($Authorization) {
     if ($keyEnv -cnotmatch '^[A-Z][A-Z0-9_]*$') { $errors.Add('keyEnv is not an environment variable name') }
     elseif ($keyEnv -in @('DEVIN_API_KEY', 'DEVIN_API_TOKEN', 'DEVIN_SERVICE_USER_TOKEN', 'DEVIN_ORG_ID')) { $errors.Add("keyEnv $keyEnv is stripped for the local CLI login") }
     # op read rejects '&' in a secret reference ("invalid character in secret
-    # reference"), so a reference built from a vault name like "personal overlay"
-    # never resolves; use vault and item ids.
+    # reference"), so a reference built from a vault name never resolves.
+    # The public registry stores a placeholder; vault and item ids stay in the personal overlay.
     if ([string]$Authorization.keyOpRef -notmatch '^op://[^/&]+/[^/&]+/[^/&]+$') { $errors.Add('keyOpRef is not an op://vault/item/field reference op read can parse') }
     if ([string]$Authorization.apiBase -notmatch '^https://[^/\s]+(/\S*)?$') { $errors.Add('apiBase is not an https URL') }
     return $errors
@@ -612,7 +612,7 @@ function Test-DevinCloudBudgetGate {
         'no concurrency cap' = { param($p) $p.'devin-cloud'.cloudBudgetAuthorization.PSObject.Properties.Remove('maxConcurrentSessions') }
         'key env shared with the local CLI login' = { param($p) $p.'devin-cloud'.cloudBudgetAuthorization.keyEnv = 'DEVIN_API_KEY' }
         'key reference outside 1Password' = { param($p) $p.'devin-cloud'.cloudBudgetAuthorization.keyOpRef = 'C:\keys\devin.txt' }
-        'key reference op read cannot parse' = { param($p) $p.'devin-cloud'.cloudBudgetAuthorization.keyOpRef = 'op://personal overlay/personal overlay item/credential' }
+        'key reference op read cannot parse' = { param($p) $p.'devin-cloud'.cloudBudgetAuthorization.keyOpRef = 'op://Bad & Name/item/credential' }
         'plain-http API base' = { param($p) $p.'devin-cloud'.cloudBudgetAuthorization.apiBase = 'http://api.devin.ai/v3' }
         'no owner quote' = { param($p) $p.'devin-cloud'.cloudBudgetAuthorization.ownerQuotes = @() }
         'undated' = { param($p) $p.'devin-cloud'.cloudBudgetAuthorization.date = 'recently' }

@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:aa891df71a840b6f10bacd85a2d9467d5367120d95ccd98ecde53ee2f6c86de4",
+  "claims": [
+    {
+      "id": "claim_bdefd8105760446abc2dcde32188f026",
+      "statement": "Doctor runs with Node 20 or newer and can be invoked without a repository checkout.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L8-L13",
+          "version": "repo-lines-v1:sha256:744e54c66ad2319b1929ff95b956a3826aec9622c97f046e78c6243e8c3501e3:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmE2YzNlMDkzNzYyN2E3Y2Y1NmE3MGExMGE2ZTE2YWZiNDBhYWRhMWI4ZDIzZDNhMDA1ZWY0ZTE4MmFhOWFmYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmM0ZTU3ODY4YTRhNjFlZDA0NWVlNDIzYTMxMmI0NzkzNjZhOGQxN2NhZTE5NjdhYTZiOTMyZDM1Zjc5MjM0ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWY3NzUzNGJkMzAwZTJlOGU0MGNiNzZjOWY5ZTQ1OWZkMDRkMGJmZDFmNjgyYzFhYmFlMzRmMzE0MzFiZDI3ZSJ9"
+        },
+        {
+          "resource": "repo://scripts/agenthub-cli.mjs#L43-L49",
+          "version": "repo-lines-v1:sha256:0abab5aaca9611124d019b8f737b0449cb4e7fec3f414e4032c50ea4f63bf741:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWY1OTA0NjU2YmQ5MzNhNTQzZjhmNzdkMDkxNDlmOWVkODUzN2U4Y2QwNjM0NWQxMjAxMjQ2NWU1Y2IwZTJlYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmExZjY1YzJjZmViOTE2YTI0YjRkZmUyOGJmNWE0YjBlYmNmNTUxZDU5ZjZmZTdhYmRkODQyM2YyOGI0Y2M2NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjJjNTQ3NjRhZGQ1ZDlmMzY2MDc5MTJlYTJlNzBlNDY2YTI0ODU1ZDRlMjczYzNjY2M0OTEwMGNmYTdkNWU2ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmMzNDQxMjEyZTJjZmVhYmFlOGU5MTUzZDAzMGNjNmY5OWQ4ZjY4YzcwYzMxMGE3NDE2MDRjM2NiMDhiMmQxOSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_2f214353cd6c4798b25269b39996ebfe",
+      "statement": "The npm package carries doctor while synchronization requires a repository clone and PowerShell.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L99-L101",
+          "version": "repo-lines-v1:sha256:fc335611e965e126b8968ffc2a9db923d807fd30aa8fd779ae334c1d2d5c4426:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzA1N2VkNTRlODZhNDZjMTQ3NjI0MDMzMmZmOGIwNzc3YWIxZDQ3ZjIyNzYyMjgxZjE0NWFkYWE2YzBkMGQxMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGRhNDRmZjVhNjljMzZmODljNTE4N2E4MjkwYTI4YjE2MmI4MDk2OTlmZmQxM2UzYTZkOTRhZDZmMzFlZjk1YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjMyZmYxMTYyYTE3ZjNlZWRiY2VkMjkyZTExZDI1NGJhYWY3NzhkMTcwNjk2NmZhZTRmZDBjNmE1N2U5NjFjMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzE3ODNlYzEzOTRjYjE4YjVhN2IzYThkZDkwZDhlMThiNGE4YzllYjViMDRmZGRmMGNkNDMwZTA0MDNhMTAwZCJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-03T14:33:59.320Z"
+  }
+}
