@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createHash } from 'node:crypto';
 import { run, checkNames } from '../scripts/media-catalog.mjs';
 
 const registry = {
@@ -142,4 +143,23 @@ test('career collections use their fileOwner in file names', () => {
   const a = asset({ collectionId: 'person', namedCollection: undefined });
   a.delivery.files = [{ role: 'master', libraryPath: 'F:/Lib/Person/Person - SAP and Maximo - Architecture Walkthrough.mp4', sha256: sha }];
   assert.deepEqual(checkNames(a, collection), []);
+});
+
+test('a pinned local source is flagged when its content changes or it goes missing', () => {
+  const f = fixture({});
+  try {
+    const src = join(f.root, 'spec.md');
+    writeFileSync(src, 'v1');
+    const a = asset();
+    a.sources = [{ role: 'authored', provider: 'onedrive', title: 'Spec', current: { localPath: src }, baseline: { status: 'pinned', sha256: createHash('sha256').update('v1').digest('hex') } }];
+    mkdirSync(join(f.root, 'jobs', 'one'), { recursive: true });
+    writeFileSync(join(f.root, 'jobs', 'one', 'job.json'), JSON.stringify(job(a)));
+    assert.deepEqual(run(f.flags({ check: true }), {}).sourceChanges, []);
+    writeFileSync(src, 'v2');
+    assert.deepEqual(run(f.flags({ check: true }), {}).sourceChanges, [{ assetId: 'acme-portal-walkthrough', source: src, change: 'content-changed' }]);
+    run(f.flags(), {});
+    assert.match(readFileSync(join(f.root, 'catalog', 'README.md'), 'utf8'), /1 source change to review/);
+    rmSync(src);
+    assert.equal(run(f.flags({ check: true }), {}).sourceChanges[0].change, 'inaccessible');
+  } finally { f.cleanup(); }
 });

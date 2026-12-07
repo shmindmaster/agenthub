@@ -76,7 +76,7 @@ Every accepted delivery writes an `asset` block into the job's `job.json` (`sche
 
 Source references:
 
-- **OneDrive:** record `driveId` and `itemId` as the identity and refresh `webUrl` from them. A pinned baseline records the `cTag` (content only; unchanged by a rename) or the version.
+- **OneDrive and Google Drive:** both are fully synced on this machine (`D:\OneDrive - MahumTech`, `F:\My Drive`). Work with the local files and let the sync clients upload; do not route reads or writes through a connector. Record the source's `localPath`, and for a pinned baseline its `sha256` and `lastModified`. `webUrl`, `driveId`/`itemId` and `cTag` are optional extras.
 - **GitHub:** record `repositoryUrl`, the relevant `paths` and, for a pinned baseline, the commit that was captured or described. A branch link is for editing, not a baseline. ABACare's `dev` is not its deployed revision.
 - When the baseline is not established, record `"status": "unverified"`. A document found today does not prove an old film was made from its current contents.
 
@@ -84,7 +84,7 @@ Source references:
 
 1. **Job start:** resolve the collection; read the sources and record their current state.
 2. **Acceptance:** write the `asset` block, then run `node scripts/media-catalog.mjs`. It validates every record, rejects unknown collections and name drift, keeps a copy of each record under `D:/Media-Studio/catalog/assets`, and regenerates `catalog/README.md` and `catalog/sources.md`.
-3. **Before reuse or publication:** compare each source's current state with its baseline. A content change means review needed, not wrong: review it, then record the outcome and the new baseline. A rename only refreshes the link. An inaccessible source is reported as inaccessible, not deleted.
+3. **Before reuse or publication:** run `node scripts/media-catalog.mjs --check`; it hashes each local source and lists those whose content changed since the baseline or that are missing. Compare each source's current state with its baseline. A content change means review needed, not wrong: review it, then record the outcome and the new baseline. A rename only refreshes the link. An inaccessible source is reported as inaccessible, not deleted.
 
 A source change never triggers paid regeneration, replaces a published film or widens sharing on its own. Keep `catalog/assets` when retiring a job; the catalogue rebuilds from it.
 

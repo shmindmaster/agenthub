@@ -876,7 +876,7 @@
         "produce",
         "finish"
       ],
-      "contentHash": "FE2D8EA30E1395FBB1FA5AD9342AF72A4C295FDCDE06F74CF8311ED7319E400C",
+      "contentHash": "64A3993CC5BD459CFA216B97F190A9F82C932DE67871F011E0D8654B1BBF3E90",
       "hashBasis": "packages/media-studio",
       "status": "active-canonical",
       "hostMappings": [
