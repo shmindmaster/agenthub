@@ -1011,7 +1011,7 @@
       "managedSkillNames": [
         "dispatch"
       ],
-      "contentHash": "505C6FA809020B0D77B67A6B0705FBDD8B5C402E286E4473692AA92F2C4E239F",
+      "contentHash": "4115C407F8D53594FEE754A3C823C2838CFACD142C38C602E2E9C256A4031FF9",
       "hashBasis": "packages/coding-agent-dispatch",
       "status": "active-canonical",
       "hostMappings": [
