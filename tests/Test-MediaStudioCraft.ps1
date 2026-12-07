@@ -196,7 +196,8 @@ $compose = Get-Content -LiteralPath (Join-Path $pkg 'skills\finish\references\co
 $compose += [Environment]::NewLine + [IO.File]::ReadAllText((Join-Path $pkg 'skills\finish\references\compose-detail.md'))
 Report 'compose skill documents the hints and the delivery naming rule' (
     $compose -match 'fit: cut\|hold\|fit\|fitpad' -and
-    $compose -match 'NN - Title\.mp4' -and
+    $compose -match 'Owner - Short Title\.mp4' -and
+    $compose -match 'review/<candidateId>' -and
     $compose -match 'archive folders'
 ) 'compose skill does not carry the compositor contract or delivery rules'
 $capture = Get-Content -LiteralPath (Join-Path $pkg 'skills\produce\references\capture.md') -Raw -Encoding UTF8
