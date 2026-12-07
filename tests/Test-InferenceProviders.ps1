@@ -148,6 +148,11 @@ for off in [{"reasoning_effort": "none"}, {"reasoning_effort": "off"}, {"thinkin
 kept = q4({"chat_template_kwargs": {"preserve_thinking": False, "reasoning_effort": "low"}})
 assert kept["extra_body"]["chat_template_kwargs"] == {"preserve_thinking": False, "enable_thinking": True, "reasoning_effort": "low"}, kept
 assert q4({"output_config": {"effort": "max"}})["reasoning_effort"] == "xhigh"
+fn_tool = {"type": "function", "name": "f"}
+mixed = q4({"input": "x", "tools": [fn_tool, {"type": "web_search"}, {"type": "custom", "name": "apply_patch"}, {"type": "namespace", "name": "n"}], "tool_choice": {"type": "web_search"}})
+assert [t["type"] for t in mixed["tools"]] == ["function", "namespace"] and mixed["tool_choice"] == "auto", mixed
+hosted_only = q4({"input": "x", "tools": [{"type": "web_search"}], "tool_choice": "required"})
+assert "tools" not in hosted_only and "tool_choice" not in hosted_only, hosted_only
 
 sys.path.insert(0, str(repo / "scripts/daytona-inference"))
 import gpu

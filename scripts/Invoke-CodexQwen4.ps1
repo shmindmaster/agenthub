@@ -17,10 +17,16 @@ name = "AgentHub Qwen4 Gateway"
 base_url = "https://inference.shtrial.com/v1"
 env_key = "AGENTHUB_INFERENCE_KEY"
 wire_api = "responses"
+
+[windows]
+sandbox = "mxc"
 '@
 $expectedConfig = $expectedConfig.Trim() + [Environment]::NewLine
-# The first Qwen4 profile had no window limits; it is safe to upgrade in place.
-$priorConfig = $expectedConfig -replace '(?m)^model_(context_window|auto_compact_token_limit) = \d+\r?\n', ''
+# Earlier Qwen4 profiles are safe to upgrade in place. Without the [windows] sandbox, `codex exec`
+# on Windows rejects every shell command, so the model cannot read or edit anything.
+$noSandbox = $expectedConfig -replace '\r?\n\[windows\]\r?\nsandbox = "mxc"', ''
+$noLimits = $noSandbox -replace '(?m)^model_(context_window|auto_compact_token_limit) = \d+\r?\n', ''
+$priorConfigs = @($noSandbox, $noLimits) | ForEach-Object { $_.Replace("`r`n", "`n").Trim() }
 $legacyConfig = @'
 model = "inkling-mini-uncensored"
 model_reasoning_effort = "medium"
@@ -44,7 +50,7 @@ if (Test-Path -LiteralPath $configPath -PathType Leaf) {
     $existingConfig = [IO.File]::ReadAllText($configPath)
     $normExisting = $existingConfig.Replace("`r`n", "`n").Trim()
     if ($normExisting -cne $expectedConfig.Replace("`r`n", "`n").Trim()) {
-        if ($normExisting -ceq $legacyConfig.Replace("`r`n", "`n").Trim() -or $normExisting -ceq $priorConfig.Replace("`r`n", "`n").Trim()) {
+        if ($normExisting -ceq $legacyConfig.Replace("`r`n", "`n").Trim() -or $priorConfigs -ccontains $normExisting) {
             # CORE-240: migrate the known retired Inkling profile to the Qwen4 profile.
             [IO.File]::WriteAllText($configPath, $expectedConfig, [Text.UTF8Encoding]::new($false))
         } else {

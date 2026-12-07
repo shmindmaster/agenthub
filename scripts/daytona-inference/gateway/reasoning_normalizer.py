@@ -31,6 +31,9 @@ REASONING_POLICY: dict[str, dict[str, Any]] = {
         "vllm_chat_template": True,
         "coalesce_system": False,
         "thinking_controls": True,
+        # vLLM's Responses API rejects the whole request for any other tool type (hosted
+        # web_search, freeform custom tools), which Codex sends by default.
+        "responses_tool_types": {"function", "namespace"},
     },
     "qwen3.8-27b-unc-q8": {
         "default": "medium",
@@ -101,6 +104,23 @@ def _coalesce_system_messages(data: dict[str, Any]) -> None:
             data["messages"] = other_msgs
 
 
+def _drop_unsupported_tools(data: dict[str, Any], allowed: set[str]) -> None:
+    tools = data.get("tools")
+    if not isinstance(tools, list):
+        return
+    kept = [tool for tool in tools if not isinstance(tool, dict) or tool.get("type") in allowed]
+    if len(kept) == len(tools):
+        return
+    if kept:
+        data["tools"] = kept
+    else:
+        data.pop("tools")
+        data.pop("tool_choice", None)
+    choice = data.get("tool_choice")
+    if isinstance(choice, dict) and choice.get("type") not in allowed:
+        data["tool_choice"] = "auto"
+
+
 def _resolve_effort(raw_effort: Any, policy: dict[str, Any]) -> str:
     supported: set[str] = policy["supported"]
     aliases: dict[str, str] = policy["aliases"]
@@ -152,6 +172,9 @@ def normalize_reasoning_payload(data: dict[str, Any], call_type: str | None = No
 
     if policy.get("coalesce_system", True):
         _coalesce_system_messages(data)
+
+    if policy.get("responses_tool_types") and "input" in data:
+        _drop_unsupported_tools(data, policy["responses_tool_types"])
 
     controls = bool(policy.get("thinking_controls"))
     template_kwargs = _client_template_kwargs(data) if controls else {}
