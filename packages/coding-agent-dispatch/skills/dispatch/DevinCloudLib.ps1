@@ -14,6 +14,8 @@
   1Password service account (OP_SERVICE_ACCOUNT_TOKEN), run as a windowless
   child whose stdout is captured into memory. Only the MCP helper opts into a
   protected 12-hour local cache (DPAPI on Windows); session actions do not.
+  When the 1Password read fails transiently, the helper reuses an expired
+  entry for up to 7 days after its last successful read.
   The key is never written to a log or the User/Machine environment. DEVIN_CLOUD_API_KEY is honoured
   only as an explicit in-process override (a caller that already resolved the
   key, or a test). Every line this library prints passes through
@@ -66,7 +68,20 @@ function Find-DevinCloudAgentHubRoot {
 
 function Get-DevinCloudFleet {
     $root = Find-DevinCloudAgentHubRoot
-    return (Get-Content -LiteralPath (Join-Path $root 'registry\fleet-profile.json') -Raw -Encoding UTF8 | ConvertFrom-Json)
+    $fleet = (Get-Content -LiteralPath (Join-Path $root 'registry\fleet-profile.json') -Raw -Encoding UTF8 | ConvertFrom-Json)
+    # The public registry holds a placeholder. The real op:// reference stays in the private overlay.
+    $overlay = $env:AGENTHUB_OVERLAY
+    if (-not [string]::IsNullOrWhiteSpace($overlay)) {
+        $secretPath = Join-Path $overlay 'privacy\devin-cloud-key.json'
+        if (Test-Path -LiteralPath $secretPath) {
+            $secret = Get-Content -LiteralPath $secretPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            $auth = $fleet.dispatchPolicy.'devin-cloud'.cloudBudgetAuthorization
+            if ($auth -and -not [string]::IsNullOrWhiteSpace([string]$secret.keyOpRef)) {
+                $auth.keyOpRef = [string]$secret.keyOpRef
+            }
+        }
+    }
+    return $fleet
 }
 
 # Reads dispatchPolicy.devin-cloud. Refuses unless the policy is explicitly
@@ -105,9 +120,8 @@ function Get-DevinCloudOpCommand {
     return $null
 }
 
-# The reference uses vault and item ids (op read rejects '&', so the vault name
-# "personal overlay" cannot appear in it); the human-readable names come from
-# cloudBudgetAuthorization.keyOpRefNote in the registry, not from this code.
+# The public registry stores a placeholder. The real reference is the private
+# overlay privacy/devin-cloud-key.json. op read rejects '&' in a vault name.
 function Get-DevinCloudKeyRefusalText {
     param($Config, [string]$Why)
     $where = if ([string]::IsNullOrWhiteSpace([string]$Config.KeyOpRefNote)) { '' } else { " Item: $($Config.KeyOpRefNote)" }
@@ -140,14 +154,23 @@ function Read-DevinCloudKeyFromOp {
         $process.StandardInput.Close()
         $stdout = $process.StandardOutput.ReadToEndAsync()
         $stderr = $process.StandardError.ReadToEndAsync()
+        # A timeout is marked Transient, and so is a non-zero exit whose stderr
+        # names a rate limit or a network fault. Anything else (a removed item,
+        # vault or field, revoked access, an empty value) is not: that is what
+        # a withdrawn credential looks like. stderr is matched, never emitted.
         if (-not $process.WaitForExit($TimeoutSec * 1000)) {
             try { $process.Kill() } catch { }
-            throw (New-DevinCloudRefusal (Get-DevinCloudKeyRefusalText $Config "op read did not finish within $TimeoutSec s"))
+            $timedOut = New-DevinCloudRefusal (Get-DevinCloudKeyRefusalText $Config "op read did not finish within $TimeoutSec s")
+            $timedOut.Data['Transient'] = $true
+            throw $timedOut
         }
         $key = ([string]$stdout.GetAwaiter().GetResult()).Trim()
-        $null = $stderr.GetAwaiter().GetResult()
+        $diagnostic = [string]$stderr.GetAwaiter().GetResult()
         if ($process.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($key)) {
-            throw (New-DevinCloudRefusal (Get-DevinCloudKeyRefusalText $Config "op read exited $($process.ExitCode) without a value; the item is probably absent"))
+            $failed = New-DevinCloudRefusal (Get-DevinCloudKeyRefusalText $Config "op read exited $($process.ExitCode) without a value; the item is probably absent")
+            $transientPattern = 'too many requests|rate.?limit|\b429\b|\b50[0-9]\b|timed? ?out|deadline exceeded|connection|network|dial tcp|no such host|temporar|unavailable'
+            if ($process.ExitCode -ne 0 -and $diagnostic -match $transientPattern) { $failed.Data['Transient'] = $true }
+            throw $failed
         }
         return $key
     } finally {
@@ -172,7 +195,16 @@ function Set-DevinMcpCachePermissions {
         $acl.SetOwner($sid)
         $acl.SetAccessRuleProtection($true, $false)
         $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($sid, 'FullControl', 'Allow'))
-        Set-Acl -LiteralPath $Path -AclObject $acl
+        # Not Set-Acl: on a path that is already protected it also tries to
+        # write the audit section, which needs SeSecurityPrivilege, so every
+        # connect after the first failed here and the cache was never reused.
+        # SetAccessControl writes only the owner and access sections set above.
+        $item = Get-Item -LiteralPath $Path -Force
+        if ('System.IO.FileSystemAclExtensions' -as [type]) {
+            [IO.FileSystemAclExtensions]::SetAccessControl($item, $acl)
+        } else {
+            $item.SetAccessControl($acl)
+        }
     } else {
         $mode = if ($Directory) { '700' } else { '600' }
         & chmod $mode $Path 2>$null
@@ -199,6 +231,10 @@ function Read-DevinMcpCachedKey {
         try { $locked = $mutex.WaitOne(60000) } catch [Threading.AbandonedMutexException] { $locked = $true }
         if (-not $locked) { throw (New-DevinCloudRefusal 'Devin MCP credential cache is busy') }
         $path = $null
+        # An entry past the 12-hour TTL but no older than 7 days is kept aside
+        # and used only if the 1Password read below fails transiently, so a
+        # rate-limited or unreachable 1Password does not take the server down.
+        $staleKey = $null
         try {
             $dir = Get-DevinMcpCacheDirectory
             $null = New-Item -ItemType Directory -Path $dir -Force
@@ -208,17 +244,27 @@ function Read-DevinMcpCachedKey {
                 Set-DevinMcpCachePermissions $path
                 $entry = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
                 $age = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - [long]$entry.created
-                if ($entry.version -eq 1 -and $age -ge 0 -and $age -lt 43200) {
+                if ($entry.version -eq 1 -and $age -ge 0 -and $age -lt 604800) {
                     $key = [string]$entry.key
                     if ($env:OS -eq 'Windows_NT') {
                         $credential = [Management.Automation.PSCredential]::new('cache', (ConvertTo-SecureString $key))
                         $key = $credential.GetNetworkCredential().Password
                     }
-                    if ($key -match '^cog_\S+$') { return $key }
+                    if ($key -match '^cog_\S+$') {
+                        if ($age -lt 43200) { return $key }
+                        $staleKey = $key
+                    }
                 }
             }
         } catch { $null = $_ }
-        $key = Read-DevinCloudKeyFromOp -Config $Config
+        try {
+            $key = Read-DevinCloudKeyFromOp -Config $Config
+        } catch {
+            # The stale entry keeps its original timestamp, so the 7-day bound
+            # counts from the last successful read.
+            if ($staleKey -and $_.Exception.Data['Transient'] -eq $true) { return $staleKey }
+            throw
+        }
         if ($key -notmatch '^cog_\S+$') { throw (New-DevinCloudRefusal 'Devin MCP credential read returned an invalid key') }
         if ($path) {
             try {

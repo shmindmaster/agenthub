@@ -98,7 +98,7 @@ AgentHub was built by Sarosh Hussain as the control plane for his own machine. T
 
 ## Sync engine quickstart
 
-You need [PowerShell 7+](https://aka.ms/powershell) (`pwsh`), Git, [ripgrep](https://github.com/BurntSushi/ripgrep#installation) (`rg`, used by `validate`) and Python 3.11+ (`python3`, or `py`/`python` on Windows; `sync --apply` parses the TOML it writes for Codex and Grok with `tomllib`). Node 20+ is optional and provides the `agenthub` wrapper. The sync engine runs from a clone; the npm package `@shmindmaster/agenthub` carries only `doctor`, so in a clone run the wrapper through the repository's npm scripts (or `npm install -g .` for an `agenthub` command that points at the clone).
+You need [PowerShell 7+](https://aka.ms/powershell) (`pwsh`), Git, [ripgrep](https://github.com/BurntSushi/ripgrep#installation) (`rg`, used by `validate`) and Python 3.11+ (`python3`, or `py`/`python` on Windows; `sync --apply` parses the TOML it writes for Codex and Grok with `tomllib`). Node 20+ is optional and provides the `agenthub` wrapper. The sync engine runs from a clone; the published npm package `@shmindmaster/agenthub` carries only `doctor`, so in a clone run the wrapper through the repository's npm scripts (or `npm install -g .` for an `agenthub` command that points at the clone).
 
 ```bash
 git clone https://github.com/shmindmaster/agenthub
@@ -172,7 +172,7 @@ A host whose config location differs by OS declares the macOS and Linux paths in
 
 Windows-only by design, because they depend on Windows facilities with no macOS or Linux equivalent:
 
-- **The mobile device lab** drives the Android emulator from a Windows host; iOS runs on Daytona v2 Mac boxes.
+- **The mobile device lab** installs synthetic APKs and captures their screens on E2B Android. Physical-device checks and iOS simulator jobs use the device or Mac selected by the mobile lab.
 
 [`tests/ci-skip.json`](./tests/ci-skip.json) lists every test CI does not run and why: tests that read the owner's own machine, and the Windows-host features above on macOS and Linux.
 

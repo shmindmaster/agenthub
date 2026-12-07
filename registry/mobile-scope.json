@@ -265,7 +265,7 @@
       "productId": "portfolio-presentation",
       "repository": "portfolio-presentation",
       "bucket": "noNative",
-      "note": "Recorded 2026-10-14 from the repository README: a local-only presentation and reference-implementation repository under fleetRoot with no configured Git remote. No product or native application surface. No mobile identity is assigned."
+      "note": "Recorded 2026-10-14 from the repository README: a local-only presentation and reference-implementation repository under fleetRoot with no configured Git remote. No product or native application surface. No mobile identity is assigned. The personal name of that checkout stays in the private overlay."
     },
     {
       "productId": "mahumtech",

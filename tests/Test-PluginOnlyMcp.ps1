@@ -67,6 +67,31 @@ if ($functionAst) {
     Assert-True ($one.Count -eq 1 -and $one.ContainsKey('beta')) 'a plugin-only host should get only its allowed entry'
 }
 
+# Verify the exact references sent to hosts that expand the same token differently.
+$docwise = $registry.mcpServers | Where-Object id -eq 'docwise-remote'
+foreach ($hostId in 'copilot', 'cursor', 'opencode', 'grok', 'amp') {
+    Assert-True ($hostId -in $docwise.hosts -and $null -ne $policy.hosts.$hostId.PSObject.Properties['docwise-remote']) "DocWise is missing its native route on $hostId"
+}
+foreach ($name in 'Convert-McpEnvironmentReference', 'Convert-McpStringMapEnvironmentReferences', 'ConvertTo-HostEnvironmentReference', 'ConvertTo-CursorMcpEntry', 'ConvertTo-CopilotMcpEntry', 'ConvertTo-AmpMcpEntry', 'ConvertTo-OpenCodeEnvReferences', 'ConvertTo-OpenCodeMcpEntry') {
+    $helperAst = $ast.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name }, $true)
+    Assert-True ($null -ne $helperAst) "$name not found in Sync-AgentHub.ps1"
+    if ($helperAst) { Invoke-Expression $helperAst.Extent.Text }
+}
+$hostedDocwise = @{ type = $docwise.transport; url = $docwise.url; headers = @{ Authorization = $docwise.headers.Authorization } }
+$hostedDocwise.headerEnvStyle = $docwise.hostConfigOverrides.cursor.headerEnvStyle
+$cursorDocwise = ConvertTo-CursorMcpEntry $hostedDocwise
+Assert-True ($cursorDocwise.headers.Authorization -ceq 'Bearer ${env:DOCWISE_MCP_TOKEN}') 'Cursor must use its environment reference for DocWise'
+$hostedDocwise.tools = @($docwise.hostConfigOverrides.copilot.tools)
+$copilotDocwise = ConvertTo-CopilotMcpEntry $hostedDocwise
+Assert-True ($copilotDocwise.headers.Authorization -ceq 'Bearer ${DOCWISE_MCP_TOKEN}') 'Copilot must use its environment reference for DocWise'
+Assert-True (($copilotDocwise.tools -join ',') -eq 'search_docs,get_document,index_status') 'Copilot must expose the hosted DocWise read tools'
+$openCodeDocwise = ConvertTo-OpenCodeMcpEntry $hostedDocwise
+Assert-True ($openCodeDocwise.headers.Authorization -ceq 'Bearer {env:DOCWISE_MCP_TOKEN}' -and $openCodeDocwise.oauth -eq $false) 'OpenCode must use its environment reference for DocWise and skip OAuth'
+$ampDocwise = ConvertTo-AmpMcpEntry $hostedDocwise
+Assert-True ($ampDocwise.headers.Authorization -ceq 'Bearer ${DOCWISE_MCP_TOKEN}') 'Amp must use its environment reference for DocWise'
+$grokHeader = ConvertTo-HostEnvironmentReference -Value $docwise.headers.Authorization -TargetHost grok
+Assert-True ($grokHeader -ceq 'Bearer ${DOCWISE_MCP_TOKEN}') 'Grok Build must use its environment reference for DocWise'
+
 # A disabled entry is a host's off switch for a plugin server, so the sync must leave it in place.
 foreach ($name in 'Test-McpEntryDisabled', 'Remove-McpTargetKeys') {
     $helperAst = $ast.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name }, $true)
@@ -78,6 +103,52 @@ if (Get-Command Remove-McpTargetKeys -ErrorAction SilentlyContinue) {
     $switches = @{ live = @{ url = 'https://a.example' }; off = @{ disabled = $true } }
     $kept = Remove-McpTargetKeys -Target $switches -Keys @('live', 'off')
     Assert-True ((@($kept.Keys) -join ',') -eq 'off') 'the sync removed a disabled entry, which starts that plugin server again'
+}
+
+# Exercise the real user-profile writers, including collisions and repeat sync.
+foreach ($name in 'ConvertTo-Hashtable', 'ConvertTo-StableJsonObject', 'Get-StableJsonString', 'Resolve-McpAliasKey', 'Get-McpAliasesForCanonicalKey', 'Normalize-McpTargetKeys', 'Test-McpEntryDisabled', 'Remove-McpTargetKeys', 'Resolve-McpWriteStatus', 'Write-Utf8NoBom', 'Get-FileHash256', 'Get-CodexMcpSectionPattern', 'ConvertTo-TomlString', 'Sync-HostMcp-ConvertedJsonFile', 'Sync-HostMcp-Grok') {
+    $helperAst = $ast.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name }, $true)
+    Assert-True ($null -ne $helperAst) "fixture helper $name missing"
+    if ($helperAst) { Invoke-Expression $helperAst.Extent.Text }
+}
+$script:mcpMigrationAliases = @{}
+$script:state = @{ managedFiles = @{} }
+$fixtureDir = Join-Path ([IO.Path]::GetTempPath()) ('docwise-writer-' + [guid]::NewGuid())
+$cursorPath = Join-Path $fixtureDir 'cursor.json'
+$grokPath = Join-Path $fixtureDir 'grok.toml'
+try {
+    New-Item -ItemType Directory -Path $fixtureDir | Out-Null
+    $canonical = @{ 'docwise-remote' = $hostedDocwise }
+    $legacyUrl = 'https://docwise.mahumtech.com/mcp'
+    $cursorInput = @{ mcpServers = @{ docwise = @{ url = $legacyUrl; disabled = $true }; 'docwise-remote' = @{ url = $docwise.url } } }
+    [IO.File]::WriteAllText($cursorPath, ($cursorInput | ConvertTo-Json -Depth 8))
+    $null = Sync-HostMcp-ConvertedJsonFile -Path $cursorPath -McpEntries $canonical -Converter ${function:ConvertTo-CursorMcpEntry} -ReplaceExistingEntries
+    $cursorResult = Get-Content -LiteralPath $cursorPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    Assert-True ($null -eq $cursorResult.mcpServers.PSObject.Properties['docwise'] -and $cursorResult.mcpServers.'docwise-remote'.disabled -eq $true -and $cursorResult.mcpServers.'docwise-remote'.url -eq $docwise.url) 'Cursor must collapse the retired hosted route and preserve its disabled preference'
+    $localInput = @{ mcpServers = @{ docwise = @{ command = 'local-docwise' } } }
+    [IO.File]::WriteAllText($cursorPath, ($localInput | ConvertTo-Json -Depth 8))
+    $null = Sync-HostMcp-ConvertedJsonFile -Path $cursorPath -McpEntries $canonical -Converter ${function:ConvertTo-CursorMcpEntry} -ReplaceExistingEntries
+    $cursorResult = Get-Content -LiteralPath $cursorPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    Assert-True ($cursorResult.mcpServers.docwise.command -eq 'local-docwise') 'Cursor must retain an unrelated local docwise server'
+    [IO.File]::WriteAllText($cursorPath, '{"mcpServers":{"docwise":null,"docwise-remote":null}}')
+    $null = Sync-HostMcp-ConvertedJsonFile -Path $cursorPath -McpEntries $canonical -Converter ${function:ConvertTo-CursorMcpEntry} -ReplaceExistingEntries
+    $cursorResult = Get-Content -LiteralPath $cursorPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    Assert-True ($cursorResult.mcpServers.'docwise-remote'.url -eq $docwise.url) 'Malformed legacy or canonical Cursor entries must not block sync'
+    $grokInput = "[mcp_servers.docwise]`nurl = `"$legacyUrl`"`nenabled = false`n`n[mcp_servers.docwise-remote]`nurl = `"$($docwise.url)`"`n"
+    [IO.File]::WriteAllText($grokPath, $grokInput)
+    $agent = @{ nativePaths = @{ config = $grokPath } }
+    $null = Sync-HostMcp-Grok -Agent $agent -Mcps $canonical
+    $first = Get-Content -LiteralPath $grokPath -Raw -Encoding UTF8
+    $null = Sync-HostMcp-Grok -Agent $agent -Mcps $canonical
+    $second = Get-Content -LiteralPath $grokPath -Raw -Encoding UTF8
+    Assert-True ($first -notmatch '(?m)^\[mcp_servers\.docwise\]$' -and $first -match '(?m)^enabled = false$' -and $first -match [regex]::Escape($docwise.url) -and $second -eq $first) 'Grok must collapse the retired route, retain disabled, and remain stable on resync'
+    Assert-True ($second.Contains('Bearer ${DOCWISE_MCP_TOKEN}')) 'The Grok writer must preserve the credential reference on resync'
+    [IO.File]::WriteAllText($grokPath, "[mcp_servers.docwise]`ncommand = `"local-docwise`"`n")
+    $null = Sync-HostMcp-Grok -Agent $agent -Mcps $canonical
+    Assert-True ((Get-Content -LiteralPath $grokPath -Raw -Encoding UTF8) -match '(?m)^\[mcp_servers\.docwise\]$') 'Grok must retain an unrelated local docwise server'
+} finally {
+    Remove-Item -LiteralPath $cursorPath, $grokPath -Force -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $fixtureDir) { [IO.Directory]::Delete($fixtureDir) }
 }
 
 # --- machine ------------------------------------------------------------------

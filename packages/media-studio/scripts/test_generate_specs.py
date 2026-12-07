@@ -131,7 +131,7 @@ def cue_sheet():
 
 
 KEY = "test-key-value-0000"
-ENV = {"ANTHROPIC_API_KEY_BACKUP": KEY}
+ENV = {"ANTHROPIC_API_KEY": KEY}
 
 
 def make_job(root, sheet=None, brief=None):
@@ -208,7 +208,7 @@ class Quote(unittest.TestCase):
     def test_quote_names_the_key_variable_and_never_its_value(self):
         with tempfile.TemporaryDirectory() as d:
             rep = g.run(make_job(d), args(), env=ENV, post=FakeMessages())
-            self.assertEqual(rep["key"], {"env": "ANTHROPIC_API_KEY_BACKUP", "set": True})
+            self.assertEqual(rep["key"], {"env": "ANTHROPIC_API_KEY", "set": True})
             self.assertNotIn(KEY, json.dumps(rep))
 
     def test_the_default_layer_is_moments_so_help_is_asked_for_before_any_visual(self):
@@ -253,17 +253,18 @@ class KeyNames(unittest.TestCase):
             self.assertEqual(fake.calls, [])
             self.assertNotEqual(g.main([str(job), "--key-env", "ANTHROPIC_ADMIN_KEY"]), 0)
 
-    def test_the_sdk_default_key_name_is_refused(self):
+    def test_the_abacare_hipaa_key_name_is_refused(self):
         with tempfile.TemporaryDirectory() as d:
             with self.assertRaises(g.SpecsError):
-                g.run(make_job(d), args(key_env="ANTHROPIC_API_KEY"), env={"ANTHROPIC_API_KEY": KEY}, post=FakeMessages())
+                g.run(make_job(d), args(key_env="ANTHROPIC_API_KEY_ABACARE_HIPAA"),
+                      env={"ANTHROPIC_API_KEY_ABACARE_HIPAA": KEY}, post=FakeMessages())
 
     def test_a_missing_key_stops_a_run_before_any_call(self):
         with tempfile.TemporaryDirectory() as d:
             fake = FakeMessages()
             with self.assertRaises(g.SpecsError) as cm:
-                g.run(make_job(d), args(run=True), env={"ANTHROPIC_API_KEY": KEY}, post=fake)
-            self.assertIn("ANTHROPIC_API_KEY_BACKUP", str(cm.exception))
+                g.run(make_job(d), args(run=True), env={"ANTHROPIC_API_KEY_ABACARE_HIPAA": KEY}, post=fake)
+            self.assertIn("ANTHROPIC_API_KEY is not set", str(cm.exception))
             self.assertEqual(fake.calls, [])
 
 
@@ -602,7 +603,7 @@ class ReviewFixes(unittest.TestCase):
     def test_key_names_are_refused_in_any_case(self):
         with tempfile.TemporaryDirectory() as d:
             job = make_job(d)
-            for name in ("anthropic_api_key", "Anthropic_Admin_Key", " ANTHROPIC_API_KEY", "ANTHROPIC_ADMIN_KEY "):
+            for name in ("anthropic_api_key_abacare_hipaa", "Anthropic_Admin_Key", " ANTHROPIC_API_KEY_ABACARE_HIPAA", "ANTHROPIC_ADMIN_KEY "):
                 with self.assertRaises(g.SpecsError):
                     g.run(job, args(key_env=name), env={name: KEY}, post=FakeMessages())
 
@@ -950,7 +951,7 @@ class ThirdReviewFixes(unittest.TestCase):
             job = make_job(d)
             fake = FakeMessages()
             with self.assertRaises(g.SpecsError) as cm:
-                g.run(job, args(run=True), env={"ANTHROPIC_API_KEY_BACKUP": admin}, post=fake)
+                g.run(job, args(run=True), env={"ANTHROPIC_API_KEY": admin}, post=fake)
             self.assertEqual(fake.calls, [])
             for part in (admin, "admin01", "FAKE", "sk" + "-ant"):
                 self.assertNotIn(part, str(cm.exception))

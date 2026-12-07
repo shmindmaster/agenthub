@@ -7,6 +7,7 @@ What is true of AgentHub now. Keep this page to one screen: replace a line when 
 - **Public core.** `github.com/shmindmaster/agenthub` is the only control-plane repository. Private packages and registry rows live in the overlay beside it, `agenthub-private`; core never imports the overlay.
 - **Packages.** `assemblyai`, `browser`, `coding-agent-dispatch`, `funding`, `media-studio`, `mobile-development`, `product`, `research`, `security`. Each version is in the package's `plugin.json`; `registry/capabilities.json` owns the list.
 - **Vendor first.** AgentHub ships a plugin only where no vendor marketplace provides one.
+- **Fleet removals.** AssemblyAI, Clerk, Descript, Sentry and Google Drive agent integrations are suppressed from fleet sync. AutoGLM is a retired fleet skill. Existing provider application code and credentials are outside this change.
 - **Plugins only.** `deployLooseSkills` is false, so no loose skills are copied to hosts. `activationPolicy.pluginOnly` in `registry/mcps.json` lists the only direct MCP entries each host may have.
 
 ## Hosts
@@ -15,7 +16,7 @@ What is true of AgentHub now. Keep this page to one screen: replace a line when 
 - Install, refresh and remove commands per host: [runbooks/plugin-deployment.md](./runbooks/plugin-deployment.md).
 - Retired, do not restore: Warp, Kiro, Qoder, Hermes, Gemini CLI, CodeRabbit, MiMo Desktop, Windsurf (now Devin Desktop). MiMo Code and Qwen Code carry no capability deployments; the dispatch policy still allows them.
 - Owner rule (2026-11-09): custom models such as MiMo are extra selectable options and never replace a host's default.
-- Cursor imports the plugins enabled in Claude; AgentHub installs no second copy there.
+- Cursor installs `ah-*` from its own `agenthub` and `sarosh-private` marketplaces (`.cursor-plugin/marketplace.json`, registered by `Sync-AgentHub.ps1 -Apply`, which also re-registers one whose pinned commit lags the remote HEAD); Claude import is off since 2026-12-01, and each plugin is installed once from Cursor's Plugins panel because Cursor has no headless install.
 
 ## Retired, do not reintroduce
 
@@ -27,7 +28,8 @@ What is true of AgentHub now. Keep this page to one screen: replace a line when 
 ## Compute and CI
 
 - Heavy work prefers E2B: `node scripts/e2b-run.mjs --owner <project> -- <command>`. Use `--archive` for a committed snapshot without Git history, with the source revision available as `E2B_SOURCE_REVISION`. Use Daytona for workloads E2B cannot satisfy.
-- Inference gateway: `registry/inference-providers.json` lists its two model aliases (`qwen3.8-27b-unc-q8`, `inkling2-min-26b-unc-q8-128k`) and hosts; `scripts/daytona-inference` deploys it. The official `inkling-mini` AWS backend is planned in [aws-inkling-inference.md](./runbooks/aws-inkling-inference.md), with no active rollout until verified.
+- [Reusable Linux CI and Kubernetes checks](runbooks/e2b-ci.md) use the caller's committed source. The coding-agent dispatch plugin owns sandbox handoff, MCP gateway access and Archil mounts. The product plugin runs [analysis and charts](../packages/product/references/e2b-analysis.md) in E2B Code Interpreter.
+- Inference gateway: `registry/inference-providers.json` lists its model (`qwen4-35b-uncensored`) and hosts; `scripts/daytona-inference` holds the gateway code. See [aws-qwen4-inference.md](./runbooks/aws-qwen4-inference.md) for measured behavior, host routes and operating limits.
 - Pull-request CI runs on GitHub-hosted runners (`.github/workflows/ci.yml`). [`ci/codebuild`](./runbooks/codebuild-pr-ci.md) is an unadopted template (CORE-26).
 
 ## Known constraints

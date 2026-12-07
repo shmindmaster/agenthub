@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:5f5de2b91b4bfe751243f867dbd7914ff94e8e8f00864ea26d2a04a8784e5991",
+  "claims": [
+    {
+      "id": "claim_88624a2d5f1a4633b22f02dbf35a1cd8",
+      "statement": "The E2B runner resolves the selected repository HEAD and does not send uncommitted working tree changes.",
+      "evidence": [
+        {
+          "resource": "repo://scripts/e2b-run.mjs#L62-L69",
+          "version": "repo-lines-v1:sha256:7efefc939023dc271e0136eb4182a5e6dc70782163545a959b50ed537e093e88:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGJhZjM5OWI0YmYxNjc4ZDE0Mzg0Mjk2NjM5MTg4OWNjZDEyYjI2NTFiODIyNzliMTQxZWU4YjNjMzM5MTdkZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjE4NGI2M2Y1YzhmNTcxNTc0MjZkYjJlM2NmZDU0OGU1NzJlNzRjOTJhMzFiNjBjNjZiNGQwYzJjY2FlNDlkNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmI1ODBlOTY0ZjgzYTQ3M2Y0M2Q0NDM4NDYyOTQ5ZDY4YjU2MDBmZGE3ODdmMTYzNzQ1ZDAwZGU4OWNiZjM2YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzhhNWE3ZDAwMzI0NDlmYjk1NmQ3Y2Q5NDliYTA3ZjZhMTQwYzcxNDc1ZDZmZTA1ODg5NjliYzk5MzQ5YWYzOSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_ca7d437d37f147e983be01a42ec85841",
+      "statement": "The runner transports either a HEAD archive or a HEAD Git bundle, and cleans up the E2B sandbox and temporary directory.",
+      "evidence": [
+        {
+          "resource": "repo://scripts/e2b-run.mjs#L70-L90",
+          "version": "repo-lines-v1:sha256:bb340886cfc97bf784df9c279bccd74aab7f0f33298dace24365ea859f372fb6:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgzMWNhNjMwYjAyY2I1NWFhMzU2MWVkOGE3MmE2Njk4YTg5NmI0YTc2OGYwYTAwNzI4YWNmMDVhNTg4YTBkMDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAzZjcyYTdhMDQzNWJmYTA4NjgyMzIwMDFjYzhiYjMxMTZkZjA0YzI4MjllY2Y2NWYzYjZkMWJhMTZlMDk5NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI2YjljMDVmZDQwZGNjNzA4ZTNkOWUzMTkyYzBjOGM3YWNlOTA1ZTg2NDkyYWE3Zjc0YzQ1OTYxYzMzYmFhNDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdjYWNjOTM0OTFjMjI3MmQ0ZGRlZjJiYTA3OTE0NjdhYjFkNjUxNmNiOGM1M2NiMTE4ODU1MGJiZDZjMDQ3MmQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_0e1db925f71144c5adb4aad4ecc0dabc",
+      "statement": "For downloaded artifacts, the runner verifies the remote SHA-256 before moving the file into place.",
+      "evidence": [
+        {
+          "resource": "repo://scripts/e2b-run.mjs#L116-L128",
+          "version": "repo-lines-v1:sha256:48ed9330c206cec2b3537d7c8a3c0f5c12b6da99e604fa2da7815b3d2d0bcc3f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4ZGI4YTE1NmYzNjA3ZWE0NTY3NmFmY2MxN2E4MTkxMjk5MTRkYmQ0ODg0MTM4ODM0M2UwMjA4NmI5NzViODkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVkODczNDc4MmEwOTQ1MGIxYmRiNjNjMDgxMDA3OTFiM2MwZjdjOGJjYmYyNzU1ZWMxMTViMTYwZTEwMGY4NzUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRhNTA2ZGI0NDkxZjU0MGI3MTkzMGM5MmFkZTEzYmI3MzJkMDUzYWVkOWIzYTEzOTQzNGI0OTgxNDcyYzhhYTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVjNDdhYmIwNDQ0OTgwZjc2ZGEzZGIyZGMxMjI4ZjNiNDk5NWQ1MmI0MzkxZjNmM2E4NWZmYTQ2ZDE3MDI0MTcifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-03T14:33:59.320Z"
+  }
+}

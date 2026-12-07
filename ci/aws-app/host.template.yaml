@@ -1,0 +1,24 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Allow the CloudFront VPC origin service to reach one app port.
+
+Parameters:
+  SecurityGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+  VpcOriginSecurityGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+    Description: CloudFront-VPCOrigins-Service-SG created by the first VPC origin
+  AppPort:
+    Type: Number
+    MinValue: 1
+    MaxValue: 65535
+
+Resources:
+  CloudFrontIngress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref SecurityGroupId
+      IpProtocol: tcp
+      FromPort: !Ref AppPort
+      ToPort: !Ref AppPort
+      SourceSecurityGroupId: !Ref VpcOriginSecurityGroupId
+      Description: CloudFront VPC origin to one app port

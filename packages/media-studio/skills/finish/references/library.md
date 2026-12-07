@@ -6,12 +6,12 @@ The library should read like a catalog: someone browsing `F:/My Drive/Videos` fi
 
 `F:/My Drive/Videos/<Area>/<Customer or company>/<file>`
 
-Two folder levels at most. Take the area from `reviewRoot` in `registry/product-video-delivery.json`, and check what already exists before creating a folder.
+Two folder levels at most. Take the area from `reviewRoot` in `registry/product-video-delivery.json`, and check what already exists before creating a folder. On a machine with the private overlay, merge `privacy/product-video-delivery.json` from `AGENTHUB_OVERLAY` as well. Those rows are career and personal destinations and are not in the public registry.
 
 | Level | What it names | Examples |
 |---|---|---|
-| Area | A product, a client, or a purpose | `Revolva`, `Duckie`, `a private folder`, `the portfolio folder` |
-| Customer or company | One customer, company, account or engagement inside that area | `ABACare/<Customer>`, `a private folder/<Company>` |
+| Area | A product, a client, or a purpose | `Revolva`, `Duckie`, `ABACare` |
+| Customer or company | One customer, company, account or engagement inside that area | `ABACare/<Customer>` |
 
 - Use the second level when the videos serve one customer or company: prep for a call, demos for a prospect, onboarding for one account.
 - A person, a call or a rehearsal goes inside its company folder. Use a person's name as the folder only when there is no company.

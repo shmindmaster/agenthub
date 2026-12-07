@@ -3,7 +3,9 @@
 Begin here for new recorded narration in any Media Studio project. Reuse accepted
 audio. Keep explicitly approved voices and provider restrictions on existing
 jobs. Stock (non-cloned) voices default to eligible Deepgram Flux (`flux-sienna-en`
-or `flux-haley-en`) for every entity except ABACare, personal films included. ABACare scripts
+or `flux-haley-en`) for every entity except ABACare, personal films included.
+The allowlist is Deepgram's 17 featured English voices (owner direction 2026-12-03:
+varied casting for long-form narration); the price policy and spend ceilings are unchanged. ABACare scripts
 (`"entity": "abacare"`) use AssemblyAI on ABACare credit and name a voice on every
 turn: cast the clones, the consented co-founder for marketing, parent-facing, social and
 general product films, Sarosh for technical and business ones. If that voice cannot run, the quote

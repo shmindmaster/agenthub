@@ -76,49 +76,6 @@
       "repositoryRoot": "C:/Repos/shmindmaster/revolva",
       "reviewRoot": "F:/My Drive/Videos/Revolva",
       "kind": "product"
-    },
-    {
-      "productId": "toptal",
-      "repositoryRoot": null,
-      "reviewRoot": "a private folder",
-      "kind": "career",
-      "repositoryRootNote": "No product repository in C:\\Repos backs this folder; it holds delivered NN films only."
-    },
-    {
-      "productId": "upwork",
-      "repositoryRoot": null,
-      "reviewRoot": "F:/My Drive/Videos/the portfolio folder",
-      "privatePreparationRoot": "F:/My Drive/Videos/a private folder",
-      "kind": "career",
-      "repositoryRootNote": "No product repository in C:\\Repos backs this folder; it holds delivered NN films only."
-    },
-    {
-      "productId": "proof-clips",
-      "repositoryRoot": null,
-      "reviewRoot": "F:/My Drive/Videos/the portfolio folder",
-      "kind": "portfolio",
-      "repositoryRootNote": "No product repository in C:\\Repos backs this folder; it holds delivered NN films only."
-    },
-    {
-      "productId": "showreel",
-      "repositoryRoot": null,
-      "reviewRoot": "F:/My Drive/Videos/the portfolio folder",
-      "kind": "portfolio",
-      "repositoryRootNote": "No product repository in C:\\Repos backs this folder; it holds delivered NN films only."
-    },
-    {
-      "productId": "deloitte",
-      "repositoryRoot": null,
-      "reviewRoot": "a private folder",
-      "kind": "career",
-      "repositoryRootNote": "No product repository in C:\\Repos backs this folder; it holds delivered NN films only."
-    },
-    {
-      "productId": "fedex",
-      "repositoryRoot": null,
-      "reviewRoot": "a private folder",
-      "kind": "career",
-      "repositoryRootNote": "No product repository in C:\\Repos backs this folder; it holds delivered NN films only."
     }
   ],
   "excludedFolders": {
@@ -135,5 +92,5 @@
     ],
     "reason": "Personal or restricted (Gartner recordings are licensed and restricted). Never a delivery review root; validation fails if one is registered."
   },
-  "registrationNote": "2026-11-04: destinations are Area/Customer or company, two folder levels at most; media-studio skills/finish/references/library.md owns the layout. Portfolio introductions, proof clips and showreels share the portfolio folder. Interview preparation goes in a private folder/<Company>. Upwork service introductions use the portfolio root; private interview preparation uses privatePreparationRoot. File presence does not imply review approval. GentleNext remains registered before first delivery."
+  "registrationNote": "Public registry lists product and client film destinations only. Career, interview and personal portfolio destinations stay in the private overlay. media-studio skills/finish/references/library.md owns the public folder layout."
 }

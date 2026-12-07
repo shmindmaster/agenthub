@@ -1,9 +1,9 @@
 {
   "mcpServers": {
     "appium-mobile": {
-      "command": "npx",
+      "command": "node",
       "args": [
-        "-y",
+        "${CLAUDE_PLUGIN_ROOT}/scripts/launch-pinned-mcp.mjs",
         "appium-mcp@1.97.1"
       ],
       "env": {
@@ -12,9 +12,9 @@
       }
     },
     "mobile-mcp": {
-      "command": "npx",
+      "command": "node",
       "args": [
-        "-y",
+        "${CLAUDE_PLUGIN_ROOT}/scripts/launch-pinned-mcp.mjs",
         "@mobilenext/mobile-mcp@1.0.17"
       ]
     }

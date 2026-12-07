@@ -8,6 +8,7 @@ test('parses commands, file transfers and rejects invalid lifetimes', () => {
   assert.deepEqual(options.put, [['local', '/tmp/in']]);
   assert.deepEqual(options.get, [['/tmp/out', 'local']]);
   assert.equal(parseArgs(['--archive', '--owner', 'project', '--', 'true']).archive, true);
+  assert.equal(parseArgs(['--openwiki', '--owner', 'project', '--', 'true']).openwiki, true);
   assert.throws(() => parseArgs(['--owner', 'project', '--minutes', 'NaN', '--', 'true']));
   assert.throws(() => parseArgs(['--owner', 'project', '--script', 'run.sh', '--', 'true']));
 });

@@ -6,8 +6,77 @@
 // so kilo.jsonc remains the one effective settings owner.
 {
   "$schema": "https://app.kilo.ai/config.json",
-  "model": "mimo/mimo-v2.6-pro",
+  "model": "qwen-token-plan/qwen4-max",
   "provider": {
+    "anthropic": {
+      "options": { "apiKey": "{env:ANTHROPIC_API_KEY}" },
+      "models": {
+        "claude-sonnet-5-5": { "name": "Claude Sonnet 5.5" },
+        "claude-opus-5-5": { "name": "Claude Opus 5.5" },
+        "claude-haiku-5-5": { "name": "Claude Haiku 5.5" }
+      }
+    },
+    "qwen-token-plan": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "QwenCloud Token Plan",
+      "options": {
+        "apiKey": "{env:QWEN_TOKEN_PLAN_API_KEY}",
+        "baseURL": "https://token-plan.maas.qwencloudapi.com/compatible-mode/v1"
+      },
+      "models": {
+        "qwen4-max": {
+          "name": "qwen4-max",
+          "tool_call": true,
+          "limit": {
+            "context": 1000000,
+            "output": 131072
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "qwen3.8-max": {
+          "name": "qwen3.8-max",
+          "tool_call": true,
+          "limit": {
+            "context": 983616,
+            "output": 131072
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "qwen3.8-flash": {
+          "name": "qwen3.8-flash",
+          "tool_call": true,
+          "limit": {
+            "context": 983616,
+            "output": 131072
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        }
+      }
+    },
     "mimo": {
       "npm": "@ai-sdk/openai-compatible",
       "name": "Xiaomi MiMo Token Plan",
