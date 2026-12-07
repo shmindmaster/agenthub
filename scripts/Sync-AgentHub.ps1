@@ -2248,11 +2248,14 @@ function Sync-HostMcp-OpenCode {
         }
     }
 
-    # Registry-owned host-level defaults (SH-4674): the canonical value wins,
-    # every other key in the file is preserved. This is what lets a fleet sync
-    # reproduce the zero-thought OpenCode setup (default and small model)
-    # instead of only round-tripping the MCP section.
-    foreach ($defaultKey in $ManagedDefaults.Keys) { $root[$defaultKey] = $ManagedDefaults[$defaultKey] }
+    # Registry-owned host-level defaults (SH-4674): preserve any existing
+    # non-empty user-configured value; populate the canonical default only when
+    # the key is absent or blank.
+    foreach ($defaultKey in $ManagedDefaults.Keys) {
+        if (-not $root.ContainsKey($defaultKey) -or [string]::IsNullOrWhiteSpace([string]$root[$defaultKey])) {
+            $root[$defaultKey] = $ManagedDefaults[$defaultKey]
+        }
+    }
 
     $stableNewJson = Get-StableJsonString $root
     $stableExistingJson = Get-StableJsonString (Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json)
