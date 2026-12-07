@@ -893,3 +893,163 @@ def test_aws_reconcile_respects_cost_explorer_lag_cutoff(mk, clock, monkeypatch)
     inf = led.status("alpha")["envelopes"]["inference"]
     assert inf["incurred_usd"] == pytest.approx(10.0)
     assert inf["unreported_incurred_estimate_usd"] == pytest.approx(6.0)
+
+
+# 16 boto3 Cost Explorer path (in-cloud reconciler)
+class FakeCeClient:
+    """Minimal boto3 `ce` client: pages keyed by NextPageToken, optional end-date rejection."""
+
+    def __init__(self, pages, reject_end=None):
+        self.pages, self.reject_end, self.requests = pages, reject_end, []
+
+    def get_cost_and_usage(self, **req):
+        self.requests.append(copy.deepcopy(req))
+        if self.reject_end and req["TimePeriod"]["End"] == self.reject_end:
+            err = RuntimeError("end date in the future")
+            err.response = {"Error": {"Code": "ValidationException"}}
+            raise err
+        return copy.deepcopy(self.pages[req.get("NextPageToken")])
+
+
+CE_PAGES = {
+    None: {
+        "ResultsByTime": [
+            {"TimePeriod": {"Start": "2026-01-01", "End": "2026-02-01"},
+             "Groups": [{"Keys": ["Amazon Simple Storage Service", "NoInstanceType"],
+                         "Metrics": {"UnblendedCost": {"Amount": "40.0"}}}]},
+            {"TimePeriod": {"Start": "2026-03-01", "End": "2026-03-11"},
+             "Groups": [{"Keys": ["Amazon Elastic Compute Cloud - Compute", "g6e.2xlarge"],
+                         "Metrics": {"UnblendedCost": {"Amount": "25.5"}}}]},
+        ],
+        "NextPageToken": "p2",
+    },
+    "p2": {
+        "ResultsByTime": [
+            {"TimePeriod": {"Start": "2026-03-01", "End": "2026-03-11"},
+             "Groups": [{"Keys": ["Amazon Bedrock", "NoInstanceType"],
+                         "Metrics": {"UnblendedCost": {"Amount": "4.5"}}},
+                        {"Keys": ["Amazon Simple Storage Service", "NoInstanceType"],
+                         "Metrics": {"UnblendedCost": {"Amount": "3.25"}}}]},
+        ],
+    },
+}
+
+
+def test_ce_request_matches_cli_args():
+    req = aws_billing.ce_request("2026-01-01", "2026-03-11", gross=True,
+                                 group_by=("SERVICE", "INSTANCE_TYPE"), next_page_token="t")
+    assert req["Filter"] == aws_billing.GROSS_FILTER
+    assert req["GroupBy"] == [{"Type": "DIMENSION", "Key": "SERVICE"},
+                              {"Type": "DIMENSION", "Key": "INSTANCE_TYPE"}]
+    assert req["NextPageToken"] == "t" and req["Metrics"] == ["UnblendedCost"]
+    net = aws_billing.ce_request("2026-01-01", "2026-03-11", gross=False)
+    assert "Filter" not in net and "GroupBy" not in net and "NextPageToken" not in net
+
+    seen = []
+
+    def fake_run_aws(profile, args, region=None, **kw):
+        seen.append((profile, region, args))
+        return {"ResultsByTime": []}
+
+    import financial_authority.aws_billing as ab
+    orig = ab.run_aws
+    ab.run_aws = fake_run_aws
+    try:
+        aws_billing.cli_ce_query("prof")(**req)
+    finally:
+        ab.run_aws = orig
+    prof, region, args = seen[0]
+    assert (prof, region) == ("prof", "us-east-1")
+    assert args == aws_billing.ce_args("2026-01-01", "2026-03-11", True,
+                                       ["SERVICE", "INSTANCE_TYPE"], "MONTHLY", "t")
+
+
+def test_boto3_backfill_paginates_classifies_and_falls_back_on_end_date():
+    p = overlay_policy()
+    p["classification_rules"] = [
+        {"match": "Amazon Bedrock", "category": "inference", "sub_kind": "bedrock"},
+        {"match": "Amazon Simple Storage Service", "category": "other_services"},
+    ]
+    today = T0.date()
+    client = FakeCeClient(CE_PAGES, reject_end=(today + timedelta(days=1)).isoformat())
+    out = aws_billing.backfill_periods(None, today, p, ce_query=aws_billing.boto3_ce_query(client=client))
+    # first request rejected for tomorrow's exclusive end, retried with today, then paginated
+    ends = [r["TimePeriod"]["End"] for r in client.requests]
+    assert ends == ["2026-03-11", "2026-03-10", "2026-03-10"]
+    assert client.requests[2]["NextPageToken"] == "p2"
+    assert all(r["Filter"] == aws_billing.GROSS_FILTER for r in client.requests)
+    mtd = out["mtd"]
+    assert mtd["gpu_usd"] == pytest.approx(25.5) and mtd["bedrock_usd"] == pytest.approx(4.5)
+    assert mtd["inference_usd"] == pytest.approx(30.0)
+    assert mtd["other_services_usd"] == pytest.approx(3.25)
+    assert out["prior_ytd_usd"] == pytest.approx(40.0)
+    assert out["ytd_total_usd"] == pytest.approx(73.25)
+
+
+def test_boto3_query_errors_surface_as_aws_cli_error():
+    class Broken:
+        def get_cost_and_usage(self, **req):
+            err = RuntimeError("denied")
+            err.response = {"Error": {"Code": "AccessDeniedException"}}
+            raise err
+
+    with pytest.raises(spot.AwsCliError, match="AccessDeniedException"):
+        aws_billing.backfill_periods(None, T0.date(), overlay_policy(),
+                                     ce_query=aws_billing.boto3_ce_query(client=Broken()))
+    with pytest.raises(ValueError):
+        aws_billing.backfill_periods(None, T0.date(), overlay_policy())
+
+
+def test_reconcile_with_ce_query_writes_dynamo_counters_without_profile():
+    p = overlay_policy()
+    p["classification_rules"] = [{"match": "Amazon Bedrock", "category": "inference", "sub_kind": "bedrock"}]
+    p["accounts"]["beta"].pop("aws_profile")
+    db = FakeDynamo()
+    led = DynamoLedger(p, client=db, clock=lambda: T0)
+    with pytest.raises(ValueError):
+        aws_billing.reconcile_account_from_aws(led, "beta", observed_at=T0)
+    summary = aws_billing.reconcile_account_from_aws(
+        led, "beta", observed_at=T0, ce_query=aws_billing.boto3_ce_query(client=FakeCeClient(CE_PAGES)))
+    assert summary["mtd"]["total_usd"] == pytest.approx(33.25)
+
+    def counter(pk):
+        return int(db.items[(pk, "counter")]["actual_exposure"]["N"])
+
+    assert counter("beta#2026-03#inference") == 30_000_000
+    assert counter("beta#2026-03#other_services") == 3_250_000
+    assert counter("beta#2026-03#monthly_total") == 33_250_000
+    assert counter("beta#2026#annual_total") == 73_250_000
+    meta = db.items[("meta#reconciled#beta", "meta")]
+    assert meta["policy_hash"]["S"] == pol.policy_hash(p)
+    assert meta["reconciled_at"]["S"].startswith("2026-03-10T12:00:00")
+    assert led.freshness("beta")["fresh"]
+
+
+def test_assume_role_session_passes_external_id(monkeypatch):
+    import types
+
+    calls = {}
+
+    class FakeSession:
+        def __init__(self, **creds):
+            calls.setdefault("sessions", []).append(creds)
+
+        def client(self, name, **kw):
+            assert name == "sts"
+
+            class Sts:
+                def assume_role(self, **params):
+                    calls["assume"] = params
+                    return {"Credentials": {"AccessKeyId": "AKIA", "SecretAccessKey": "s",
+                                            "SessionToken": "t"}}
+            return Sts()
+
+    fake = types.ModuleType("boto3")
+    fake.session = types.SimpleNamespace(Session=FakeSession)
+    monkeypatch.setitem(sys.modules, "boto3", fake)
+    aws_billing.assume_role_session("arn:aws:iam::210987654321:role/controller",
+                                    external_id="ext-1", session_name="s1")
+    assert calls["assume"] == {"RoleArn": "arn:aws:iam::210987654321:role/controller",
+                               "RoleSessionName": "s1", "DurationSeconds": 900, "ExternalId": "ext-1"}
+    assert calls["sessions"][-1] == {"aws_access_key_id": "AKIA", "aws_secret_access_key": "s",
+                                     "aws_session_token": "t"}

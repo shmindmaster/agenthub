@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import re
 from datetime import date, datetime, timedelta, timezone
-from typing import Any
+from typing import Any, Callable
 
 from . import policy as pol
 from .ledger import Ledger, to_micro, usd
@@ -66,6 +66,100 @@ def ce_args(
     return args
 
 
+# A Cost Explorer query takes GetCostAndUsage keyword arguments (the boto3 / API
+# shape) and returns the response dict. The workstation uses the AWS CLI with a
+# named profile; in-cloud callers (Lambda) use boto3 with role credentials.
+CeQuery = Callable[..., dict[str, Any]]
+
+
+def ce_request(
+    start: str,
+    end: str,
+    gross: bool = True,
+    group_by: str | list[str] | tuple[str, ...] | None = None,
+    granularity: str = "MONTHLY",
+    next_page_token: str | None = None,
+) -> dict[str, Any]:
+    """GetCostAndUsage keyword arguments equivalent to `ce_args`."""
+    req: dict[str, Any] = {
+        "TimePeriod": {"Start": start, "End": end},
+        "Granularity": granularity,
+        "Metrics": ["UnblendedCost"],
+    }
+    if gross:
+        req["Filter"] = GROSS_FILTER
+    if group_by:
+        dims = [group_by] if isinstance(group_by, str) else list(group_by)
+        req["GroupBy"] = [{"Type": "DIMENSION", "Key": d} for d in dims]
+    if next_page_token:
+        req["NextPageToken"] = next_page_token
+    return req
+
+
+def cli_ce_query(profile: str, **kw) -> CeQuery:
+    """Cost Explorer through the AWS CLI with a named profile (workstation path)."""
+
+    def query(**req: Any) -> dict[str, Any]:
+        group_by = [g["Key"] for g in req.get("GroupBy", [])] or None
+        args = ce_args(
+            req["TimePeriod"]["Start"],
+            req["TimePeriod"]["End"],
+            gross="Filter" in req,
+            group_by=group_by,
+            granularity=req.get("Granularity", "MONTHLY"),
+            next_page_token=req.get("NextPageToken"),
+        )
+        return run_aws(profile, args, "us-east-1", **kw)
+
+    return query
+
+
+def boto3_ce_query(client: Any = None, session: Any = None) -> CeQuery:
+    """Cost Explorer through boto3 (Lambda path). Errors surface as AwsCliError so
+    callers share one failure type with the CLI path."""
+    if client is None:
+        if session is None:
+            import boto3  # lazy: optional dependency
+
+            session = boto3.session.Session()
+        client = session.client("ce", region_name="us-east-1")
+
+    def query(**req: Any) -> dict[str, Any]:
+        try:
+            return client.get_cost_and_usage(**req)
+        except Exception as exc:  # botocore ClientError / BotoCoreError
+            code = getattr(exc, "response", {}).get("Error", {}).get("Code", type(exc).__name__)
+            raise AwsCliError(f"ce get-cost-and-usage failed: {code}", 1, str(exc)[-500:]) from exc
+
+    return query
+
+
+def assume_role_session(
+    role_arn: str,
+    session_name: str = "agenthub-finance-reconciler",
+    external_id: str | None = None,
+    base_session: Any = None,
+    duration_seconds: int = 900,
+) -> Any:
+    """boto3 Session with temporary credentials from STS AssumeRole."""
+    import boto3  # lazy: optional dependency
+
+    base = base_session or boto3.session.Session()
+    params: dict[str, Any] = {
+        "RoleArn": role_arn,
+        "RoleSessionName": session_name,
+        "DurationSeconds": duration_seconds,
+    }
+    if external_id:
+        params["ExternalId"] = external_id
+    creds = base.client("sts").assume_role(**params)["Credentials"]
+    return boto3.session.Session(
+        aws_access_key_id=creds["AccessKeyId"],
+        aws_secret_access_key=creds["SecretAccessKey"],
+        aws_session_token=creds["SessionToken"],
+    )
+
+
 def total_cost(response: dict[str, Any]) -> float:
     """Sum UnblendedCost over all result periods and groups."""
     total = 0.0
@@ -103,14 +197,24 @@ def _empty_bucket() -> dict[str, float]:
     return {"inference_usd": 0.0, "gpu_usd": 0.0, "bedrock_usd": 0.0, "other_services_usd": 0.0}
 
 
-def backfill_periods(profile: str, today: date, policy: dict[str, Any], **kw) -> dict[str, Any]:
+def backfill_periods(
+    profile: str | None,
+    today: date,
+    policy: dict[str, Any],
+    ce_query: CeQuery | None = None,
+    **kw,
+) -> dict[str, Any]:
     """Fetch YTD monthly Cost Explorer spend grouped by SERVICE + INSTANCE_TYPE.
 
     Splits GPU EC2 / SageMaker / Bedrock into `inference` (with `gpu` vs `bedrock`
     breakdown) and non-GPU EC2 / ordinary AWS services into `other_services` across
     both current MTD and prior YTD months so monthly and annual ceilings reflect
-    real incurred spend.
+    real incurred spend. `ce_query` overrides the default CLI-with-profile query.
     """
+    if ce_query is None:
+        if not profile:
+            raise ValueError("backfill_periods needs an aws profile or a ce_query")
+        ce_query = cli_ce_query(profile, **kw)
     gross = policy.get("cost_basis") != "net_after_credits"
     current_month = today.strftime("%Y-%m")
     start = year_start(today)
@@ -123,18 +227,15 @@ def backfill_periods(profile: str, today: date, policy: dict[str, Any], **kw) ->
 
     while True:
         try:
-            resp = run_aws(
-                profile,
-                ce_args(
+            resp = ce_query(
+                **ce_request(
                     start,
                     query_end,
                     gross=gross,
                     group_by=("SERVICE", "INSTANCE_TYPE"),
                     granularity="MONTHLY",
                     next_page_token=token,
-                ),
-                "us-east-1",
-                **kw,
+                )
             )
         except AwsCliError:
             # Fallback if a mock or clock rejects tomorrow's exclusive end date.
@@ -209,12 +310,16 @@ def reconcile_account_from_aws(
     today: date | None = None,
     observed_at: datetime | str | None = None,
     ce_lag_hours: float | None = None,
+    ce_query: CeQuery | None = None,
     **kw,
 ) -> dict[str, Any]:
-    """Backfill MTD and prior YTD Cost Explorer actuals into the ledger for one account."""
+    """Backfill MTD and prior YTD Cost Explorer actuals into the ledger for one account.
+
+    Without `ce_query` the account's `aws_profile` is used through the AWS CLI.
+    """
     acct_cfg = ledger.policy["accounts"][account]
     prof = acct_cfg.get("aws_profile")
-    if not prof:
+    if ce_query is None and not prof:
         raise ValueError(f"account {account!r} has no aws_profile configured")
     obs = observed_at or ledger.now()
     obs_dt = datetime.fromisoformat(obs.replace("Z", "+00:00")) if isinstance(obs, str) else obs
@@ -226,7 +331,7 @@ def reconcile_account_from_aws(
         else float(ce_lag_hours)
     )
     supersede_before = obs_utc - timedelta(hours=lag_hours)
-    summary = backfill_periods(prof, day, ledger.policy, **kw)
+    summary = backfill_periods(prof, day, ledger.policy, ce_query=ce_query, **kw)
     if hasattr(ledger, "backfill_from_counters"):
         mtd = summary["mtd"]
         ledger.backfill_from_counters(
