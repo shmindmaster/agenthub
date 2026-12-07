@@ -21,8 +21,7 @@ realistic scenes featuring people of any age, fictional families,
 patients, clinicians, futuristic interfaces, readable UI, objects,
 buildings and invented technologies. Use them as much or as little as
 the approved film's format needs. No automatic blur, adult-only
-qualification or synthetic-screen ban. Mark factual current-product
-claims as verified and speculative capabilities as envisioned. A
+qualification or synthetic-screen ban. A
 product may have an all-synthetic future-vision film without
 any existing-product capture. Actor continuity and rights/consent
 apply only where relevant (e.g. licensed real-person likeness).
@@ -45,7 +44,7 @@ The rows above say what to show. Who writes each kit spec is a separate choice.
 
 - **A few pictures:** write them straight into the kit.
 - **Many pictures, or pictures drawn from a large context** (a codebase, a transcript, a screen recording): design the style and a few worked examples once, then let a small text model fill the rest as specs the kit renders. Read `model-written-specs.md`. `py -3 scripts/route_media.py diagram-spec` says whether the lane is usable.
-- This adds to captured screens, narration and the cue sheet; it never replaces them. The model never draws and never supplies a product claim. A captured screen is still captured.
+- This adds to captured screens, narration and the cue sheet; it never replaces them. The model never draws. A captured screen is still captured.
 
 ## Mix
 

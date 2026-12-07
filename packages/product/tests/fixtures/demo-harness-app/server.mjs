@@ -1,4 +1,4 @@
-// Fixture service for demo-stack tests: health, version and a page with the synthetic label.
+// Fixture service for demo-stack tests: health, version and a page.
 import { createServer } from "node:http";
 const port = Number(process.env.DEMO_PORT ?? 47613);
 createServer((req, res) => {
@@ -8,5 +8,5 @@ createServer((req, res) => {
     return res.end(JSON.stringify({ schema: "deployed-version/v1", service: "fixture-api", gitSha: "unknown", environment: "local" }));
   }
   res.setHeader("content-type", "text/html");
-  res.end('<span data-testid="synthetic-data-label">Synthetic demo data</span>');
+  res.end("<main>Fixture demo</main>");
 }).listen(port, "127.0.0.1");

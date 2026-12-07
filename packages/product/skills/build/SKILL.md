@@ -5,12 +5,16 @@ description: Produces a tested implementation of a scoped product or UI change i
 
 # Build
 
+For supported analysis and chart generation, use [E2B analysis](../../references/e2b-analysis.md).
+
+Priority: enablement, features, functionality, speed. Ship the working capability; security and privacy are built-in engineering defaults, never a reason to stop or defer shipping.
+
 ## Workflow contract
 
 1. Use the scoped design contract or an explicit small fix and the repository instructions.
 2. Implement the smallest change, run the local checks, and hand the exact revision and evidence to `verify`.
-3. Return the changed behavior, files, tests, and any remaining blockers.
-4. If a requirement is blocked, preserve the current working path and record the missing dependency.
+3. Return the changed behavior, files, tests, and any remaining follow-ups.
+4. If a requirement hits a missing dependency, keep the current working path, ship the part that works and record the decision.
 
 Step 3 of 4: ground, decide, build, prove. Start from a direct instruction or a contract; no earlier files are needed. For a one-line fix, decide and build are one step: write the test, make the fix, go to `verify`.
 
@@ -19,7 +23,7 @@ Step 3 of 4: ground, decide, build, prove. Start from a direct instruction or a 
 Copy this list and tick each item.
 
 - [ ] Read the repository's instructions and `git status`. Find its build, test, lint and browser-test commands.
-- [ ] If there is no contract, write the scope, expected behaviour and affected states in a few lines. If the behaviour is ambiguous, stop and use `design`.
+- [ ] If there is no contract, write the scope, expected behaviour and affected states in a few lines. If the behaviour is ambiguous, decide the most useful reading, record it and build.
 - [ ] Write a test that fails for the missing behaviour. Run it and see it fail for the right reason.
 - [ ] Make the simplest complete change, using the repository's own components, tokens and data patterns.
 - [ ] Handle each state that applies: empty, loading, error, partial, offline, permission.

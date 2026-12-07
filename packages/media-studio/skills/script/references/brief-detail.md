@@ -19,7 +19,7 @@ Films shipped as words presented well: clean cards, correct facts, nothing to lo
 
 ```text
 - [ ] 1. Triage: what is it, who watches, where does it go, how long
-- [ ] 2. Look before asking: sources, past jobs, library, registry/product-video-delivery.json
+- [ ] 2. Look before asking: sources, past jobs, library, registry/product-video-delivery.json, and privacy/product-video-delivery.json when AGENTHUB_OVERLAY is set
 - [ ] 3. Echo the ask back in about 200 words, including what the viewer will see
 - [ ] 4. Ask one question at a time, only what you cannot find out
 - [ ] 5. Offer two or three approaches with a recommendation (form, picture style, cost)

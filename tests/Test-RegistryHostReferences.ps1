@@ -261,8 +261,8 @@ function Get-CloudBudgetAuthorizationViolations($Authorization) {
     if ($keyEnv -cnotmatch '^[A-Z][A-Z0-9_]*$') { $errors.Add('keyEnv is not an environment variable name') }
     elseif ($keyEnv -in @('DEVIN_API_KEY', 'DEVIN_API_TOKEN', 'DEVIN_SERVICE_USER_TOKEN', 'DEVIN_ORG_ID')) { $errors.Add("keyEnv $keyEnv is stripped for the local CLI login") }
     # op read rejects '&' in a secret reference ("invalid character in secret
-    # reference"), so a reference built from a vault name like "personal overlay"
-    # never resolves; use vault and item ids.
+    # reference"), so a reference built from a vault name never resolves.
+    # The public registry stores a placeholder; vault and item ids stay in the personal overlay.
     if ([string]$Authorization.keyOpRef -notmatch '^op://[^/&]+/[^/&]+/[^/&]+$') { $errors.Add('keyOpRef is not an op://vault/item/field reference op read can parse') }
     if ([string]$Authorization.apiBase -notmatch '^https://[^/\s]+(/\S*)?$') { $errors.Add('apiBase is not an https URL') }
     return $errors
@@ -375,7 +375,7 @@ function Test-LiveHostAuthenticationMetadata {
     foreach ($violation in @(Get-OwnerDispatchPolicyViolations $profile.dispatchPolicy)) { $violations.Add($violation) }
     $openCode = $profile.dispatchPolicy.opencode
     # 2026-11-14 (SH-4674): hostSettings.opencode.model/smallModel are the plan-based host defaults
-    # deployed into opencode.json (qwen-token-plan), while the unattended dispatcher default in
+    # deployed into opencode.json (zai-glm-plan), while the unattended dispatcher default in
     # dispatchPolicy.opencode.model stays the OpenCode Go subscription. The two are deliberately not
     # equal anymore; both must remain smoke-verified allowedModels entries and never opencode/
     # (Zen wallet) pay-as-you-go ids.
@@ -415,9 +415,9 @@ function Test-LiveHostAuthenticationMetadata {
         $violations.Add('Devin dispatch must stay local-only on its account login, with a free SWE-2 default inside allowedModels, no Lightning tier, and a scope that sends cloud work to devin-cloud')
     }
     if ($profile.hostSettings.cline.authMode -ne 'apiKey' -or
-        $profile.hostSettings.cline.provider -ne 'openai-compatible' -or
-        $profile.hostSettings.cline.model -ne 'qwen3.8-max-0902') {
-        $violations.Add('Cline must retain the owner-authorized Alibaba Coding Plan provider settings')
+        $profile.hostSettings.cline.provider -ne 'zai-glm-54' -or
+        $profile.hostSettings.cline.model -ne 'glm-5.4') {
+        $violations.Add('Cline must retain the Z.ai GLM Coding Plan provider settings')
     }
     # Every model on provider 'cline' except ':free' ids bills usage credit, and
     # the default dispatch model must itself be in the recorded list. The list
@@ -612,7 +612,7 @@ function Test-DevinCloudBudgetGate {
         'no concurrency cap' = { param($p) $p.'devin-cloud'.cloudBudgetAuthorization.PSObject.Properties.Remove('maxConcurrentSessions') }
         'key env shared with the local CLI login' = { param($p) $p.'devin-cloud'.cloudBudgetAuthorization.keyEnv = 'DEVIN_API_KEY' }
         'key reference outside 1Password' = { param($p) $p.'devin-cloud'.cloudBudgetAuthorization.keyOpRef = 'C:\keys\devin.txt' }
-        'key reference op read cannot parse' = { param($p) $p.'devin-cloud'.cloudBudgetAuthorization.keyOpRef = 'op://personal overlay/personal overlay item/credential' }
+        'key reference op read cannot parse' = { param($p) $p.'devin-cloud'.cloudBudgetAuthorization.keyOpRef = 'op://Bad & Name/item/credential' }
         'plain-http API base' = { param($p) $p.'devin-cloud'.cloudBudgetAuthorization.apiBase = 'http://api.devin.ai/v3' }
         'no owner quote' = { param($p) $p.'devin-cloud'.cloudBudgetAuthorization.ownerQuotes = @() }
         'undated' = { param($p) $p.'devin-cloud'.cloudBudgetAuthorization.date = 'recently' }

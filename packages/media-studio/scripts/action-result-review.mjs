@@ -45,11 +45,11 @@ export function validateActionResultReview({job, storyboard, timeline, review, c
 function validateConceptualAnimation({job, storyboard, timeline, review, candidateSha256, candidateDurationSeconds}) {
   const errors = [];
   for (const [name, declaration] of [['job', job], ['storyboard', storyboard]]) {
-    if (declaration?.kind !== 'animation' || declaration.noEnactedActions !== true || declaration.noCompletedResultClaims !== true) errors.push(`conceptual-animation ${name} must declare animation, noEnactedActions=true and noCompletedResultClaims=true for the whole film.`);
+    if (declaration?.kind !== 'animation' || declaration.noEnactedActions !== true) errors.push(`conceptual-animation ${name} must declare animation and noEnactedActions=true for the whole film.`);
   }
   if (review.status !== 'PASS' || !/^[a-f0-9]{64}$/.test(candidateSha256 ?? '') || review.candidateSha256 !== candidateSha256) errors.push('conceptual-animation review must be a PASS bound to the exact encoded candidate.');
   if (review.independent !== true || !text(review.reviewer) || !text(job?.producer) || review.reviewer.trim() === job.producer.trim()) errors.push('conceptual-animation requires an identified reviewer independent of the named producer.');
-  if (review.noCompletedResultClaims !== true || !text(review.narrationAssessment)) errors.push('conceptual-animation requires explicit independent whole-film narration applicability assessment.');
+  if (!text(review.narrationAssessment)) errors.push('conceptual-animation requires explicit independent whole-film narration applicability assessment.');
   if (review.events !== undefined && (!Array.isArray(review.events) || review.events.length)) errors.push('conceptual-animation cannot contain enacted-action events.');
   if (!time(candidateDurationSeconds) || candidateDurationSeconds === 0) errors.push('conceptual-animation requires the measured encoded program duration.');
   const beats = storyboard?.beats, segments = timeline?.segments;

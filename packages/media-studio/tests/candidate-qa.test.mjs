@@ -188,7 +188,7 @@ test('forced clock fails wrong candidate/script, nonfinite, malformed, missing a
 
 const spec = { product: 'Synthetic Fixture', labels: 'SYNTHETIC DEMO · NO PHI', beats: [], cta: {} };
 const frames = (c, times) => times.map((t, i) => ({ label: `F${i}`, t, dataUrl: 'data:image/jpeg;base64,AAAA' }));
-const verdict = (fs) => JSON.stringify({ frames: fs.map((f) => ({ label: f.label, issues: [] })), overall: { labelPresentWhereRequired: true, summary: 'reviewed' } });
+const verdict = (fs) => JSON.stringify({ frames: fs.map((f) => ({ label: f.label, issues: [] })), overall: { summary: 'reviewed' } });
 test('local vision is the default, costs zero and never silently falls back to paid', async () => {
   let paid = 0;
   const ledger = { check() { throw new Error('local must not charge'); }, charge() { throw new Error('local must not charge'); } };

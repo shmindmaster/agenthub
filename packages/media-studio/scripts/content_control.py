@@ -5,7 +5,7 @@ import json
 import pathlib
 import sys
 
-from content_runtime import ADVISORY_GATES, Ledger
+from content_runtime import ABANDON_MIN_AGE_SECONDS, ADVISORY_GATES, Ledger
 
 
 def accept_manifest(ledger, namespace, key, manifest):
@@ -42,8 +42,31 @@ def main(argv=None):
     release = sub.add_parser("release-prepared", help="Release only an expired reservation that never submitted")
     release.add_argument("--namespace", required=True)
     release.add_argument("--cache-key", required=True)
+    listing = sub.add_parser("list-unknown", help="Read-only: list unresolved rows eligible to abandon")
+    listing.add_argument("--root", type=pathlib.Path, help="Ledger directory; default is the primary ledger")
+    abandon = sub.add_parser("abandon-unknown", help="Write off exact unknown rows as spent so the text may be bought again")
+    abandon.add_argument("--root", type=pathlib.Path, help="Ledger directory; default is the primary ledger")
+    abandon.add_argument("--request", action="append", required=True, metavar="NAMESPACE:KEY",
+                         help="Exact row id from list-unknown; repeat per row. No wildcards or all")
+    abandon.add_argument("--acknowledge-reserved-usd-micros", required=True, type=int,
+                         help="Total reserved amount being written off (1 USD = 1000000); must equal the rows' sum")
+    abandon.add_argument("--reason", required=True)
+    abandon.add_argument("--min-age-seconds", type=int, default=ABANDON_MIN_AGE_SECONDS)
+    abandon.add_argument("--dry-run", action="store_true", help="Print what would change; write nothing")
     args = parser.parse_args(argv)
     try:
+        if args.command in ("list-unknown", "abandon-unknown"):
+            if args.root is not None and not (args.root / "ledger.sqlite3").is_file():
+                raise RuntimeError("No existing ledger at --root; never start a fresh ledger")
+            ledger = Ledger(args.root)
+            if args.command == "list-unknown":
+                print(json.dumps({"unknown": ledger.list_unknown()}))
+                return 0
+            pairs = [tuple(item.split(":", 1)) for item in args.request]
+            result = ledger.abandon_unknown(pairs, args.acknowledge_reserved_usd_micros, args.reason,
+                                            args.min_age_seconds, args.dry_run)
+            print(json.dumps({**result, "status": ledger.status()}))
+            return 0
         ledger = Ledger()
         if args.command == "configure":
             ledger.configure(args.bucket, args.ceiling)

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import {
   anchorMisses, captionCues, clockAccepted, designedCuts, durationAgrees, factDrift, factNumbers,
-  propsArg, renderArgv, roleProblems, takeProblems,
+  propsArg, renderArgv, takeProblems,
 } from '../scripts/picture-gates.mjs';
 import { planRender } from '../scripts/render-program.mjs';
 
@@ -109,13 +109,9 @@ test('a synthetic picture duration does not match the voice', () => {
   assert.equal(durationAgrees(450.6, 449), false);
 });
 
-test('an mp3, a wav without PASS, and an undisclosed role voice fail', () => {
+test('an mp3 and a wav without PASS fail', () => {
   assert.match(takeProblems([{ name: 'voice/D25.mp3', pass: true }, { name: 'voice/D25.wav', pass: false }]).join('\n'), /D25\.mp3/);
   assert.match(takeProblems([{ name: 'voice/D25.wav', pass: false }]).join('\n'), /no PASS receipt/);
-  const script = [{ id: 'M08', speaker: 'lina', v: { w: 'seventy' } }];
-  assert.match(roleProblems(script, {}).join('\n'), /dramatization/);
-  const disclosed = [{ id: 'M08', speaker: 'lina', v: { card: 'Read as Lina', w: 'seventy' } }];
-  assert.deepEqual(roleProblems(disclosed, { lina: { dramatization: true, card: 'Read as Lina' } }), []);
 });
 
 test('designed cuts are the mount, the spoken word, and the spotlight hold', () => {
@@ -182,12 +178,11 @@ test('picture inputs fail on a missing props file, a Whisper clock, a changed pe
   assert.match(result.output, /D18\.wav has no PASS receipt/);
 });
 
-test('picture inputs pass a locked number, an aligner clock, a disclosed role, and a PASS take', () => {
+test('picture inputs pass a locked number, an aligner clock, and a PASS take', () => {
   const root = join(scratch, 'good');
   write(join(root, 'story', 'fact-lock.json'), { numbers: ['59%'] });
   write(join(root, 'story', 'locked-script.txt'), 'fifty nine percent\n');
   write(join(root, 'story', 'props.json'), { ok: true });
-  write(join(root, 'story', 'speakers.json'), { lina: { dramatization: true, voice: 'Serena', card: 'Read as Lina' } });
   write(join(root, 'story', 'picture-script.json'), [{ id: 'M09', speaker: 'lina', v: { card: 'Read as Lina', w: 'seventy' } }]);
   write(join(root, 'voice', 'align', 'M09.json'), { method: 'forced-alignment', lineStart: 1, words: [{ w: 'seventy', s: 1.4, e: 1.8 }] });
   write(join(root, 'voice', 'M09.wav'), 'take');

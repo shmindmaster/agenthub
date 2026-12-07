@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:4b8d891441da04538b426a384b884e778c1d8e10bf2a6cef888fb580304a9480",
+  "claims": [
+    {
+      "id": "claim_e2489128b25f496db023e3dfab500357",
+      "statement": "AgentHub maps canonical policy, skills, plugins, MCP entries and subagents to documented host formats, skipping locations without documented support.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L69-L81",
+          "version": "repo-lines-v1:sha256:bc2e45c7da1d89919fdd9ad5982e6f29508241edeadd06de1fa5e0286026f5c4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNlNDEyNDNiYWNhMWVkMGU0NDc0NzVjZDcyMjY2NzU4Mzk1MjcyZDNlZmVlZjk2NzFlMzkyZDQ0YzU1MGM0YmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkyYWY3ODA3ZDA0YTgwNDMyNGJlZDY1NTBkOWEyMjFmMDU2NzY1ZmIwZWY5ZDMwNjEyZTkyZjJjZmM5MjJiYTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc3YzQxMDdkYmZiZDM1NWEzOWM4MjJhMDA0NTI1OTA1MTBjM2FmMTFiYjU3ODYyNTk1Zjg5ODcwY2U5NDMxZTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjViMGIyNzcwNjAzM2IxMjNjN2VhZTk5ODg4NGM4MDk4ODljNGFiMGJiYmI0N2I2MWQ1OWY4NTdlYjRlMDcyNmQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_842ea0bdfd054d919f21521f6b2c6f63",
+      "statement": "Unmanaged host instruction files are left alone and MCP registry entries reference environment variables or OAuth instead of secret values.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L85-L95",
+          "version": "repo-lines-v1:sha256:e6fa7d962c618c7631dd49d1dd97bfa729ccf1c077894846e451bada1b6f6da4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM0YTVkNjc5MGZmMDc0YjY1Zjg1OGZjMzI1MzA5NjNhMDRjYzVkNjhhMTQwNjM3YTQwNTc4NWI5YTk0OGI4N2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZjMzFkNzgyNjMxZGRjOTE5NTQ2MDhlYjBhZGMwODBlOGNhM2ZmYjkzNzE0MzY2M2MzYzk5MjlmZjM4YWRiZTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjViMGIyNzcwNjAzM2IxMjNjN2VhZTk5ODg4NGM4MDk4ODljNGFiMGJiYmI0N2I2MWQ1OWY4NTdlYjRlMDcyNmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIzMmZmMTE2MmExN2YzZWVkYmNlZDI5MmUxMWQyNTRiYWFmNzc4ZDE3MDY5NjZmYWU0ZmQwYzZhNTdlOTYxYzMifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-03T14:33:59.320Z"
+  }
+}

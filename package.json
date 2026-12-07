@@ -1,6 +1,6 @@
 {
-  "name": "@shmindmaster/agenthub",
-  "version": "0.1.0",
+  "name": "agenthub",
+  "version": "0.1.1",
   "description": "See every MCP server, skill and instruction file your coding agents load, and what's broken. Read-only doctor plus a sync engine for Claude Code, Codex, Cursor, Copilot CLI and more.",
   "license": "Apache-2.0",
   "author": "Sarosh Hussain (https://saroshhussain.com)",

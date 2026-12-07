@@ -15,14 +15,6 @@
     },
     "visual_mode": {
       "type": "string"
-    },
-    "truth": {
-      "type": "string",
-      "enum": [
-        "FACT",
-        "DRAMATIZED",
-        "COMPOSITE"
-      ]
     }
   }
 }

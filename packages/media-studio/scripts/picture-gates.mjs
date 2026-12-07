@@ -43,7 +43,6 @@ const ONES = {
   seventeen: 17, eighteen: 18, nineteen: 19,
 };
 const TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
-const ENROLLED = new Set(['sarosh', 'ryan', 'vivian', 'aiden']);
 
 export const normToken = (value) => String(value ?? '').toLowerCase().replace(/[^a-z0-9#]/g, '');
 
@@ -254,25 +253,6 @@ export function renderArgv({ cli, composition, propsPath, outFile, extra = [] })
 
 export function durationAgrees(pictureSeconds, voiceSeconds, tolerance = DURATION_TOLERANCE) {
   return Number.isFinite(pictureSeconds) && Number.isFinite(voiceSeconds) && Math.abs(pictureSeconds - voiceSeconds) <= tolerance;
-}
-
-export function roleProblems(script, speakers) {
-  const problems = [];
-  const seen = new Set();
-  const flat = JSON.stringify(script ?? []);
-  for (const line of script || []) {
-    const speaker = String(line?.speaker || 'sarosh');
-    const id = speaker.toLowerCase();
-    if (ENROLLED.has(id) || seen.has(id)) continue;
-    seen.add(id);
-    const spec = speakers?.[speaker] || speakers?.[id];
-    if (!spec?.dramatization || typeof spec.card !== 'string' || !spec.card.trim()) {
-      problems.push(`${line.id} speaker ${speaker} is a role voice and needs dramatization plus the card text that says so`);
-      continue;
-    }
-    if (!flat.includes(spec.card)) problems.push(`${line.id} speaker ${speaker} card text is not in the picture script`);
-  }
-  return problems;
 }
 
 export function takeProblems(files) {

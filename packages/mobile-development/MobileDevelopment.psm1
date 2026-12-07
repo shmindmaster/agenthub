@@ -100,9 +100,9 @@ function Get-AppiumMcpAuthority {
     $matches = @($mcps.mcpServers | Where-Object { [string]$_.id -eq 'appium-mobile' })
     if ($matches.Count -ne 1) { throw "Expected exactly one registry/mcps.json server with id 'appium-mobile'; found $($matches.Count)." }
     $server = $matches[0]
-    $packageArgs = @($server.args | Where-Object { [string]$_ -match '^appium-mcp@[^@]+$' })
-    if ([string]$server.command -ne 'npx' -or $packageArgs.Count -ne 1) {
-        throw "registry/mcps.json#appium-mobile must declare exactly one pinned appium-mcp@<version> argument invoked by npx."
+    $packageArgs = @($server.args | Where-Object { [string]$_ -match '^appium-mcp@[0-9]+\.[0-9]+\.[0-9]+$' })
+    if ([string]$server.command -ne 'node' -or $packageArgs.Count -ne 1) {
+        throw "registry/mcps.json#appium-mobile must declare exactly one pinned appium-mcp@<version> argument invoked by Node."
     }
     [pscustomobject]@{
         Server = $server

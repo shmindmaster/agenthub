@@ -1,8 +1,7 @@
 # Engagement formats
 
 Load for `pitch`, `proposal`, `status-update`, `kickoff`, `final-readout` or `value-review`.
-They extend [consulting communication](consulting-communication.md): same brief, same claim
-scopes, same Go/No-Go, Pink, Red and Gold stages. There is no new job system, renderer or gate.
+They extend [consulting communication](consulting-communication.md): same brief, same Go/No-Go, Pink, Red and Gold stages. There is no new job system, renderer or gate.
 Examples are fictional. Private recipients and real figures stay in the job workspace.
 
 ## Pick the profile
@@ -46,17 +45,11 @@ The opening beat must declare the first section. A later beat with no `section` 
 
 ## What each format needs
 
-- **Every format.** Answer first. One action title per scene. Every claim has a source. Write the titles first (Pink).
+- **Every format.** Answer first. One action title per scene. Write the titles first (Pink).
 - **Ceilings are advice.** The brief's `maxDurationSeconds` governs. The gate does not flag a brief above the ceiling.
   Shorten before you lengthen. The reviewer may note it at Pink.
 - **One ask.** Pitch, proposal, final readout and value review allow one beat with the `cta` or `next-step` role.
   Two asks means two videos. The ask carries the existing `nextStep` owner and date.
-- **Numbers.** The baseline and realized scenes (value review) each carry a `measured-benefit` claim, and so does the
-  cost-of-inaction scene (pitch) when it states a number, in digits or in words. It needs a source and a baseline, comparison, population, method and time window.
-  Synthetic data never proves a customer number. If you have no measurement, state the cost in plain words without a number.
-  "States a number" is a word-list heuristic: any digit, or words such as zero, two to twelve, thirteen to ninety, twice, doubled,
-  dozens, half of, a quarter of, percent. A claim in these scenes is checked for source, measurement and real data on any beat,
-  even a hook, an ask or a next step.
 - **Options (pitch, proposal).** When present: `options: [{ label, recommended }]` with two or three entries and exactly one recommended.
 - **Investment (proposal).** The scene lists `assumptions` and `exclusions`, each a list of short statements.
 - **Status.** Brief fields: `rag` (red, amber, green), `ragSince`, `statusDate`, `risks` and `decisions`.

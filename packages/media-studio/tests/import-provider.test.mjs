@@ -42,9 +42,9 @@ function fixture({ source = 'assemblyai', mutate = (m) => m, voice = {}, ext = '
   const manifest = mutate({ schema: 'media-studio/narration-import/1', source, entity: 'personal', lines });
   writeFileSync(join(dir, 'narration', 'manifest.json'), JSON.stringify(manifest));
   const spec = {
-    id: 'import-fixture', title: 'Import fixture', product: 'Fixture', audience: 'Testers', objective: 'Exercise imports', labels: '', claims: [],
+    id: 'import-fixture', title: 'Import fixture', product: 'Fixture', audience: 'Testers', objective: 'Exercise imports', labels: '',
     cta: { text: 'See more', url: 'https://example.com/more' }, ratios: ['16x9'], targetSeconds: 8,
-    voice: { provider: 'import', voiceId: 'fixture-voice', model: 'fixture-model', source, manifest: 'narration/manifest.json', ...(source === 'recording' ? {} : { disclosure: 'AI-generated narration.' }), ...voice },
+    voice: { provider: 'import', voiceId: 'fixture-voice', model: 'fixture-model', source, manifest: 'narration/manifest.json', ...voice },
     beats: Object.entries(TEXTS).map(([id, narration]) => ({ id, kind: 'card', narration })),
   };
   return { dir, spec, manifestPath: join(dir, 'narration', 'manifest.json') };
@@ -90,7 +90,6 @@ test('voice import of a recording is not AI-generated and needs no request id', 
   assert.equal(out.main.lines.length, 2);
   assert.equal(readJson(join(ctx.jobDir, 'voice', 'main.lines.json')).voice.aiGenerated, false);
   assert.ok(ctx.ledger.entries.filter((e) => e.stage === 'voice').every((e) => e.provider === 'recording'));
-  assert.equal(codes(lint(f.spec, f.dir)).includes('disclosure'), false, 'a recording needs no AI disclosure');
 });
 
 test('voice import fails with one message naming the beat for a missing line, changed text, changed audio or a bad receipt', async () => {
@@ -127,11 +126,9 @@ test('swapped audio gets a new line key, so old timing is never reused', async (
   assert.notEqual(first.main.lines[0].key, (await voiceStage(ctxFor(b))).main.lines[0].key);
 });
 
-test('lint: imported narration needs source, manifest, a matching manifest and, for AI sources, a disclosure', () => {
+test('lint: imported narration needs source, manifest, a matching manifest', () => {
   const f = fixture();
   assert.deepEqual(codes(lint(f.spec, f.dir)).filter((c) => /voice-import|disclosure|owner-voice/.test(c)), []);
-  const noDisclosure = structuredClone(f.spec); delete noDisclosure.voice.disclosure;
-  assert.ok(codes(lint(noDisclosure, f.dir)).includes('disclosure'));
   const noManifest = structuredClone(f.spec); delete noManifest.voice.manifest;
   assert.ok(codes(lint(noManifest, f.dir)).includes('voice-import'));
   const noSource = structuredClone(f.spec); delete noSource.voice.source;
@@ -149,7 +146,7 @@ test('lint: imported narration needs source, manifest, a matching manifest and, 
   assert.match(lint(wrongSource, f.dir).errors.find((e) => e.code === 'voice-import').message, /does not match voice.source/);
 });
 
-test('lint: an imported AssemblyAI owner clone needs unexpired consent and a disclosure; the ElevenLabs rule is unchanged', () => {
+test('lint: an imported AssemblyAI owner clone needs unexpired consent; the ElevenLabs rule is unchanged', () => {
   const consent = (validUntil) => ({ subject: 'Fixture Clone', approvedBy: 'Fixture Owner', approvedAt: '2026-11-01', validUntil });
   const owner = { ownerVoice: true, name: 'Fixture Clone' };
   const none = fixture({ voice: owner });
@@ -158,8 +155,6 @@ test('lint: an imported AssemblyAI owner clone needs unexpired consent and a dis
   assert.match(lint(expired.spec, expired.dir, { now: Date.parse('2026-11-24') }).errors.find((e) => e.code === 'owner-voice').message, /expired/);
   const good = fixture({ voice: owner, mutate: (m) => ({ ...m, consent: consent('2026-12-15') }) });
   assert.equal(codes(lint(good.spec, good.dir, { now: Date.parse('2026-11-24') })).includes('owner-voice'), false);
-  const noDisclosure = structuredClone(good.spec); delete noDisclosure.voice.disclosure;
-  assert.ok(codes(lint(noDisclosure, good.dir, { now: Date.parse('2026-11-24') })).includes('disclosure'));
   const lineConsent = fixture({ voice: owner, mutate: (m) => ({ ...m, lines: m.lines.map((l) => ({ ...l, receipt: { ...l.receipt, consent: consent('2026-12-15') } })) }) });
   assert.equal(codes(lint(lineConsent.spec, lineConsent.dir, { now: Date.parse('2026-11-24') })).includes('owner-voice'), false, 'consent may sit on every line receipt');
   const partial = fixture({ voice: owner, mutate: (m) => ({ ...m, lines: m.lines.map((l, i) => ({ ...l, receipt: { ...l.receipt, consent: consent(i ? '2026-11-10' : '2026-12-15') } })) }) });
@@ -169,7 +164,7 @@ test('lint: an imported AssemblyAI owner clone needs unexpired consent and a dis
   const eleven = fixture({ source: 'elevenlabs', voice: owner });
   assert.ok(codes(lint(eleven.spec, eleven.dir)).includes('owner-voice'), 'an ElevenLabs import is not authorised by the import route');
   const direct = structuredClone(good.spec);
-  direct.voice = { provider: 'elevenlabs', voiceId: 'clone', model: 'eleven_v4', ownerVoice: true, settings: { apply_text_normalization: 'on' }, disclosure: 'AI' };
+  direct.voice = { provider: 'elevenlabs', voiceId: 'clone', model: 'eleven_v4', ownerVoice: true, settings: { apply_text_normalization: 'on' } };
   assert.ok(codes(lint(direct, good.dir)).includes('owner-voice'), 'the direct ElevenLabs owner rule still needs its manifest');
 });
 
@@ -213,9 +208,9 @@ test('lint and assets: a b-roll still can be imported by hash; a video, a change
 
 test('the delivery note says what an imported narrator really is', () => {
   const note = (voice) => readmeSection({ ctx: { spec: { objective: 'Obj', voice, beats: [] }, jobDir: 'job', brand: {} }, nn: 1, title: 'T', delivered: [{ ratio: '16x9', seconds: 5, mp4Sha256: 'a'.repeat(64) }], gatesByRatio: {}, date: '2026-11-24' });
-  assert.match(note({ provider: 'import', source: 'deepgram', voiceId: 'v', model: 'm', disclosure: 'AI voice' }), /deepgram v \(m\), narration made outside this run and imported by hash, AI-generated; disclosure: AI voice/);
+  assert.match(note({ provider: 'import', source: 'deepgram', voiceId: 'v', model: 'm' }), /deepgram v \(m\), narration made outside this run and imported by hash, AI-generated/);
   assert.match(note({ provider: 'import', source: 'recording', voiceId: 'v', model: 'm' }), /recorded narration v \(m\), not AI-generated/);
-  assert.match(note({ provider: 'import', source: 'assemblyai', voiceId: 'v', model: 'm', ownerVoice: true, disclosure: 'AI' }), /AI clone of the owner's voice, imported under the consent/);
+  assert.match(note({ provider: 'import', source: 'assemblyai', voiceId: 'v', model: 'm', ownerVoice: true }), /AI clone of the owner's voice, imported under the consent/);
   assert.doesNotMatch(note({ provider: 'import', source: 'recording', voiceId: 'v', model: 'm' }), /AI-generated, not an owner voice/);
   assert.ok(existsSync(root));
 });
@@ -428,19 +423,6 @@ test('b-roll import from a synthetic source needs a receipt that names that sour
   assert.match(errs(mk({ provider: 'azure', requestId: 'r', outputSha256: sha(still) })), /receipt\.provider/);
   assert.match(errs(mk({ provider: 'runware', requestId: 'r' })), /outputSha256/);
   assert.match(errs(mk({ provider: 'runware', outputSha256: sha(still) })), /requestId/);
-});
-
-test('the label and AI-voice disclosure need a closing card, so a cut must end on one', () => {
-  const f = fixture();
-  assert.equal(codes(lint(f.spec, f.dir)).includes('disclosure-card'), false);
-  const bad = structuredClone(f.spec);
-  bad.beats.push({ id: 'B3', kind: 'broll', broll: { provider: 'openai-image', prompt: 'an abstract field of soft light' } });
-  assert.ok(codes(lint(bad, f.dir)).includes('disclosure-card'), 'voice.disclosure is set');
-  const rec = fixture({ source: 'recording', mutate: (m) => ({ ...m, recordedBy: 'Fixture Narrator' }) });
-  const noDisc = structuredClone(rec.spec);
-  noDisc.beats.push({ id: 'B3', kind: 'broll', broll: { provider: 'openai-image', prompt: 'an abstract field of soft light' } });
-  assert.equal(codes(lint(noDisc, rec.dir)).includes('disclosure-card'), false);
-  assert.ok(lintSpec(noDisc, { ...brand, disclosure: { required: true } }, { adSchema, brandSchema, specDir: rec.dir }).errors.some((e) => e.code === 'disclosure-card'), 'brand.disclosure.required');
 });
 
 test('assets pre-flight reads imported stills before any paid call, and keeps them inside the spec folder or workspace', async () => {

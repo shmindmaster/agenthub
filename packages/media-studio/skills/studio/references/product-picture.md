@@ -1,6 +1,6 @@
 # Product picture
 
-The contract for films or beats **claiming to demonstrate existing product functionality**. Apply this to verified `product-screencast` work, current-product `programForm` proof and explicitly verified screen beats. Having an existing product does not force a future-vision film, speculative UI, fictional day-in-the-life or concept documentary into this contract. Those modes can show wholly invented, photorealistic, readable synthetic interfaces with no mandatory blur. In a hybrid film, current-function proof uses real capture and proposed interactions are identified as concepts. See `creative-formats.md`.
+The contract for films or beats that **demonstrate existing product functionality**. Apply this to `product-screencast` work and current-product screen beats. Having an existing product does not force a future-vision film, speculative UI, fictional day-in-the-life or concept documentary into this contract. Those modes can show wholly invented, photorealistic, readable synthetic interfaces with no mandatory blur. See `creative-formats.md`.
 
 ## The contract
 
@@ -27,7 +27,7 @@ Parts in order: cold open, hook on the outcome (5–8 s), before-state shown (3�
 - No feature tour: one idea and one `wiifm` per segment; no `wiifm`, cut it.
 - No settings walkthrough: show a setting only when it causes a result the film shows.
 - Demo the hard case. Flash the complexity, then the clean result. For AI, show enough reasoning to earn trust, with human control beside it.
-- Seed one coherent synthetic mini-story. Verify every visible value against the truth sheet.
+- Seed one coherent synthetic mini-story. Keep every visible value consistent across the film.
 - Say the value while the screen shows the mechanism. Never narrate the click. Lead the eye before an action; name a result after it appears.
 - One persona, one problem, one outcome. 45–120 s by default, 3 minutes at most.
 
@@ -37,7 +37,7 @@ One action per beat:
 
 `start → locator → pointer lead → action → visible product response → result hold`
 
-1. Capture-plan row (`story/capture-plan.json`): `locator`, `action`, `expectedResult`, WebM `clip`, `startState`, `resultState` (they must differ), `provesClaim` (the spoken claim this take proves). Connect setup to runtime with `causalRole` (`start`, `configuration`, `action`, `system-response`, `result`) and `dependsOnSceneId`.
+1. Capture-plan row (`story/capture-plan.json`): `locator`, `action`, `expectedResult`, WebM `clip`, `startState`, `resultState` (they must differ). Connect setup to runtime with `causalRole` (`start`, `configuration`, `action`, `system-response`, `result`) and `dependsOnSceneId`.
 2. Scene: `h.*` helpers only; end every interaction beat with `h.expect(locator, 'label')`.
 3. One session: same user, workspace and data (`carryState`).
 4. Keep the states that cause the outcome: hover, menu, input, save, loading, toast. Native feedback is the proof; do not cover it with a fake cursor or title card.

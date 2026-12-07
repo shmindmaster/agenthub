@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:672c6eb6a1e3dd82630fe685d44e5f32c1fe55a97181afa99662622e5d0659dc",
+  "claims": [
+    {
+      "id": "claim_238f75f802f944cc8ce7320e0470595d",
+      "statement": "Sync is a read-only drift audit by default; apply validates before deployment.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L85-L90",
+          "version": "repo-lines-v1:sha256:b9cb5643cd198f5fc2571bcea45feb85dca33a66200046ddc6d4edb8eea0e2f4:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzRhNWQ2NzkwZmYwNzRiNjVmODU4ZmMzMjUzMDk2M2EwNGNjNWQ2OGExNDA2MzdhNDA1Nzg1YjlhOTQ4Yjg3ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjAxN2U0NDUwN2IxYjMzY2NhNmQ1NjQ2ZTQwNjAzY2YxYTA4MjcwMmQwNWVmOWZhMWJkYjUwNzVmNjI5ZTFlMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWIwYjI3NzA2MDMzYjEyM2M3ZWFlOTk4ODg0YzgwOTg4OWM0YWIwYmJiYjQ3YjYxZDU5Zjg1N2ViNGUwNzI2ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWMzZmJhY2U1MmQyMjhhZjY5YTY3ZjkyYjcwMDhkMzBhNDc2YTE4YjY1YzFmNTkwZGExNDIxNWZhYTE1NmJhNCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_a2ad25328d2a4c51982bfedbc67974e8",
+      "statement": "The sync engine derives its registry root from its script location unless an explicit root is provided.",
+      "evidence": [
+        {
+          "resource": "repo://scripts/Sync-AgentHub.ps1#L43-L55",
+          "version": "repo-lines-v1:sha256:05d3dae42965b83888a88ea292d311f7bf0fc02a2d89ae542e9858d2c7d3d1cb:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMGMyMWFlYzI4ZTY2MjBmZWMyMjQ1ODllOWEwMjQ2OTllZjNiZThlZmNhZGRhYTE2YjQzNTNiZWFiMmU1NWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ5NGViNDE1MWUxY2YxYjc0OGEwODA0OTkwNjk0MjcyZjYyNGY0NzA2ZjE4NGEyYjIzNzEzYWM4YzU5MDFjYTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjViNTI2ZWU0ZGE5YjkyOWUzMTQ4NjljODcwZTlkMTM1MmI0OGNjOTg4NGViYzAzNDFmNTM0ZTliMGEyNzczZDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMwYTRlNjA3ZTMyOGFmZWE4MzliY2VlOWQ2MDM0NjllNWU0Y2RhY2QyOTY0MmJkMTIxYzA4NjMwMDk5YTY3NjEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_44e053959dab4b6fbe36ff44bacc6c2a",
+      "statement": "Unmanaged host instruction files are left untouched, and MCP registry entries refer to environment variables or OAuth rather than secret values.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L89-L92",
+          "version": "repo-lines-v1:sha256:ecd50257b1eea1e7146f1e3dc5261629a3a428e5e2668a24f941a3e91031107b:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTYyNDAzZDVkNDAwY2UyZWQ4YTQ5ZmE1MTUyNzQyNTI1ODczMTBmODY4NjcxODJiODQ4OTYyNWMyZmZmZmQxZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGMzNTFhZWZjM2IwODAzNDEwMjliNzViNjg1YzIzM2NlNmZmMDFmYjUyMzkwZTgzMzkyMWZiOGZjYjQzYjQzMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODdjZDhlM2UzZDdkNzJhZTRiYWYwYzZlNTgyZjEwMDAwMTI0MTg3Zjc1NmEwNTMxNjZmMDEwYzQ1NDJhMzhhZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzNhZWVmOTNlYTdhYzE0YmUzZTQ1ZDcwNjViMjRmYjUwYTA1OTI2Y2FiNGJiZTk0OWU5M2U5MzI3MjEzNjYyNCJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-03T06:39:58.566Z"
+  }
+}

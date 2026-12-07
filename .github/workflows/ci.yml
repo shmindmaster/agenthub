@@ -22,6 +22,10 @@ jobs:
       docs: ${{ steps.plan.outputs.docs }}
       packages: ${{ steps.plan.outputs.packages }}
       package_matrix: ${{ steps.plan.outputs.package_matrix }}
+      hosted_packages: ${{ steps.plan.outputs.hosted_packages }}
+      e2b_package_matrix: ${{ steps.plan.outputs.e2b_package_matrix }}
+      core_matrix: ${{ steps.plan.outputs.core_matrix }}
+      docs_matrix: ${{ steps.plan.outputs.docs_matrix }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -45,6 +49,7 @@ jobs:
         env:
           CI_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           CI_HEAD_SHA: ${{ github.sha }}
+          E2B_CI_ROUTE: ${{ vars.E2B_CI_ENABLED == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
         run: node scripts/ci-plan.mjs
 
   core:
@@ -53,14 +58,7 @@ jobs:
     name: Shared contracts (${{ matrix.os }}, shard ${{ matrix.shard }})
     strategy:
       fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-        shard: [0, 1, 2, 3]
-        include:
-          - { os: windows-latest, shard: 4 }
-          - { os: windows-latest, shard: 5 }
-          - { os: windows-latest, shard: 6 }
-          - { os: windows-latest, shard: 7 }
+      matrix: ${{ fromJSON(needs.plan.outputs.core_matrix) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -99,7 +97,7 @@ jobs:
 
   package:
     needs: plan
-    if: needs.plan.outputs.packages == 'true'
+    if: needs.plan.outputs.hosted_packages == 'true'
     name: Package (${{ matrix.package }}, ${{ matrix.os }}, shard ${{ matrix.shard }})
     strategy:
       fail-fast: false
@@ -139,8 +137,7 @@ jobs:
     if: needs.plan.outputs.docs == 'true'
     strategy:
       fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
+      matrix: ${{ fromJSON(needs.plan.outputs.docs_matrix) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
@@ -159,9 +156,49 @@ jobs:
         shell: pwsh
         run: pwsh -NoProfile -File ./tests/Run-AllTests.ps1 -SkipListPath tests/ci-skip.json -Scope docs
 
+  core-e2b:
+    needs: plan
+    if: needs.plan.outputs.core == 'true' && vars.E2B_CI_ENABLED == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    uses: ./.github/workflows/e2b-reusable.yml
+    with:
+      owner: agenthub
+      git_history: true
+      command: bash ci/e2b/ci-shard.sh core none ${{ matrix.shard }} 4
+    secrets:
+      E2B_API_KEY: ${{ secrets.E2B_API_KEY }}
+
+  package-e2b:
+    needs: plan
+    if: needs.plan.outputs.packages == 'true' && vars.E2B_CI_ENABLED == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.e2b_package_matrix) }}
+    uses: ./.github/workflows/e2b-reusable.yml
+    with:
+      owner: agenthub
+      git_history: true
+      command: bash ci/e2b/ci-shard.sh package ${{ matrix.package }} ${{ matrix.shard }} ${{ matrix.shards }}
+    secrets:
+      E2B_API_KEY: ${{ secrets.E2B_API_KEY }}
+
+  docs-e2b:
+    needs: plan
+    if: needs.plan.outputs.docs == 'true' && vars.E2B_CI_ENABLED == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    uses: ./.github/workflows/e2b-reusable.yml
+    with:
+      owner: agenthub
+      git_history: true
+      command: bash ci/e2b/ci-shard.sh docs
+    secrets:
+      E2B_API_KEY: ${{ secrets.E2B_API_KEY }}
+
   doctor:
     needs: plan
-    if: needs.plan.outputs.doctor == 'true'
+    if: needs.plan.outputs.doctor == 'true' && !(vars.E2B_CI_ENABLED == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -174,3 +211,14 @@ jobs:
       - run: node --test test/doctor/*.test.mjs
       - run: node scripts/agenthub-cli.mjs doctor --no-registry --all
       - run: npm pack --dry-run
+
+  doctor-e2b:
+    needs: plan
+    if: needs.plan.outputs.doctor == 'true' && vars.E2B_CI_ENABLED == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    uses: ./.github/workflows/e2b-reusable.yml
+    with:
+      owner: agenthub
+      minutes: 20
+      command: npm ci && npm run typecheck && node --test test/doctor/*.test.mjs && node scripts/agenthub-cli.mjs doctor --no-registry --all && npm pack --dry-run
+    secrets:
+      E2B_API_KEY: ${{ secrets.E2B_API_KEY }}

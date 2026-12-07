@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:695dfcab8461890afeb88acf9af6c37a71bd1479f2532ad4affa509c95db7efe",
+  "claims": [
+    {
+      "id": "claim_9271e374be5044ce9a9afac11efa438f",
+      "statement": "The personal overlay is gitignored and init creates it from the example; disabling the overlay loads only the public graph.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L145-L149",
+          "version": "repo-lines-v1:sha256:35ac0b55e33f8e59a854d92b057d143c86247f3364513cc999a25259c7fceeff:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDQ5NjU3YmQyNjI1ODk0ZjY0ZjAwM2EyNzk3ZjAyOGZlZDQxYjAxNjRlYmU5ZGMxMTRkNjBhMWYyMzZlMGJmMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTkzNGUyNjcxOGEyNmYwYWQ5ODAxNDhjNmJiNmFjOGI5NTAxNTMyMzcxNmI5MWVhNDA1ZGZlOTFjMjFhNzE3OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTI1YjllMDE3MDlmNjMzZDUyMmRjNTMzODIwMmRkNmYwZjc3NDdjNzE3MjdlNDgyYzUwMjU1M2IwOWY3OGNlYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDY3NTVkZGY1NGJkMTdkN2NkYzk4ZjZjNDA5N2IzM2E5MGUwMWYwOTMyOTNmYTgwNjdhN2UyNDgzMWY2MjE5OSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_83aba0276bf344bd809ba45a883169cd",
+      "statement": "The registry holds capability ownership and host targeting, shared MCP declarations and host path templates.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L151-L158",
+          "version": "repo-lines-v1:sha256:ae99bde8e34a93b6a1153a194d7ef94caa731c17de7a9ebae735a63c9ad331f1:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGI2M2YwOGFmYmZlNWRmMzcyNmI2ZDQ1YzRjMDRlYTAyZGViMjJiMGY3MDRhNWRhMGM4M2QxNWQ5M2YzMmMxMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjJmMDk0ZmUxNTMyY2QzMzI4NTQxMWNhYmY5MzEyZjVkZjYzMWQxYTJlOWQ1ZWIyMmVkY2Y5MTMyNGQ1ZGUxYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzcyMjYzYzQ4NWVjMzAwYWY3OTUzNjNmOTY2OWY1NTIzZjY4OGY2MTc0NmViNjVkMmQzYjRhNzM5NTZhYzY4NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzdiZDc3NzJiNTc5MGI2YjhlMmJmYmExNDk0OTBhODUyNTk3YjllMzZhNDc3NmY3ZGJhYTg5ZGYyY2I2NzhmOCJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-03T14:33:59.320Z"
+  }
+}

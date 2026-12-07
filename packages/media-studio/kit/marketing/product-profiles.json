@@ -4,9 +4,7 @@
     "abacare": {
       "match": ["abacare", "abacare ai"],
       "productNames": ["ABACare AI", "ABACare"],
-      "claimPolicies": ["healthcare-payer"],
-      "disclosure": { "required": true, "mustInclude": ["synthetic", "no phi"] },
-      "note": "Health-sensitive: films show synthetic data only and say so. Written brand is \"ABACare AI\"; pronunciation belongs to the product's lexicon, not here."
+      "note": "Health-sensitive: films show synthetic data only; no PHI is ever captured. Written brand is \"ABACare AI\"; pronunciation belongs to the product's lexicon, not here."
     }
   }
 }

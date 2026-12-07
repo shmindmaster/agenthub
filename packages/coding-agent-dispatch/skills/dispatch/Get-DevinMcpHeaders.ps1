@@ -10,6 +10,8 @@
   (OP_SERVICE_ACCOUNT_TOKEN), using cloudBudgetAuthorization.keyOpRef in
   registry/fleet-profile.json. Connects reuse a 12-hour cache under local app
   data/AgentHub/devin-mcp, restricted to its owner (DPAPI-encrypted on Windows).
+  If 1Password cannot be read (rate limit, outage, timeout), an expired entry
+  is reused for up to 7 days after its last successful read.
   Delete that directory to force a refresh after rotation. No host config holds the key or a key-bearing
   environment variable. Refuses with exit 3 and empty stdout when
   dispatchPolicy.devin-cloud is disabled or no key resolves.

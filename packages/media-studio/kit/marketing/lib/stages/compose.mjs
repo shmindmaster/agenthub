@@ -218,8 +218,8 @@ export function buildRatioPlan(ctx, cut, ratio, { timeline, captions, voice, ass
     ratio, width: frame.width, height: frame.height, fps: 30, durationSec: timeline.durationSeconds,
     layout: { uiBand: layout.uiBand, captionBox: layout.captionBox, captionBoxTop: layout.captionBoxTop, ctaBox: layout.ctaBox, ctaPillFont: layout.ctaPillFont, ctaFootFont: layout.ctaFootFont },
     brand: { productName: ctx.brand.product, colors: { primary: c.primary, foreground: c.foreground, background: c.background, accent: c.accent, onPrimary: c.onPrimary || '#ffffff', ...(c.emphasis ? { emphasis: c.emphasis } : {}), ...(c.captionPlate ? { captionPlate: c.captionPlate } : {}) }, fontDisplay: ctx.brand.fonts.display, fontBody: ctx.brand.fonts.body, fontFiles },
-    // The synthetic-data label and the AI-voice disclosure are end-card lines, not a chip over the product picture.
-    label: ctx.spec.labels, disclosure: ctx.spec.voice.disclosure || undefined,
+    // The label is an end-card line, not a chip over the product picture.
+    label: ctx.spec.labels,
     logo: ctx.brand.logo ? addMedia(ctx.brand.logo, ctx.brand.logo.split('.').pop()) : undefined,
     beats, captions: renderCaptions(ctx, placeCaptions(captions.map((k) => ({ startSec: k.startSec, endSec: k.endSec, words: k.words, lines: lineBreaks(k.words, { maxWidthPx: Math.min(layout.captionBox.w, Math.round(0.82 * frame.width)), fontSize: layout.captionBox.fontSize }) })), cut.beats, timeline.segments)),
     emphasis: [...new Set(cut.beats.flatMap((b) => b.emphasis || []))],

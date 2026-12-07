@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:1bed5a0e7b8b8ac1e273b0597d0926b3bf43d71bfed2f54893548b776ef5ff3c",
+  "claims": [
+    {
+      "id": "claim_4409d452f72f4409830b3e4e3e4c9c20",
+      "statement": "Doctor runs in Node while synchronization delegates to the separate PowerShell engine.",
+      "evidence": [
+        {
+          "resource": "repo://scripts/agenthub-cli.mjs#L1-L6",
+          "version": "repo-lines-v1:sha256:dc4e4dacda7adfc85e4b182d7f4aa2e86333f52c24379a014cd2b3903dcd953d:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTU5YzQ3ODcyYjcxZjEyNTg5OTQyODkyNDY0ZTc2NGMwZGIzNTBjMjBiNzIyMjg2NDU2MTVjYzM2ZTBhMDcyNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDQ3ODA2ZGI2YzE2MzMyYjEyNDRlOTYzMTdjNjYzYjk0YjY1MTVmZmVkNzUxN2FkYWNkMWI0MmEyYWZlYmI2YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWQ3M2Y5NTUzMWE4N2Y3ZTRhN2ZkYTYwYWFiMWQwZDkwYWY0ZGM0NTY0Yjc0NTQwZjkyMjZjOGRlNTEzOGNkYiJ9"
+        },
+        {
+          "resource": "repo://scripts/agenthub-cli.mjs#L88-L93",
+          "version": "repo-lines-v1:sha256:78262af9f7906766f5707c9a213bd186beb555538a8a72ccd0ad13f77121ffd7:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2U4MjAwZWJkMTcwOWI2YTY3NWJlY2IzYmU5ZjM5ZTUzYmJhYzAyY2M5MjcyMzQ2MmMwNTQ2OGViMGRhNmExNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWM1ZTNiZmEyM2Q0N2Q4MTE5NWMxMjEwYjJkMWE0MGY0YTIyZTQwNjY1NzlhNzNmZjBjM2YyZmFhNmMyMTFmNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmQwZjJkM2EzYWFkYTI3NTg2NDU3OGQwYTQzOTE1NjM4ZDU0M2ZlY2EyYzk0ODU4ZGI5NDEyMTFlODZjZWYyYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTA5MDQ0ZWJmZmZjYWViYmI5N2E3NGYwODU4ZmQ2YzM5NTc4NjM1YzljZWE4NmZmOWI4MWRkN2FlOTNiNDE5ZiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_f3048531a13949aba3968dcb458cfee1",
+      "statement": "By default Doctor reads files without subprocesses or network access; optional native health and remote probes can contact servers or start processes.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L37-L44",
+          "version": "repo-lines-v1:sha256:76e8a06b95592dc2595ada6cb3e5c2676e3a57c7553763d3a4d9fc3ea0b2ca2a:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzVjMmI1Y2IzYTNmNjJlODExOGQyZTg3MjQ4MTVjOTZlNmE3NjE2YTU3NGFmZDliZmE1NzNkMWUyYTE4NjUyZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDdiZDZiODQ2Nzc1MGRmYjIwZGI2NmRjMDY0MjBhZmQ3NjNjN2MxNGIwNTAyYzZkZTEyMzE4YTg1NTY0Mzc1ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzA4MjNkOWU0ODQ0YWFkY2VjMmMxNGEwYjEwYjUyZTAyMWM2N2ZiNWM4NTQ1ZjhhODI0YzYyM2I5ZmFhNmNkMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzA4YjVhNTc4NmYzMmY1NThkZjY2MTg2ZmU5ZjQ1N2FlMjA3N2Y2ZDA4MGUxMjUyMzQ1YjI4MGUzYzZmZmEwYyJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-03T06:39:58.566Z"
+  }
+}

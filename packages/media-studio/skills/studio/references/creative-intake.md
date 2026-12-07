@@ -49,7 +49,7 @@ Cast by **delivery quality** (clear instructional, warm conversational, confiden
 - **Deepgram:** the default for stock (non-cloned) voices: Flux TTS batch through the governed adapter (Flux Sienna and Haley; Aura-2 is not governed yet). ABACare films use the AssemblyAI clones instead.
 - **Azure Speech DragonHD:** the next route after Deepgram. Approved voices such as Emma2/Andrew2 for conversational walkthroughs; Ava/Andrew where suitable.
 - **Azure OpenAI / OpenAI speech:** directed narration including Marin/Cedar **only when the specific governed route is enabled for this task**.
-- **ElevenLabs:** premium speech, dialogue and effects are candidates **only under the applicable authorization and frozen-lane policy**, including the Deloitte pursuit films (Revolva, Empowera, CoLedger), and only with a written reason in the job.
+- **ElevenLabs:** premium speech, dialogue and effects are candidates **only under the applicable authorization and frozen-lane policy**, including a pursuit named only in the private manifest, and only with a written reason in the job.
 - **AssemblyAI:** TTS for ABACare films with the clones, or a personal film where the owner asks for one, run by `scripts/narration-preflight.mjs`, plus transcription, timing, alignment and independent quality checks. A personal film gets the Deepgram default unless the owner asks for a clone on that film (`privateVoiceApprovals` quotes the request). ABACare casting is in `../../produce/references/narration-preflight.md`. `ah-assemblyai` lists both voice IDs and the consent check; consent lasts 60 days and is renewable.
 - Other providers: candidates only after checking `route_media.py --catalog`, actual model/voice compatibility, authorization, and pricing.
 
@@ -61,7 +61,7 @@ When a real audition is useful and authorized:
 2. Offer at most **two or three** eligible contrasting voices, including the recommended default.
 3. Quote the actual estimated audition spend and obtain any required approval **before** paid synthesis.
 4. Generate through the governed adapters; save the exact voice/provider/settings, passage, costs and audio artifacts in the external job workspace.
-5. Present actual playable previews with meaningful names; if audio cannot be played or audition approval is unavailable, present an explicit limitation, not a fabricated opinion of the voices.
+5. Present actual playable previews with meaningful names; if audio cannot be played or audition approval is unavailable, say so rather than inventing an opinion of the voices.
 6. Save the approved choice for the current film/series and regenerate only changed or rejected segments.
 
 A requested cloned voice does not bypass existing private consent, account, spend or scope rules. Clones are for ABACare films, or a job where the owner asks for one. Before any generation, name the owning entity and read its live balance; use the provider with the most usable credit for that entity. Do not automatically audition a full provider roster on every film.
@@ -73,7 +73,7 @@ A requested cloned voice does not bypass existing private consent, account, spen
 - **Concept/brand/documentary:** use the existing supported animation, Remotion, still, human-world and licensed-media routes appropriate to the creative treatment. Mark proposed capabilities as proposed.
 - **Signed-in/manual capture:** only when approved access or unique workflow makes automation insufficient; preserve privacy and do not impersonate unavailable roles.
 
-Infer the appropriate remote worker from current private compute guidance: Daytona, established CI, or another approved lane. Do not surface cloud-provider names as ordinary creative choices. Never run heavy capture/render locally when private rules prohibit it. Record the chosen lane and actual source revision in the capture receipt.
+Infer the appropriate remote worker from current private compute guidance: E2B first, then Daytona when E2B cannot meet the workload, or established CI. Do not surface cloud-provider names as ordinary creative choices. Never run heavy capture/render locally when private rules prohibit it. Record the chosen lane and actual source revision in the capture receipt.
 
 ## Quality tiers
 
@@ -81,7 +81,7 @@ Infer the appropriate remote worker from current private compute guidance: Dayto
 - **Professional (default):** authentic legible picture, reliable product action, clear narration, consistent design, accessible captions sidecar and strong review.
 - **Premium:** richer treatment, acting, sound design, generated context or additional directed takes only where the viewer outcome and authorized spend justify them.
 
-The tiers set creative expectations; they do not authorize unavailable providers or bypass screenplay, cost, truth, picture, accessibility, or final review gates.
+The tiers set creative expectations; they do not authorize unavailable providers or bypass screenplay, cost, picture, accessibility, or final review gates.
 
 ## Examples of minimal responses
 

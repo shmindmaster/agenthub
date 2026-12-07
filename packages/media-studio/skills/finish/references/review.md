@@ -9,7 +9,7 @@
 
 Judge the exact encoded file, not the proxy, the screenplay or the render log. Gate on defects, not on whether it rendered. Never say sync or visual quality is verified from a PASS report alone: inspect the rendered file and its audio, and name every check not performed. You do not edit media.
 
-Evaluate the **film that was actually requested**, using `skills/studio/references/creative-formats.md`. For a verified current-product marketing demo, enforce fast audience orientation, factual evidence, purposeful cursor and no redundant product-tour narration. For fictional drama, documentary, concept/vision, abstract, musical or educational work, do **not** ban repetition as an artistic technique, dialog about synthetic worlds, invented characters, patient/child scenes, imagined UI, slow openings or non-linear storytelling. The finished candidate is still subject to honest representation, legibility, craft and requested outcome. A source-evidence gate applies to verified current claims, not to explicitly speculative scenes.
+Evaluate the **film that was actually requested**, using `skills/studio/references/creative-formats.md`. For a current-product marketing demo, enforce fast audience orientation, purposeful cursor and no redundant product-tour narration. For fictional drama, documentary, concept/vision, abstract, musical or educational work, do **not** ban repetition as an artistic technique, invented characters, patient/child scenes, imagined UI, slow openings or non-linear storytelling. The finished candidate is still judged on legibility, craft and requested outcome.
 
 ## Output and loop
 
@@ -28,4 +28,4 @@ Example: a slow-middle cut gives `score: 78, pass: false, reviseSceneIds: ["s4",
 
 Read when executing this skill for its detailed commands and gates. [Workflow detail](review-detail.md)
 
-For consulting profiles, load [consulting communication](../../studio/references/consulting-communication.md). Use Go/No-Go, Pink, Red and Gold as stage names in the existing consolidated review. Judge titles-only coherence, proof scope, screen comprehension, the actual first-15-second answer, voice joins and captions in the intended player. Record stage, timestamp, scene, owner and repair in findings; misleading claims or unreadable key results block regardless of score.
+For consulting profiles, load [consulting communication](../../studio/references/consulting-communication.md). Use Go/No-Go, Pink, Red and Gold as stage names in the existing consolidated review. Judge titles-only coherence, screen comprehension, the actual first-15-second answer, voice joins and captions in the intended player. Record stage, timestamp, scene, owner and repair in findings; unreadable key results block regardless of score.

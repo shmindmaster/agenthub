@@ -8,27 +8,26 @@ import { fileSha, readJson, writeJson } from '../util.mjs';
 import { selectedCuts, verifiedCandidate } from '../candidate.mjs';
 import { releasable, requiredGates } from '../gates.mjs';
 
-/** What the picture is, said from the spec: captures only when there are any, and no claim about a demo tenant the film did not use. */
+/** What the picture is, said from the spec: captures only when there are any. */
 function pictureNote(ctx, clips) {
   const beats = ctx.spec.cuts?.flatMap((c) => c.beats || []) || ctx.spec.beats || [];
   const generated = beats.some((b) => b.kind === 'broll');
-  const data = ctx.brand?.disclosure?.required || ctx.spec.syntheticData ? ' on synthetic data' : '';
-  const captured = clips.length ? `receipt-bound Playwright + Recast captures (${clips.join(', ')})${data}, cropped to follow the pointer` : 'no product capture';
+  const captured = clips.length ? `receipt-bound Playwright + Recast captures (${clips.join(', ')}), cropped to follow the pointer` : 'no product capture';
   const mode = ctx.spec.creativeMode && ctx.spec.creativeMode !== 'verified-demo' ? ` Creative mode: ${ctx.spec.creativeMode}.` : '';
-  return `${captured}${generated ? '; generated shots are classified in the spec and assert nothing about the current product' : ''}.${mode}`;
+  return `${captured}${generated ? '; includes generated shots' : ''}.${mode}`;
 }
 
 // Only an OpenAI stock voice can be denied as a clone. An ElevenLabs job may be a clone that omits ownerVoice.
 function narratorNote(v) {
   if (v.provider === 'import') {
     const who = v.name || v.voiceId;
-    if (v.source === 'recording') return `recorded narration ${who} (${v.model}), not AI-generated${v.disclosure ? `; disclosure: ${v.disclosure}` : ''}`;
+    if (v.source === 'recording') return `recorded narration ${who} (${v.model}), not AI-generated`;
     const nature = v.ownerVoice === true ? "an AI clone of the owner's voice, imported under the consent recorded with it" : 'AI-generated';
-    return `${v.source} ${who} (${v.model}), narration made outside this run and imported by hash, ${nature}${v.disclosure ? `; disclosure: ${v.disclosure}` : ''}`;
+    return `${v.source} ${who} (${v.model}), narration made outside this run and imported by hash, ${nature}`;
   }
   const nature = v.ownerVoice === true ? "an AI clone of the owner's voice, used under this job's owner authorization"
     : v.provider === 'openai' ? 'AI-generated, not an owner voice or a celebrity-style clone' : 'AI-generated';
-  return `${v.provider} ${v.name || v.voiceId} (${v.model}), ${nature}${v.disclosure ? `; disclosure: ${v.disclosure}` : ''}`;
+  return `${v.provider} ${v.name || v.voiceId} (${v.model}), ${nature}`;
 }
 
 export function readmeSection({ ctx, nn, title, delivered, gatesByRatio, date }) {

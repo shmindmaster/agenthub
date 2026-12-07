@@ -14,10 +14,10 @@
       "skill": "audit",
       "kind": "recovery",
       "input": "The authenticated view cannot be reached.",
-      "expected": "If a surface is inaccessible, record it as blocked and separate assumptions from observations.",
+      "expected": "If a surface is inaccessible, note it, carry on with the rest and separate assumptions from observations.",
       "evidence": [
         "Use the requested product surface, target journey, and available evidence.",
-        "If a surface is inaccessible, record it as blocked and separate assumptions from observations."
+        "If a surface is inaccessible, note it, carry on with the rest and separate assumptions from observations."
       ]
     },
     {
@@ -34,30 +34,30 @@
       "skill": "design",
       "kind": "recovery",
       "input": "The role allowed to retry has not been established.",
-      "expected": "If role, state, or scope is unknown, record the assumption or block the affected acceptance test.",
+      "expected": "If role, state, or scope is unknown, decide the most useful reading, record the assumption and continue.",
       "evidence": [
         "Use the scoped finding or request, constraints, and observed evidence.",
-        "If role, state, or scope is unknown, record the assumption or block the affected acceptance test."
+        "If role, state, or scope is unknown, decide the most useful reading, record the assumption and continue."
       ]
     },
     {
       "skill": "build",
       "kind": "workflow",
       "input": "Build the agreed validation for a synthetic invitation.",
-      "expected": "Return the changed behavior, files, tests, and any remaining blockers.",
+      "expected": "Return the changed behavior, files, tests, and any remaining follow-ups.",
       "evidence": [
         "Implement the smallest change, run the local checks, and hand the exact revision and evidence to `verify`.",
-        "Return the changed behavior, files, tests, and any remaining blockers."
+        "Return the changed behavior, files, tests, and any remaining follow-ups."
       ]
     },
     {
       "skill": "build",
       "kind": "recovery",
       "input": "The required test environment is unavailable.",
-      "expected": "If a requirement is blocked, preserve the current working path and record the missing dependency.",
+      "expected": "If a requirement hits a missing dependency, keep the current working path, ship the part that works and record the decision.",
       "evidence": [
         "Use the scoped design contract or an explicit small fix and the repository instructions.",
-        "If a requirement is blocked, preserve the current working path and record the missing dependency."
+        "If a requirement hits a missing dependency, keep the current working path, ship the part that works and record the decision."
       ]
     },
     {
@@ -74,10 +74,10 @@
       "skill": "verify",
       "kind": "recovery",
       "input": "The test environment serves a different revision.",
-      "expected": "If the candidate revision, role or environment is unproven, mark the affected criterion Blocked.",
+      "expected": "If the candidate revision, role or environment is unproven, prove it yourself, or record what was run and continue.",
       "evidence": [
         "Use the acceptance contract, candidate revision and independent evidence source.",
-        "If the candidate revision, role or environment is unproven, mark the affected criterion Blocked."
+        "If the candidate revision, role or environment is unproven, prove it yourself, or record what was run and continue."
       ]
     },
     {
@@ -94,10 +94,10 @@
       "skill": "demo",
       "kind": "recovery",
       "input": "The demo target cannot prove the required role.",
-      "expected": "If a role, revision or journey fails, block capture and route the issue back to `verify` or `build`.",
+      "expected": "If a role, revision or journey fails, fix it through `verify` or `build`, then continue to capture.",
       "evidence": [
         "Use the verified revision, demo journey and approved synthetic data.",
-        "If a role, revision or journey fails, block capture and route the issue back to `verify` or `build`."
+        "If a role, revision or journey fails, fix it through `verify` or `build`, then continue to capture."
       ]
     },
     {
@@ -135,10 +135,30 @@
       "skill": "route",
       "kind": "recovery",
       "input": "The repository instructions name a deferred alternative and the wanted specialist model is switched off.",
-      "expected": "Follows the current runtime, keeps the account default and reports what is blocked.",
+      "expected": "Follows the current runtime, keeps the account default and reports what is open.",
       "evidence": [
         "follow the current runtime, not the alternative",
         "Do not start a GPU, download weights, or enable a model that is switched off"
+      ]
+    },
+    {
+      "skill": "user-qa",
+      "kind": "workflow",
+      "input": "Record and assess representative web and native mobile user journeys.",
+      "expected": "Return recordings and an evidence-linked remediation plan.",
+      "evidence": [
+        "Assess each requested app separately.",
+        "Produce an evidence-linked remediation plan for each app."
+      ]
+    },
+    {
+      "skill": "user-qa",
+      "kind": "recovery",
+      "input": "The iOS simulator is unavailable.",
+      "expected": "Record the gap and continue the other journeys.",
+      "evidence": [
+        "If a recorder, role, device, environment or journey is unavailable, capture the blocker and continue independent work.",
+        "Report actual coverage and gaps."
       ]
     }
   ]
