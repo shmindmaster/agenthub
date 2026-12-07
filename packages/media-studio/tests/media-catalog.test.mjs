@@ -151,6 +151,24 @@ test('file names are 3-4 words without the collection name, companions share the
   outside.delivery.files = [{ role: 'master', libraryPath: 'F:/Lib/Other/Portal Setup Walkthrough.mp4', sha256: sha }];
   assert.match(checkNames(outside, collection).join('\n'), /outside the collection library root/);
 });
+test('a delivered path relative to the library root is checked against the collection root', () => {
+  const collection = { displayName: 'Acme', libraryBase: 'F:/Lib', libraryRoot: 'F:/Lib/Acme' };
+  const rel = asset();
+  rel.delivery.files = [{ role: 'master', libraryPath: 'Acme/Portal/Portal Setup Walkthrough.mp4', sha256: sha }];
+  assert.deepEqual(checkNames(rel, collection), []);
+  const wrong = asset();
+  wrong.delivery.files = [{ role: 'master', libraryPath: 'Other/Portal/Portal Setup Walkthrough.mp4', sha256: sha }];
+  assert.match(checkNames(wrong, collection).join('\n'), /outside the collection library root/);
+});
+test('a job folder whose name only starts like the output folder is still read', () => {
+  const f = fixture({});
+  try {
+    mkdirSync(join(f.root, 'jobs', 'catalog-extra'), { recursive: true });
+    writeFileSync(join(f.root, 'jobs', 'catalog-extra', 'job.json'), JSON.stringify(job(asset())));
+    const s = run(f.flags({ out: join(f.root, 'jobs', 'catalog'), check: true }), {});
+    assert.equal(s.assets, 1);
+  } finally { f.cleanup(); }
+});
 test('the library root comes from the overlay, else MEDIA_LIBRARY_ROOT, and public rows stay relative', () => {
   assert.equal(loadCollections(registry, overlay).get('acme').libraryRoot, 'F:/Lib/Acme');
   assert.equal(loadCollections(registry, null, { MEDIA_LIBRARY_ROOT: 'G:/Media/' }).get('acme').libraryRoot, 'G:/Media/Acme');

@@ -18,7 +18,7 @@
 
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { basename, dirname, extname, join, resolve } from 'node:path';
+import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validate } from '../kit/marketing/lib/schema.mjs';
 
@@ -62,7 +62,7 @@ export function loadCollections(registry, overlay, env = {}) {
   const map = new Map();
   for (const row of [...(registry?.products || []), ...(overlay?.products || [])]) {
     const folder = (row.libraryFolder || '').replace(/\\/g, '/').replace(/^\/|\/$/g, '');
-    map.set(row.productId, { ...row, ...(refs[row.productId] || {}), libraryRoot: root && folder ? `${root}/${folder}` : null });
+    map.set(row.productId, { ...row, ...(refs[row.productId] || {}), libraryBase: root || null, libraryRoot: root && folder ? `${root}/${folder}` : null });
   }
   return map;
 }
@@ -72,6 +72,11 @@ export function namingPolicy(registry) {
 }
 const COMPANION_SUFFIX = { poster: ' Poster' };
 const words = (s) => s.split(/\s+/).filter((w) => w && w !== '-');
+// A delivered path may be absolute or relative to the library root; compare both as absolute.
+const libPath = (p, collection) => {
+  const n = (p || '').replace(/\\/g, '/');
+  return /^([A-Za-z]:\/|\/)/.test(n) || !collection.libraryBase ? n : `${collection.libraryBase}/${n.replace(/^\.\//, '')}`;
+};
 // Short Title[ Variant].ext inside the collection folder: 3-4 words, no owner prefix (the folder already names it),
 // a leading two-digit number only for an ordered series. Companions share the stem; a poster adds " Poster".
 // Media accepted before this date keeps its existing name until the physical library migration renames it.
@@ -91,7 +96,7 @@ export function checkNames(asset, collection, policy = namingPolicy()) {
   const titleWords = words(stem.replace(/^\d{2}\s+/, ''));
   if (titleWords.length < policy.minTitleWords || titleWords.length > policy.maxTitleWords) problems.push(`master "${masterName}" has ${titleWords.length} words; use ${policy.minTitleWords}-${policy.maxTitleWords}`);
   if (asset.namedCollection && words(asset.namedCollection).length > policy.maxFolderWords) problems.push(`named collection "${asset.namedCollection}" is longer than ${policy.maxFolderWords} words`);
-  const masterDir = dirname(master.libraryPath.replace(/\\/g, '/'));
+  const masterDir = dirname(libPath(master.libraryPath, collection));
   const root = (collection.libraryRoot || '').replace(/\\/g, '/').replace(/\/$/, '');
   if (root && !(masterDir === root || masterDir.startsWith(`${root}/`))) problems.push(`master is outside the collection library root ${root}`);
   if (root && masterDir.startsWith(`${root}/`) && masterDir.slice(root.length + 1).includes('/')) problems.push('master sits more than one named-collection level below the collection root');
@@ -222,7 +227,7 @@ export function run(flags, env = process.env) {
   let jobsWithout = 0;
   const problems = [];
   for (const file of findJobFiles(jobsRoot)) {
-    if (file.startsWith(out)) continue;
+    if (file === out || file.startsWith(out + sep)) continue;
     let job;
     try { job = readJson(file); } catch (e) { problems.push(`${file}: unreadable job file (${e.message})`); continue; }
     if (job.asset) records.push({ asset: job.asset, origin: file, jobTitle: job.title });
