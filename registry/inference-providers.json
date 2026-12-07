@@ -23,15 +23,15 @@
   },
   "models": [
     {
-      "id": "inkling-mini-uncensored",
-      "displayName": "Inkling 2 Mini Uncensored",
+      "id": "qwen4-35b-uncensored",
+      "displayName": "Qwen4 35B Uncensored",
       "serving": {
-        "engine": "vllm-cuda",
-        "weights": "OpenUncensored/Inkling-2-Mini-Uncensored",
-        "precision": "mixed NVFP4/MXFP8/BF16"
+        "engine": "vllm-cuda-qwen4",
+        "weights": "OpenUncensored/Qwen4-35B-A3B-Uncensored",
+        "precision": "BF16 weights, native NVFP4 KV cache, FP8 indexer"
       },
       "role": "general",
-      "family": "inkling2",
+      "family": "qwen4",
       "contextWindow": 262144,
       "maxInputTokens": 229376,
       "maxOutputTokens": 32768,
@@ -49,10 +49,12 @@
       },
       "reasoning": {
         "supported": true,
-        "default": "medium",
+        "default": "high",
         "supportedEfforts": [
-          "medium",
-          "high"
+          "none",
+          "low",
+          "high",
+          "xhigh"
         ]
       }
     }
@@ -62,7 +64,7 @@
       "integration": "native-merge",
       "configPath": "{userHome}/.config/opencode/opencode.json",
       "schema": "opencode-v2-providers",
-      "headerTimeoutMs": 420000,
+      "headerTimeoutMs": 1200000,
       "sharedWith": [
         "opencode-desktop"
       ],

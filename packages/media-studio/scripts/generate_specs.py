@@ -3,7 +3,7 @@
 
     generate_specs.py <jobRoot> [--layers moments,overlays,captions,diagram] [--beats S01,S02] [--effort low|medium]
                       [--model claude-haiku-5-5] [--max-usd 0.50] [--max-requests 12]
-                      [--key-env ANTHROPIC_API_KEY_BACKUP] [--retry-fallbacks] [--run] [--json]
+                      [--key-env ANTHROPIC_API_KEY] [--retry-fallbacks] [--run] [--json]
 
 Lane claude-haiku-specs (policy/provider-routing.json; skills/produce/references/model-written-specs.md). The layers
 augment a real screen recording, its narration and its cue sheet; they never replace them. Each layer is its own request
@@ -34,9 +34,9 @@ qa/generate-specs.lock (pid and start time inside) and refuses to start while an
 lock it did not create. An approved moments layer (approvedBy set by a person) is never overwritten. A prompt estimated
 above 90,000 tokens (2.5 characters per token) is refused before every attempt, the retry included.
 
-The key is read by NAME from ANTHROPIC_API_KEY_BACKUP (or --key-env) and passed explicitly in the request header. It is
+The key is read by NAME from ANTHROPIC_API_KEY (or --key-env) and passed explicitly in the request header. It is
 never printed or stored. ANTHROPIC_ADMIN_KEY only reports cost and is refused here, as is any name containing ADMIN, anything that is not a
-variable name (never echoed back) and, at --run, an Admin key value; ANTHROPIC_API_KEY (the SDK default) is refused too. Direct HTTPS to the Messages API with the standard library; no SDK and no CLI.
+variable name (never echoed back) and, at --run, an Admin key value; ANTHROPIC_API_KEY_ABACARE_HIPAA (ABACare's key) is refused too, and there is no fallback to it. Direct HTTPS to the Messages API with the standard library; no SDK and no CLI.
 """
 from __future__ import annotations
 
@@ -61,10 +61,10 @@ LANE = "claude-haiku-specs"
 MESSAGES_URL = "https://api.anthropic.com/v1/messages"
 ANTHROPIC_VERSION = "2023-06-01"
 DEFAULT_MODEL = "claude-haiku-5-5"
-DEFAULT_KEY_ENV = "ANTHROPIC_API_KEY_BACKUP"
+DEFAULT_KEY_ENV = "ANTHROPIC_API_KEY"
 REFUSED_KEY_ENVS = {
     "ANTHROPIC_ADMIN_KEY": "the Admin key only reports what a run cost and never generates",
-    "ANTHROPIC_API_KEY": "SDKs read it by default; this lane uses its own key, passed explicitly",
+    "ANTHROPIC_API_KEY_ABACARE_HIPAA": "it is the ABACare HIPAA key; this lane uses the non-HIPAA key",
 }
 KEY_ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 ADMIN_KEY_PREFIX = "sk" + "-ant-admin"   # an Admin key's value; such a key reports cost and never generates
@@ -399,7 +399,7 @@ def check_key_name(name):
     if not isinstance(name, str) or not KEY_ENV_NAME.fullmatch(name):
         raise SpecsError("--key-env is refused: it is not a variable name (letters, digits and underscores, not starting with a digit). "
                          f"Pass the NAME of the variable that holds the key, never the key itself. Use {DEFAULT_KEY_ENV}.")
-    # Windows looks environment names up without regard to case, so anthropic_api_key would read ANTHROPIC_API_KEY.
+    # Windows looks environment names up without regard to case, so a lower-case name reads the same variable.
     canonical_name = name.upper()
     if canonical_name in REFUSED_KEY_ENVS:
         raise SpecsError(f"--key-env {canonical_name} is refused: {REFUSED_KEY_ENVS[canonical_name]}. Use {DEFAULT_KEY_ENV}.")

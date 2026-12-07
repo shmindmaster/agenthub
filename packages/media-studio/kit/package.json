@@ -1,6 +1,6 @@
 {
   "name": "briefing-kit",
-  "version": "4.8.6",
+  "version": "4.8.8",
   "description": "Media Studio scene-archetype Remotion kit plus the screencast compositor and annotation layer",
   "repository": {},
   "license": "UNLICENSED",
@@ -22,6 +22,7 @@
     "typescript": "5.9.3"
   },
   "overrides": {
+    "ws": "8.23.1",
     "zod": "^4.6.6"
   },
   "scripts": {

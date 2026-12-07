@@ -140,7 +140,7 @@ def build_opencode_provider(spec: dict[str, Any], user_home: Path | None = None)
             "name": m["displayName"],
             "family": m["family"],
             "package": "@opencode/ai/providers/openai-compatible",
-            "compatibility": {"reasoningField": "reasoning"},
+            "compatibility": {"reasoningField": "reasoning_content", "maxTokensField": "max_tokens"},
             "capabilities": {
                 "tools": m["toolCalling"],
                 "temperature": True,
@@ -154,6 +154,7 @@ def build_opencode_provider(spec: dict[str, Any], user_home: Path | None = None)
             },
             "limit": {
                 "context": m["contextWindow"],
+                "input": m["maxInputTokens"],
                 "output": m["maxOutputTokens"],
             },
             "disabled": bool((m.get("serving") or {}).get("deferred", False)),
@@ -228,6 +229,8 @@ def build_codex_profile_files(spec: dict[str, Any]) -> dict[str, str]:
             f'model_provider = "{prov["id"]}"\n'
             f'model = "{m["id"]}"\n'
             f'model_reasoning_effort = "{m["reasoning"]["default"]}"\n'
+            f'model_context_window = {m["contextWindow"]}\n'
+            f'model_auto_compact_token_limit = {m["maxInputTokens"] - m["maxOutputTokens"]}\n'
             '\n[features]\n'
             'apps = false\n'
         )
@@ -275,18 +278,23 @@ def build_factory_entries(spec: dict[str, Any], repo: Path) -> list[dict[str, An
     out = []
     for m in spec["models"]:
         short = m["id"].replace("agent-", "daytona-")
-        out.append(
-            {
-                "model": short,
-                "displayName": m["displayName"],
-                "baseUrl": prov["baseUrl"],
-                "apiKey": f"${{{prov['credentialEnv']}}}",
-                "provider": "generic-chat-completion-api",
-                "maxOutputTokens": m["maxOutputTokens"],
-                "maxContextLimit": m["contextWindow"],
-                "extraArgs": {"model": m["id"]},
-            }
-        )
+        entry = {
+            "model": short,
+            "displayName": m["displayName"],
+            "baseUrl": prov["baseUrl"],
+            "apiKey": f"${{{prov['credentialEnv']}}}",
+            "provider": "generic-chat-completion-api",
+            "maxOutputTokens": m["maxOutputTokens"],
+            "maxContextLimit": m["contextWindow"],
+            # Droid turns image input off for generic-chat-completion-api models unless told otherwise.
+            "noImageSupport": "image" not in m.get("modalities", {}).get("input", []),
+            "extraArgs": {"model": m["id"]},
+        }
+        reasoning = m.get("reasoning") or {}
+        if reasoning.get("supported"):
+            # Setting an effort is also what makes Droid offer the effort selector for an unknown model.
+            entry["reasoningEffort"] = reasoning["default"]
+        out.append(entry)
     return out
 
 
@@ -531,6 +539,11 @@ def build_kilo_provider(spec: dict[str, Any]) -> dict[str, Any]:
                 "output": m["maxOutputTokens"],
             },
             "modalities": m["modalities"],
+            "attachment": "image" in m["modalities"]["input"],
+            "temperature": True,
+            "interleaved": {"field": "reasoning_content"},
+            "options": {"reasoningEffort": m["reasoning"]["default"]},
+            "variants": {e: {"reasoningEffort": e} for e in m["reasoning"]["supportedEfforts"]},
         }
     return {
         "npm": "@ai-sdk/openai-compatible",
@@ -564,6 +577,36 @@ def sync_kilo(spec: dict[str, Any], user_home: Path, _roaming: Path, _repo: Path
     write_json(path, data)
     load_json(path)
     return {"host": "kilo", "status": "applied", "previous": state, "path": str(path)}
+
+
+def sync_cline_models(spec: dict[str, Any], user_home: Path, apply: bool) -> bool:
+    """Return True when Cline's model limits already match (writing them first when apply is set)."""
+    path = user_home / ".cline" / "data" / "settings" / "models.json"
+    if not path.is_file():
+        return True
+    data = load_json(path)
+    entry = data.setdefault("providers", {}).setdefault("openai-compatible", {})
+    models = entry.setdefault("models", {})
+    drift = False
+    for m in spec["models"]:
+        vision = "image" in m["modalities"]["input"]
+        want = {
+            **(models.get(m["id"]) or {}),
+            "id": m["id"],
+            "name": m["displayName"],
+            "contextWindow": m["contextWindow"],
+            "maxInputTokens": m["maxInputTokens"],
+            "maxTokens": m["maxOutputTokens"],
+            "capabilities": ["streaming", "tools", "reasoning", *(["images"] if vision else [])],
+            "supportsVision": vision,
+            "supportsReasoning": True,
+        }
+        if models.get(m["id"]) != want:
+            drift = True
+            models[m["id"]] = want
+    if drift and apply:
+        write_json(path, data)
+    return not drift or apply
 
 
 def sync_cline(spec: dict[str, Any], user_home: Path, _roaming: Path, _repo: Path, apply: bool, key: str) -> dict[str, Any]:
@@ -605,12 +648,14 @@ def sync_cline(spec: dict[str, Any], user_home: Path, _roaming: Path, _repo: Pat
     if isinstance(have, dict) and (have.get("settings") or {}).get("baseUrl") != prov["baseUrl"]:
         return {"host": "cline", "status": "conflict", "path": str(path), "reason": "existing openai-compatible provider belongs to another endpoint"}
     if not stale_keys and comparable(have) == w:
-        return {"host": "cline", "status": "current", "path": str(path)}
+        if sync_cline_models(spec, user_home, apply=False):
+            return {"host": "cline", "status": "current", "path": str(path)}
     state = "missing" if have is None else "drift"
     if not apply:
         return {"host": "cline", "status": state, "path": str(path), "staleKeys": stale_keys}
     if not key:
         raise RuntimeError("AGENTHUB_INFERENCE_KEY is required to write cline providers.json")
+    sync_cline_models(spec, user_home, apply=True)
     orig_last = data.get("lastUsedProvider")
     orig_cline_oauth = json.dumps(providers.get("cline"), sort_keys=True)
     for sk in stale_keys:
@@ -621,6 +666,37 @@ def sync_cline(spec: dict[str, Any], user_home: Path, _roaming: Path, _repo: Pat
     write_json(path, data)
     load_json(path)
     return {"host": "cline", "status": "applied", "previous": state, "path": str(path)}
+
+
+def build_zcode_model_rules(spec: dict[str, Any]) -> list[dict[str, Any]]:
+    return [
+        {
+            "providerId": spec["provider"]["id"],
+            "modelId": m["id"],
+            "config": {
+                "enabled": True,
+                "properties": {
+                    "contextWindow": m["contextWindow"],
+                    "inputFormat": {
+                        "supportsImage": "image" in m["modalities"]["input"],
+                        "supportsVideo": False,
+                        "supportsPdf": False,
+                    },
+                    "supportsToolCall": m["toolCalling"],
+                    "supportsJsonSchemaOutput": m["structuredOutput"],
+                    "supportsNativeWebSearch": False,
+                },
+                "optionSpecs": {
+                    "reasoningLevel": {
+                        "values": m["reasoning"]["supportedEfforts"],
+                        "map": '{"reasoning_effort": reasoningLevel}',
+                    },
+                    "maxOutputTokens": {"max": m["maxOutputTokens"], "map": '{"max_tokens": maxOutputTokens}'},
+                },
+            },
+        }
+        for m in spec["models"]
+    ]
 
 
 def sync_zcode(spec: dict[str, Any], user_home: Path, _roaming: Path, _repo: Path, apply: bool, key: str) -> dict[str, Any]:
@@ -655,10 +731,19 @@ def sync_zcode(spec: dict[str, Any], user_home: Path, _roaming: Path, _repo: Pat
             copy.get("config", {}).get("access", {}).pop("apiKey", None)
         return copy
 
+    model_wrap = cfg.setdefault("modelConfigRules", {})
+    model_rules = list(model_wrap.get("providerModelRules") or [])
+    want_model_rules = build_zcode_model_rules(spec)
+    other_model_rules = [
+        r for r in model_rules
+        if not (isinstance(r, dict) and r.get("providerId") in {prov["id"], *LEGACY_ZCODE_PROVIDER_IDS})
+    ]
+    models_ok = [r for r in model_rules if isinstance(r, dict) and r.get("providerId") == prov["id"]] == want_model_rules
+
     has_legacy = any(oid in LEGACY_ZCODE_PROVIDER_IDS for oid in order) or any(
         isinstance(r, dict) and r.get("providerId") in LEGACY_ZCODE_PROVIDER_IDS for r in rules
     )
-    if prov["id"] in order and norm_rule(have_rule) == norm_rule(want_rule) and not has_legacy:
+    if prov["id"] in order and norm_rule(have_rule) == norm_rule(want_rule) and models_ok and not has_legacy:
         return {"host": "zcode", "status": "current", "path": str(path)}
     state = "missing" if have_rule is None else "drift"
     if not apply:
@@ -674,6 +759,7 @@ def sync_zcode(spec: dict[str, Any], user_home: Path, _roaming: Path, _repo: Pat
     new_rules.append(want_rule)
     cfg["providerOrder"] = order
     rules_wrap["providerRules"] = new_rules
+    model_wrap["providerModelRules"] = [*other_model_rules, *want_model_rules]
     new_zai = json.dumps(next((r for r in new_rules if isinstance(r, dict) and r.get("providerId") == "account:zai-start-plan"), None), sort_keys=True)
     if new_zai != orig_zai:
         raise RuntimeError("zcode invariant violation: account:zai-start-plan modified")

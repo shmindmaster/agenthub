@@ -133,7 +133,9 @@ output alone do not prove working inference.
 `dispatchPolicy.claude` stays disabled. It requires
 `dispatchPolicy.claude.apiKeyOptIn`, refuses after its `expiresUtc`, passes its
 `model` unless `-Model` is given, and is refused for every other host. The key
-is shared promotional credit; the skill documents when to use it.
+is shared promotional credit; the skill documents when to use it. A `claude`
+child never receives `ANTHROPIC_API_KEY_ABACARE_HIPAA`, with or without the
+switch.
 
 `-Model` chooses the model per task for codex, grok, opencode, cline, warp,
 factory, devin, kilo, mimo-code and qwen. Owner direction 2026-11-10: a model
