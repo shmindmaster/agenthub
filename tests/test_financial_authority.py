@@ -500,6 +500,9 @@ class FakeDynamo:
                         raise RuntimeError("ConditionalCheckFailedException")
                     delta = int(vals.get(":a", vals.get(":neg", {"N": "0"}))["N"])
                     cur["exposure"] = {"N": str(exp + delta)}
+                    if "reserved_exposure" in u.get("UpdateExpression", ""):
+                        res_exp = int(cur.get("reserved_exposure", {}).get("N", "0"))
+                        cur["reserved_exposure"] = {"N": str(res_exp + delta)}
                     snapshot[k] = cur
         except Exception:
             raise
@@ -767,3 +770,126 @@ def test_aws_billing_backfill_and_cli_reconcile(mk, clock, tmp_path, monkeypatch
     # Dashboard renders cleanly on the reconciled account-keyed ledger
     dash = dashboard.build_dashboard(led)
     assert "Target alpha 70%, beta 30%" in dashboard.render_html(dash)
+
+
+def test_dynamo_parity_router_plan_dashboard_and_idempotent_replay():
+    clk = Clock(T0)
+    db = FakeDynamo()
+    led = DynamoLedger(base_policy(), client=db, clock=clk)
+    led.reconcile_actual("alpha", "2026-03", "inference", 12.0, T0, breakdown={"gpu": 9.0, "bedrock": 3.0})
+    led.reconcile_actual("beta", "2026-03", "inference", 0.0, T0, breakdown={"gpu": 0.0, "bedrock": 0.0})
+
+    # router.plan works end-to-end against DynamoLedger
+    cands = [cand("g", "warm_gpu", "alpha", cost=4.0), cand("b", "bedrock_ondemand", "beta", cost=5.0)]
+    p = router.plan(task("dyn-t1"), cands, led)
+    assert p.approved and p.chosen is not None
+
+    # Idempotent retry on duplicate key returns replay instead of dynamo_transaction_denied
+    d1 = led.reserve("alpha", "gpu", 5.0, "idem-1", 120, scope("alpha", "t-idem"))
+    assert d1.approved and not d1.idempotent_replay
+    d2 = led.reserve("alpha", "gpu", 5.0, "idem-1", 120, scope("alpha", "t-idem"))
+    assert d2.approved and d2.idempotent_replay and d2.reservation_id == d1.reservation_id
+
+    # Expired reservation is NOT replayed as active
+    clk.advance(seconds=121)
+    d3 = led.reserve("alpha", "gpu", 5.0, "idem-1", 120, scope("alpha", "t-idem"))
+    assert not d3.approved and "dynamo_transaction_denied" in d3.codes
+
+    # Re-reconcile to refresh clock and verify dashboard + parity methods
+    led.touch_reconciled("alpha")
+    led.touch_reconciled("beta")
+    dash = dashboard.build_dashboard(led)
+    assert len(dash["monthly_envelopes"]) == 4
+    assert len(dash["annual_ceilings"]) == 2
+    assert "Finance dashboard" in dashboard.render_html(dash)
+    assert isinstance(led.active_leases("alpha"), list)
+    assert len(led.admission_log()) >= 2
+    assert isinstance(led.history(), list)
+    assert led.row_counts().get("counter", 0) >= 2
+
+
+def test_router_plan_fails_closed_on_backend_exception():
+    class BrokenLedger:
+        policy = base_policy()
+
+        def inference_split(self, account=None):
+            raise RuntimeError("backend down")
+
+    p = router.plan(task("broken"), [cand("g", "warm_gpu", "alpha")], BrokenLedger())
+    assert not p.approved and p.fail_closed
+    assert p.decision.codes == ["ledger_unavailable"]
+
+
+def test_dynamo_missing_counter_denies_over_ceiling_and_backfill_preserves_reservations():
+    clk = Clock(T0)
+    db = FakeDynamo()
+    led = DynamoLedger(base_policy(), client=db, clock=clk)
+    led.touch_reconciled("alpha")
+
+    # Missing counters must NOT admit a reservation larger than ceiling - safety (100 - 1 = 99)
+    over = led.reserve("alpha", "inference", 150.0, "over-1", 60, scope())
+    assert not over.approved and "insufficient_inference" in over.codes
+    assert len(db.calls) == 0  # rejected before transact_write_items
+
+    # Active reservation on missing counter tracks reserved_exposure
+    act = led.reserve("alpha", "inference", 10.0, "keep-1", 300, scope())
+    assert act.approved
+
+    # Backfill preserves active reservation, and release returns exposure cleanly to actual_exposure
+    led.backfill_from_counters(
+        "alpha",
+        {"inference": 25.0, "other_services": 5.0},
+        ytd_total_usd=40.0,
+        inference_breakdown={"gpu": 20.0, "bedrock": 5.0},
+    )
+    st = led.status("alpha")["envelopes"]
+    assert st["inference"]["incurred_usd"] == pytest.approx(25.0)
+    assert st["inference"]["outstanding_reservations_usd"] == pytest.approx(10.0)
+    assert st["inference"]["exposure_usd"] == pytest.approx(35.0)
+    assert st["monthly_total"]["exposure_usd"] == pytest.approx(40.0)
+    assert st["annual_total"]["exposure_usd"] == pytest.approx(50.0)
+
+    assert led.release("alpha", "inference", "keep-1") is True
+    st_after = led.status("alpha")["envelopes"]
+    assert st_after["inference"]["exposure_usd"] == pytest.approx(25.0)
+    assert st_after["inference"]["outstanding_reservations_usd"] == pytest.approx(0.0)
+    assert st_after["monthly_total"]["exposure_usd"] == pytest.approx(30.0)
+    assert st_after["annual_total"]["exposure_usd"] == pytest.approx(40.0)
+
+    # Re-running backfill when reserved_exposure == 0 is 100% idempotent
+    led.backfill_from_counters("alpha", {"inference": 25.0, "other_services": 5.0}, ytd_total_usd=40.0)
+    assert led.status("alpha")["envelopes"]["inference"]["exposure_usd"] == pytest.approx(25.0)
+
+
+def test_aws_reconcile_respects_cost_explorer_lag_cutoff(mk, clock, monkeypatch):
+    p = base_policy()
+    led = mk(p)
+
+    # Old estimate (25h ago, outside 24h CE lag) -> should be superseded
+    old_t = T0 - timedelta(hours=25)
+    clock.dt = old_t
+    d_old = res(led, "alpha", "inference", 10.0, "old-est")
+    led.settle(d_old.reservation_id, 10.0)
+
+    # Recent estimate (2h ago, inside 24h CE lag) -> must survive
+    recent_t = T0 - timedelta(hours=2)
+    clock.dt = recent_t
+    d_rec = res(led, "alpha", "inference", 6.0, "recent-est")
+    led.settle(d_rec.reservation_id, 6.0)
+
+    clock.dt = T0
+
+    def fake_run_aws(profile, args, region=None, **kw):
+        return {
+            "ResultsByTime": [{
+                "TimePeriod": {"Start": "2026-03-01", "End": "2026-03-11"},
+                "Groups": [{"Keys": ["Amazon Bedrock", "NoInstanceType"],
+                            "Metrics": {"UnblendedCost": {"Amount": "10.0"}}}],
+            }]
+        }
+
+    monkeypatch.setattr(aws_billing, "run_aws", fake_run_aws)
+    aws_billing.reconcile_account_from_aws(led, "alpha", observed_at=T0)
+    inf = led.status("alpha")["envelopes"]["inference"]
+    assert inf["incurred_usd"] == pytest.approx(10.0)
+    assert inf["unreported_incurred_estimate_usd"] == pytest.approx(6.0)

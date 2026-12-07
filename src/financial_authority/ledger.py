@@ -365,12 +365,18 @@ class Ledger:
 
     def reconcile_actual(self, account: str, period_month: str, category: str, actual_usd: float,
                          observed_at: datetime | str, breakdown: dict[str, float] | None = None,
-                         caller_role: str = "controller") -> dict[str, Any]:
-        """Replace estimates up to observed_at with billing actuals; keep history."""
+                         caller_role: str = "controller",
+                         supersede_before: datetime | str | None = None) -> dict[str, Any]:
+        """Replace estimates up to supersede_before (default observed_at) with billing actuals; keep history."""
         self._require_controller(caller_role, "reconcile_actual")
         if category not in CATEGORIES:
             raise ValueError(f"unknown category {category}")
         obs_dt = parse_iso(observed_at) if isinstance(observed_at, str) else observed_at
+        sup_dt = (
+            (parse_iso(supersede_before) if isinstance(supersede_before, str) else supersede_before)
+            if supersede_before is not None
+            else obs_dt
+        )
         total = to_micro(actual_usd)
         parts: list[tuple[str | None, int]] = [(None, total)]
         if breakdown:
@@ -383,7 +389,7 @@ class Ledger:
             sup = con.execute(
                 "UPDATE items SET state='superseded' WHERE account=? AND period=? AND category=? "
                 "AND ((state='estimate' AND created_at<=?) OR state='actual')",
-                (account, period_month, category, iso(obs_dt))).rowcount
+                (account, period_month, category, iso(sup_dt))).rowcount
             for sub, amt in parts:
                 con.execute(
                     "INSERT INTO items(uid,account,period,category,sub,state,amount,created_at,note)"
@@ -584,6 +590,53 @@ class DynamoLedger:
         return {"last_reconciled_at": iso(last_dt), "age_seconds": age,
                 "max_staleness_seconds": limit, "fresh": age <= limit}
 
+    def _read_counter_parts(self, pk: str) -> tuple[int, int, int]:
+        """Return (exposure_micro, actual_exposure_micro, reserved_exposure_micro)."""
+        try:
+            resp = self.client.get_item(
+                TableName=self.table,
+                Key={"pk": {"S": pk}, "sk": {"S": "counter"}},
+                ConsistentRead=True,
+            )
+            item = resp.get("Item") or {}
+            exp_m = _ddb_int(item["exposure"]) if "exposure" in item else 0
+            res_m = _ddb_int(item["reserved_exposure"]) if "reserved_exposure" in item else 0
+            if "actual_exposure" in item:
+                act_m = _ddb_int(item["actual_exposure"])
+            else:
+                act_m = max(0, exp_m - res_m)
+            return exp_m, act_m, res_m
+        except Exception:
+            return 0, 0, 0
+
+    def _read_counter_micro(self, pk: str) -> int:
+        return self._read_counter_parts(pk)[0]
+
+    def _put_counter(self, pk: str, actual_m: int, reserved_m: int, updated_at: str) -> None:
+        self.client.put_item(
+            TableName=self.table,
+            Item={
+                "pk": {"S": pk},
+                "sk": {"S": "counter"},
+                "exposure": {"N": str(actual_m + reserved_m)},
+                "actual_exposure": {"N": str(actual_m)},
+                "reserved_exposure": {"N": str(reserved_m)},
+                "updated_at": {"S": updated_at},
+            },
+        )
+
+    def _put_split_meta(self, account: str, period: str, gpu_usd: float, bedrock_usd: float, updated_at: str) -> None:
+        self.client.put_item(
+            TableName=self.table,
+            Item={
+                "pk": {"S": f"meta#split#{account}#{period}"},
+                "sk": {"S": "meta"},
+                "gpu_usd": {"N": str(float(gpu_usd))},
+                "bedrock_usd": {"N": str(float(bedrock_usd))},
+                "updated_at": {"S": updated_at},
+            },
+        )
+
     def backfill_from_counters(
         self,
         account: str,
@@ -591,6 +644,7 @@ class DynamoLedger:
         ytd_total_usd: float,
         observed_at: datetime | str | None = None,
         period: str | None = None,
+        inference_breakdown: dict[str, float] | None = None,
     ) -> None:
         dt = parse_iso(observed_at) if isinstance(observed_at, str) else (observed_at or self.now())
         dt = dt.astimezone(timezone.utc)
@@ -606,31 +660,62 @@ class DynamoLedger:
             (f"{account}#{period}#monthly_total", mon_m),
             (f"{account}#{period[:4]}#annual_total", yr_m),
         )
-        for pk, exposure_m in counters:
-            self.client.put_item(
-                TableName=self.table,
-                Item={
-                    "pk": {"S": pk},
-                    "sk": {"S": "counter"},
-                    "exposure": {"N": str(exposure_m)},
-                    "updated_at": {"S": updated_at},
-                },
+        for pk, actual_m in counters:
+            _, _, reserved_m = self._read_counter_parts(pk)
+            self._put_counter(pk, actual_m, reserved_m, updated_at)
+        if inference_breakdown is not None:
+            self._put_split_meta(
+                account,
+                period,
+                float(inference_breakdown.get("gpu", 0.0)),
+                float(inference_breakdown.get("bedrock", 0.0)),
+                updated_at,
             )
         self.touch_reconciled(account, observed_at=dt)
 
-    def _read_counter_micro(self, pk: str) -> int:
-        try:
-            resp = self.client.get_item(
-                TableName=self.table,
-                Key={"pk": {"S": pk}, "sk": {"S": "counter"}},
-                ConsistentRead=True,
+    def reconcile_actual(
+        self,
+        account: str,
+        period_month: str,
+        category: str,
+        actual_usd: float,
+        observed_at: datetime | str | None = None,
+        breakdown: dict[str, float] | None = None,
+        caller_role: str = "controller",
+        supersede_before: datetime | str | None = None,
+    ) -> dict[str, Any]:
+        """Update DynamoDB actual_exposure for category and recompute monthly_total preserving reservations."""
+        Ledger._require_controller(caller_role, "reconcile_actual")
+        if category not in CATEGORIES:
+            raise ValueError(f"unknown category {category}")
+        obs_dt = parse_iso(observed_at) if isinstance(observed_at, str) else (observed_at or self.now())
+        obs_dt = obs_dt.astimezone(timezone.utc)
+        _ = supersede_before  # accepted for interface parity with SQLite Ledger
+        actual_m = to_micro(actual_usd)
+        if breakdown:
+            parts = {k: to_micro(v) for k, v in breakdown.items()}
+            if abs(sum(parts.values()) - actual_m) > 2:
+                raise ValueError("breakdown must sum to actual_usd")
+            actual_m = sum(parts.values())
+        updated_at = iso(obs_dt)
+        cat_pk = f"{account}#{period_month}#{category}"
+        _, _, cat_res = self._read_counter_parts(cat_pk)
+        self._put_counter(cat_pk, actual_m, cat_res, updated_at)
+
+        _, inf_act, inf_res = self._read_counter_parts(f"{account}#{period_month}#inference")
+        _, oth_act, oth_res = self._read_counter_parts(f"{account}#{period_month}#other_services")
+        self._put_counter(f"{account}#{period_month}#monthly_total", inf_act + oth_act, inf_res + oth_res, updated_at)
+
+        if category == "inference" and breakdown:
+            self._put_split_meta(
+                account,
+                period_month,
+                float(breakdown.get("gpu", 0.0)),
+                float(breakdown.get("bedrock", 0.0)),
+                updated_at,
             )
-            item = resp.get("Item") or {}
-            if "exposure" in item:
-                return _ddb_int(item["exposure"])
-        except Exception:
-            pass
-        return 0
+        self.touch_reconciled(account, observed_at=obs_dt)
+        return {"superseded_rows": 0, "actual_usd": actual_usd}
 
     def status(self, account: str, period: str | None = None) -> dict[str, Any]:
         period = period or self.period()
@@ -644,12 +729,15 @@ class DynamoLedger:
         )
         envelopes: dict[str, dict[str, Any]] = {}
         for name, pk, safety in specs:
-            exp_m = self._read_counter_micro(pk)
+            exp_m, act_m, res_m = self._read_counter_parts(pk)
             ceiling = float(ce[name])
             avail_m = to_micro(ceiling) - exp_m - to_micro(safety)
             envelopes[name] = {
                 "ceiling_usd": ceiling,
-                "incurred_usd": usd(exp_m),
+                "incurred_usd": usd(act_m),
+                "unreported_incurred_estimate_usd": 0.0,
+                "outstanding_reservations_usd": usd(res_m),
+                "unclassified_exposure_usd": 0.0,
                 "safety_allowance_usd": safety,
                 "available_usd": usd(avail_m),
                 "exposure_usd": usd(exp_m),
@@ -659,12 +747,189 @@ class DynamoLedger:
             "period": period,
             "envelopes": envelopes,
             "freshness": self.freshness(account),
+            "inference_split": self.inference_split(account, period=period),
         }
+
+    def _scan_all_items(self) -> list[dict[str, Any]]:
+        if hasattr(self.client, "scan"):
+            items: list[dict[str, Any]] = []
+            kwargs: dict[str, Any] = {"TableName": self.table}
+            while True:
+                resp = self.client.scan(**kwargs)
+                items.extend(resp.get("Items") or [])
+                last_key = resp.get("LastEvaluatedKey")
+                if not last_key:
+                    break
+                kwargs["ExclusiveStartKey"] = last_key
+            return items
+        raw = getattr(self.client, "items", None)
+        if isinstance(raw, dict):
+            return list(raw.values())
+        return []
+
+    def inference_split(
+        self,
+        account: str | None = None,
+        include_reserved: bool = True,
+        period: str | None = None,
+    ) -> dict[str, float]:
+        period = period or self.period()
+        accounts = [account] if account else list(self.policy["accounts"])
+        gpu_usd = 0.0
+        bedrock_usd = 0.0
+        unattributed_usd = 0.0
+        for acct in accounts:
+            split_found = False
+            try:
+                resp = self.client.get_item(
+                    TableName=self.table,
+                    Key={"pk": {"S": f"meta#split#{acct}#{period}"}, "sk": {"S": "meta"}},
+                    ConsistentRead=True,
+                )
+                item = resp.get("Item")
+            except Exception:
+                item = None
+            if item:
+                split_found = True
+                gpu_usd += _ddb_float(item.get("gpu_usd", {"N": "0"}))
+                bedrock_usd += _ddb_float(item.get("bedrock_usd", {"N": "0"}))
+            if not split_found:
+                _, act_m, _ = self._read_counter_parts(f"{acct}#{period}#inference")
+                if act_m > 0:
+                    unattributed_usd += usd(act_m)
+        if include_reserved:
+            for lease in self.active_leases(account):
+                if lease.get("category") != "inference":
+                    continue
+                lease_period = str(lease.get("period") or period)
+                if lease_period != period:
+                    continue
+                sub = lease.get("sub")
+                amt = float(lease.get("amount_usd", 0.0))
+                if sub == "gpu":
+                    gpu_usd += amt
+                elif sub == "bedrock":
+                    bedrock_usd += amt
+                else:
+                    unattributed_usd += amt
+        attributable = gpu_usd + bedrock_usd
+        return {
+            "gpu_usd": gpu_usd,
+            "bedrock_usd": bedrock_usd,
+            "unattributed_usd": unattributed_usd,
+            "gpu_share": gpu_usd / attributable if attributable else 0.0,
+            "bedrock_share": bedrock_usd / attributable if attributable else 0.0,
+        }
+
+    def active_leases(self, account: str | None = None) -> list[dict[str, Any]]:
+        now_ts = int(self.now().timestamp())
+        leases: list[dict[str, Any]] = []
+        for item in self._scan_all_items():
+            sk = item.get("sk", {}).get("S")
+            pk = item.get("pk", {}).get("S", "")
+            if sk != "reservation" or not pk.startswith("res#"):
+                continue
+            exp_val = item.get("expires_at")
+            if exp_val is not None and _ddb_int(exp_val) <= now_ts:
+                continue
+            item_acct = item.get("account", {}).get("S") or (pk.split("#", 2)[1] if pk.count("#") >= 2 else "")
+            if account is not None and item_acct != account:
+                continue
+            exp_str = iso(datetime.fromtimestamp(_ddb_int(exp_val), tz=timezone.utc)) if exp_val is not None else None
+            leases.append({
+                "reservation_id": pk,
+                "account": item_acct,
+                "category": item.get("category", {}).get("S"),
+                "sub": item.get("sub", {}).get("S") if "sub" in item else None,
+                "amount_usd": usd(_ddb_int(item.get("amount", {"N": "0"}))),
+                "expires_at": exp_str,
+                "task_id": item.get("task_id", {}).get("S"),
+                "project": item.get("project", {}).get("S") if "project" in item else None,
+                "period": item.get("period", {}).get("S"),
+            })
+        return leases
+
+    def _record_admission(
+        self,
+        now: datetime,
+        account: str,
+        category: str,
+        amt: int,
+        ok: bool,
+        reasons: list[dict[str, Any]],
+        key: str,
+        scope: dict[str, Any],
+    ) -> None:
+        try:
+            ts_str = iso(now)
+            self.client.put_item(
+                TableName=self.table,
+                Item={
+                    "pk": {"S": f"adm#{ts_str}#{uuid.uuid4().hex[:8]}"},
+                    "sk": {"S": "admission"},
+                    "ts": {"S": ts_str},
+                    "account": {"S": account},
+                    "category": {"S": category},
+                    "amount": {"N": str(amt)},
+                    "approved": {"BOOL": bool(ok)},
+                    "reasons": {"S": json.dumps([r["code"] for r in reasons])},
+                    "key": {"S": str(key)},
+                    "task_id": {"S": str(scope.get("task_id") or "")},
+                    "project": {"S": str(scope.get("project") or "")},
+                },
+            )
+        except Exception:
+            pass
+
+    def admission_log(self, limit: int = 50) -> list[dict[str, Any]]:
+        rows: list[dict[str, Any]] = []
+        for item in self._scan_all_items():
+            if item.get("sk", {}).get("S") != "admission":
+                continue
+            rows.append({
+                "ts": item.get("ts", {}).get("S", ""),
+                "account": item.get("account", {}).get("S"),
+                "category": item.get("category", {}).get("S"),
+                "amount_usd": usd(_ddb_int(item.get("amount", {"N": "0"}))),
+                "approved": bool(item.get("approved", {}).get("BOOL", False)),
+                "reasons": json.loads(item.get("reasons", {}).get("S", "[]")),
+                "key": item.get("key", {}).get("S"),
+                "task_id": item.get("task_id", {}).get("S") or None,
+                "project": item.get("project", {}).get("S") or None,
+            })
+        rows.sort(key=lambda r: r["ts"], reverse=True)
+        return rows[:limit]
+
+    def history(self) -> list[dict[str, Any]]:
+        rows: list[dict[str, Any]] = []
+        for item in self._scan_all_items():
+            if item.get("sk", {}).get("S") != "history":
+                continue
+            rows.append({
+                "ts": item.get("ts", {}).get("S", ""),
+                "event": item.get("event", {}).get("S", ""),
+                "detail": item.get("detail", {}).get("S", "{}"),
+            })
+        rows.sort(key=lambda r: r["ts"])
+        return rows
+
+    def row_counts(self) -> dict[str, int]:
+        now_ts = int(self.now().timestamp())
+        counts: dict[str, int] = {}
+        for item in self._scan_all_items():
+            sk = item.get("sk", {}).get("S", "unknown")
+            if sk == "reservation":
+                exp_val = item.get("expires_at")
+                key = "expired" if (exp_val is not None and _ddb_int(exp_val) <= now_ts) else "reserved"
+            else:
+                key = sk
+            counts[key] = counts.get(key, 0) + 1
+        return counts
 
     def _counter(self, pk: str, limit: int, amt: int) -> dict[str, Any]:
         return {"Update": {
             "TableName": self.table, "Key": {"pk": {"S": pk}, "sk": {"S": "counter"}},
-            "UpdateExpression": "ADD exposure :a",
+            "UpdateExpression": "ADD exposure :a, reserved_exposure :a",
             "ConditionExpression": "attribute_not_exists(exposure) OR exposure <= :room",
             "ExpressionAttributeValues": {":a": {"N": str(amt)}, ":room": {"N": str(limit - amt)}}}}
 
@@ -682,6 +947,10 @@ class DynamoLedger:
             return Decision(False, reasons=[_deny("unknown_account", account)], account=account, category=category)
         if category not in CATEGORIES:
             return Decision(False, reasons=[_deny("unknown_category", str(category))], account=account, category=category)
+        if sub_kind not in (None, *SUB_KINDS):
+            return Decision(False, reasons=[_deny("unknown_sub_kind", str(sub_kind))], account=account, category=category)
+        if category != "inference" and sub_kind:
+            return Decision(False, reasons=[_deny("sub_kind_only_for_inference")], account=account, category=category)
         try:
             amt = to_micro(amount_usd)
             if amt <= 0 or not math.isfinite(float(amount_usd)):
@@ -696,34 +965,72 @@ class DynamoLedger:
         fresh = self.freshness(account)
         if not fresh["fresh"]:
             if fresh["last_reconciled_at"] is None:
-                return Decision(False, reasons=[_deny("never_reconciled", "no billing reconciliation recorded")],
-                                account=account, category=category)
-            return Decision(False, reasons=[_deny("stale_ledger",
-                                                  f"age {fresh['age_seconds']:.0f}s > {fresh['max_staleness_seconds']}s")],
-                            account=account, category=category)
+                reasons = [_deny("never_reconciled", "no billing reconciliation recorded")]
+            else:
+                reasons = [_deny("stale_ledger",
+                                 f"age {fresh['age_seconds']:.0f}s > {fresh['max_staleness_seconds']}s")]
+            self._record_admission(self.now(), account, category, amt, False, reasons, idempotency_key, scope)
+            return Decision(False, reasons=reasons, account=account, category=category)
 
         now = self.now()
         period = self.period(now)
         ce = pol.ceilings(self.policy, account)
-        sf = lambda scope: to_micro(pol.safety_allowance(self.policy, account, scope))  # noqa: E731
+        sf = lambda scope_name: to_micro(pol.safety_allowance(self.policy, account, scope_name))  # noqa: E731
+        envelope_limits = (
+            (category, f"{account}#{period}#{category}", to_micro(ce[category]) - sf(category)),
+            ("monthly_total", f"{account}#{period}#monthly_total", to_micro(ce["monthly_total"]) - sf("total")),
+            ("annual_total", f"{account}#{period[:4]}#annual_total", to_micro(ce["annual_total"]) - sf("total")),
+        )
+        for scope_key, _, eff_limit in envelope_limits:
+            if eff_limit < amt:
+                reasons = [_deny(f"insufficient_{scope_key}",
+                                 f"limit {usd(eff_limit):.6f} < requested {usd(amt):.6f}")]
+                self._record_admission(now, account, category, amt, False, reasons, idempotency_key, scope)
+                return Decision(False, reasons=reasons, account=account, category=category)
+
+        res_pk = f"res#{account}#{idempotency_key}"
+        res_item: dict[str, Any] = {
+            "pk": {"S": res_pk},
+            "sk": {"S": "reservation"},
+            "account": {"S": account},
+            "amount": {"N": str(amt)},
+            "category": {"S": category},
+            "period": {"S": period},
+            "task_id": {"S": scope["task_id"]},
+            "project": {"S": scope["project"]},
+            "expires_at": {"N": str(int(now.timestamp() + ttl_seconds))},
+        }
+        if sub_kind:
+            res_item["sub"] = {"S": sub_kind}
         items = [
-            self._counter(f"{account}#{period}#{category}", to_micro(ce[category]) - sf(category), amt),
-            self._counter(f"{account}#{period}#monthly_total", to_micro(ce["monthly_total"]) - sf("total"), amt),
-            self._counter(f"{account}#{period[:4]}#annual_total", to_micro(ce["annual_total"]) - sf("total"), amt),
-            {"Put": {"TableName": self.table, "Item": {
-                "pk": {"S": f"res#{account}#{idempotency_key}"}, "sk": {"S": "reservation"},
-                "amount": {"N": str(amt)},
-                "category": {"S": category}, "period": {"S": period},
-                "task_id": {"S": scope["task_id"]},
-                "expires_at": {"N": str(int(now.timestamp() + ttl_seconds))}},
-                "ConditionExpression": "attribute_not_exists(pk) AND attribute_not_exists(sk)"}},
+            *(self._counter(pk, eff_limit, amt) for _, pk, eff_limit in envelope_limits),
+            {"Put": {"TableName": self.table, "Item": res_item,
+                     "ConditionExpression": "attribute_not_exists(pk) AND attribute_not_exists(sk)"}},
         ]
         try:
             self.client.transact_write_items(TransactItems=items)
-        except Exception as exc:  # cancellation or any failure denies (fail closed)
-            return Decision(False, reasons=[_deny("dynamo_transaction_denied", type(exc).__name__)],
-                            account=account, category=category)
-        return Decision(True, f"res#{account}#{idempotency_key}", [], account, category, usd(amt))
+        except Exception as exc:  # cancellation or conditional failure: check idempotent replay first
+            try:
+                resp = self.client.get_item(
+                    TableName=self.table,
+                    Key={"pk": {"S": res_pk}, "sk": {"S": "reservation"}},
+                    ConsistentRead=True,
+                )
+                existing = resp.get("Item")
+            except Exception:
+                existing = None
+            if existing is not None:
+                exp_val = existing.get("expires_at")
+                if exp_val is not None and _ddb_int(exp_val) > int(now.timestamp()):
+                    existing_cat = existing.get("category", {}).get("S") or category
+                    existing_amt = _ddb_int(existing.get("amount", {"N": str(amt)}))
+                    return Decision(True, res_pk, [], account, existing_cat, usd(existing_amt),
+                                    idempotent_replay=True)
+            reasons = [_deny("dynamo_transaction_denied", type(exc).__name__)]
+            self._record_admission(now, account, category, amt, False, reasons, idempotency_key, scope)
+            return Decision(False, reasons=reasons, account=account, category=category)
+        self._record_admission(now, account, category, amt, True, [], idempotency_key, scope)
+        return Decision(True, res_pk, [], account, category, usd(amt))
 
     def release(self, account: str, category: str, idempotency_key: str, period: str | None = None) -> bool:
         res_pk = f"res#{account}#{idempotency_key}"
@@ -751,7 +1058,7 @@ class DynamoLedger:
                 "Update": {
                     "TableName": self.table,
                     "Key": {"pk": {"S": f"{account}#{per}#{cat}"}, "sk": {"S": "counter"}},
-                    "UpdateExpression": "ADD exposure :neg",
+                    "UpdateExpression": "ADD exposure :neg, reserved_exposure :neg",
                     "ExpressionAttributeValues": {":neg": neg},
                 }
             },
@@ -759,7 +1066,7 @@ class DynamoLedger:
                 "Update": {
                     "TableName": self.table,
                     "Key": {"pk": {"S": f"{account}#{per}#monthly_total"}, "sk": {"S": "counter"}},
-                    "UpdateExpression": "ADD exposure :neg",
+                    "UpdateExpression": "ADD exposure :neg, reserved_exposure :neg",
                     "ExpressionAttributeValues": {":neg": neg},
                 }
             },
@@ -767,7 +1074,7 @@ class DynamoLedger:
                 "Update": {
                     "TableName": self.table,
                     "Key": {"pk": {"S": f"{account}#{per[:4]}#annual_total"}, "sk": {"S": "counter"}},
-                    "UpdateExpression": "ADD exposure :neg",
+                    "UpdateExpression": "ADD exposure :neg, reserved_exposure :neg",
                     "ExpressionAttributeValues": {":neg": neg},
                 }
             },

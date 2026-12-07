@@ -208,6 +208,7 @@ def reconcile_account_from_aws(
     account: str,
     today: date | None = None,
     observed_at: datetime | str | None = None,
+    ce_lag_hours: float | None = None,
     **kw,
 ) -> dict[str, Any]:
     """Backfill MTD and prior YTD Cost Explorer actuals into the ledger for one account."""
@@ -217,7 +218,14 @@ def reconcile_account_from_aws(
         raise ValueError(f"account {account!r} has no aws_profile configured")
     obs = observed_at or ledger.now()
     obs_dt = datetime.fromisoformat(obs.replace("Z", "+00:00")) if isinstance(obs, str) else obs
-    day = today or obs_dt.astimezone(timezone.utc).date()
+    obs_utc = obs_dt.astimezone(timezone.utc)
+    day = today or obs_utc.date()
+    lag_hours = (
+        float(ledger.policy.get("reconciliation", {}).get("cost_explorer_lag_hours", 24.0))
+        if ce_lag_hours is None
+        else float(ce_lag_hours)
+    )
+    supersede_before = obs_utc - timedelta(hours=lag_hours)
     summary = backfill_periods(prof, day, ledger.policy, **kw)
     if hasattr(ledger, "backfill_from_counters"):
         mtd = summary["mtd"]
@@ -227,6 +235,7 @@ def reconcile_account_from_aws(
             ytd_total_usd=summary["ytd_total_usd"],
             observed_at=obs_dt,
             period=summary["current_month"],
+            inference_breakdown={"gpu": mtd["gpu_usd"], "bedrock": mtd["bedrock_usd"]},
         )
         return summary
     for period_month, bucket in summary["periods"].items():
@@ -237,6 +246,7 @@ def reconcile_account_from_aws(
             bucket["inference_usd"],
             obs_dt,
             breakdown={"gpu": bucket["gpu_usd"], "bedrock": bucket["bedrock_usd"]},
+            supersede_before=supersede_before,
         )
         ledger.reconcile_actual(
             account,
@@ -244,6 +254,7 @@ def reconcile_account_from_aws(
             "other_services",
             bucket["other_services_usd"],
             obs_dt,
+            supersede_before=supersede_before,
         )
     return summary
 

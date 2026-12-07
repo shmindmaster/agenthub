@@ -172,7 +172,7 @@ def plan(task: Task, candidates: list[Candidate], ledger: Ledger, policy: dict[s
         split = ledger.inference_split(None)
         split["by_account"] = {a: sum(v for k, v in ledger.inference_split(a).items() if k.endswith("_usd"))
                                for a in policy["accounts"]}
-    except sqlite3.Error as exc:  # cannot read the ledger: fail closed
+    except Exception as exc:  # cannot read the ledger (SQLite, DynamoDB, or backend error): fail closed
         d = Decision(False, reasons=[{"code": "ledger_unavailable", "detail": str(exc)}])
         return Plan(None, d, rejected=rejected, fail_closed=True)
     ordered, pref = rank(task, viable, policy, split)
