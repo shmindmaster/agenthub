@@ -35,6 +35,9 @@ DAILY_SHARED = 10000
 DAILY_INSERTS = 100
 
 # (bucket, units). "insert" is the separate 100-a-day videos.insert bucket.
+# Calls that create something: a blind retry after a transient error can create it twice.
+NON_IDEMPOTENT = frozenset({"playlists.insert", "playlistItems.insert", "captions.insert",
+                            "playlistImages.insert", "channelSections.insert", "channelBanners.insert"})
 COSTS = {
     "videos.insert": ("insert", 1),
     "videos.list": ("shared", 1),
@@ -286,7 +289,9 @@ class Ctx:
             except Exception as e:
                 if is_quota_error(e):
                     raise QuotaExceeded(redact(e)) from e
-                if is_transient(e) and attempt < 5:
+                # An insert that failed in transit may still have been applied; resending it can create a
+                # duplicate playlist, comment or upload. Reads, updates, sets and deletes are idempotent.
+                if is_transient(e) and attempt < 5 and name not in NON_IDEMPOTENT:
                     attempt += 1
                     self.sleep(min(2 ** attempt, 30))
                     continue
@@ -1809,8 +1814,33 @@ def build_parser():
     return ap
 
 
+VIDEO_ID_WITH_DASH = re.compile(r"-[A-Za-z0-9_-]{10}")
+def protect_dash_ids(argv, parser):
+    """YouTube ids can start with "-", which argparse would read as an option. Swap each such id for a
+    placeholder before parsing (order kept) and return the mapping to restore it afterwards."""
+    known = {s for a in parser._actions for s in a.option_strings}
+    for sub in (a for a in parser._actions if isinstance(a, argparse._SubParsersAction)):
+        for p in sub.choices.values():
+            known |= {s for a in p._actions for s in a.option_strings}
+    mapping, out = {}, []
+    for t in argv:
+        if VIDEO_ID_WITH_DASH.fullmatch(t) and t not in known:
+            token = f"DASHID{len(mapping)}x{t[1:]}"
+            mapping[token] = t
+            t = token
+        out.append(t)
+    return out, mapping
+def restore_dash_ids(args, mapping):
+    for key, value in vars(args).items():
+        if isinstance(value, str) and value in mapping:
+            setattr(args, key, mapping[value])
+        elif isinstance(value, list):
+            setattr(args, key, [mapping.get(v, v) if isinstance(v, str) else v for v in value])
+    return args
 def main(argv=None, ctx_factory=None):
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    safe_argv, dash_ids = protect_dash_ids(list(sys.argv[1:] if argv is None else argv), parser)
+    args = restore_dash_ids(parser.parse_args(safe_argv), dash_ids)
     try:
         if args.cmd == "auth":
             return args.fn(args, None)

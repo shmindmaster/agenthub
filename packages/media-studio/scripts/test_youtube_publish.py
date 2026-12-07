@@ -376,6 +376,23 @@ class PublishFlowTests(Base):
         self.assertEqual((code, self.sleeps), (1, []))
 
 
+class RetryAndIdTests(Base):
+    def test_transient_error_on_an_insert_is_not_resent(self):
+        self.fake.fail["playlists.insert"] = [FakeHttpError(503)]
+        with self.assertRaises(FakeHttpError):
+            self.ctx.call("playlists.insert", Req(self.fake, "playlists.insert", lambda: {"id": "p1"}))
+        self.assertEqual((self.fake.log.count("playlists.insert"), self.sleeps), (1, []))
+    def test_transient_error_on_an_update_is_retried(self):
+        self.fake.fail["videos.update"] = [FakeHttpError(503)]
+        self.ctx.call("videos.update", Req(self.fake, "videos.update", lambda: {"id": "v1"}))
+        self.assertEqual((self.fake.log.count("videos.update"), self.sleeps), (2, [2]))
+    def test_video_ids_starting_with_a_dash_parse_in_place(self):
+        parser = yp.build_parser()
+        argv, ids = yp.protect_dash_ids(["thumbnail", "-abcDEF1234", "poster.jpg"], parser)
+        args = yp.restore_dash_ids(parser.parse_args(argv), ids)
+        self.assertEqual((args.video_id, args.image), ("-abcDEF1234", "poster.jpg"))
+        argv, ids = yp.protect_dash_ids(["delete", "-xyz_-98765"], parser)
+        self.assertEqual(yp.restore_dash_ids(parser.parse_args(argv), ids).video_id, "-xyz_-98765")
 class ReorderTests(Base):
     def apply(self, current, moves):
         work = list(current)
