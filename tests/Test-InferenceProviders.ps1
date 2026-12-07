@@ -673,6 +673,7 @@ try {
         Assert-True ($faIds -contains 'glm-5.4-zai') 'Factory entry for another endpoint must be preserved'
         $faInk = @($fa.customModels | Where-Object { $_.model -eq 'qwen4-35b-uncensored' })
         Assert-True ($faInk.Count -eq 1 -and $faInk[0].maxContextLimit -eq 262144) 'Factory Qwen4 entry must carry maxContextLimit'
+        Assert-True ($faInk[0].noImageSupport -eq $false -and $faInk[0].reasoningEffort -eq 'high') 'Factory Qwen4 entry must enable image input and the registry default effort'
 
         $cl = Get-Content "$fakeHome/.cline/data/settings/providers.json" -Raw -Encoding UTF8 | ConvertFrom-Json
         Assert-True ($cl.lastUsedProvider -eq 'cline') 'Cline lastUsedProvider changed'

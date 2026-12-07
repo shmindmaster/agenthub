@@ -757,6 +757,8 @@
       "provider": "generic-chat-completion-api",
       "maxOutputTokens": 32768,
       "maxContextLimit": 262144,
+      "noImageSupport": false,
+      "reasoningEffort": "high",
       "extraArgs": {
         "model": "qwen4-35b-uncensored"
       }

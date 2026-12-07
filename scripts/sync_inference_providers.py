@@ -278,18 +278,23 @@ def build_factory_entries(spec: dict[str, Any], repo: Path) -> list[dict[str, An
     out = []
     for m in spec["models"]:
         short = m["id"].replace("agent-", "daytona-")
-        out.append(
-            {
-                "model": short,
-                "displayName": m["displayName"],
-                "baseUrl": prov["baseUrl"],
-                "apiKey": f"${{{prov['credentialEnv']}}}",
-                "provider": "generic-chat-completion-api",
-                "maxOutputTokens": m["maxOutputTokens"],
-                "maxContextLimit": m["contextWindow"],
-                "extraArgs": {"model": m["id"]},
-            }
-        )
+        entry = {
+            "model": short,
+            "displayName": m["displayName"],
+            "baseUrl": prov["baseUrl"],
+            "apiKey": f"${{{prov['credentialEnv']}}}",
+            "provider": "generic-chat-completion-api",
+            "maxOutputTokens": m["maxOutputTokens"],
+            "maxContextLimit": m["contextWindow"],
+            # Droid turns image input off for generic-chat-completion-api models unless told otherwise.
+            "noImageSupport": "image" not in m.get("modalities", {}).get("input", []),
+            "extraArgs": {"model": m["id"]},
+        }
+        reasoning = m.get("reasoning") or {}
+        if reasoning.get("supported"):
+            # Setting an effort is also what makes Droid offer the effort selector for an unknown model.
+            entry["reasoningEffort"] = reasoning["default"]
+        out.append(entry)
     return out
 
 
