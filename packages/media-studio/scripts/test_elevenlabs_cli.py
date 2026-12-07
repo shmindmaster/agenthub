@@ -855,5 +855,13 @@ class PaidSpeech(PaidFixture):
         post.assert_not_called()
 
 
+class TimestampFlagOnOtherLanes(unittest.TestCase):
+    """dialogue, sfx and music parsers define no --with-timestamps; the shared runner must not require it."""
+    def test_speech_request_without_the_flag(self):
+        request = governed.speech_request(SimpleNamespace(cache_revision=1), "v", "m", "mp3_44100_128", {})
+        self.assertFalse(request["with_timestamps"])
+    def test_runner_reads_the_flag_defensively(self):
+        source = pathlib.Path(governed.__file__).read_text(encoding="utf-8")
+        self.assertNotIn("args.with_timestamps", source)
 if __name__ == "__main__":
     unittest.main()

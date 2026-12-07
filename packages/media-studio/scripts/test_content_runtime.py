@@ -815,6 +815,19 @@ class LedgerTests(unittest.TestCase):
     def gate_set(self, sha, names):
         return {name: {"pass": True, "output_sha256": sha, "evidence_sha256": "a" * 64} for name in names}
 
+    def test_timestamped_json_accepts_gates_bound_to_the_decoded_audio(self):
+        import base64
+        audio = b"decoded mp3 bytes"
+        body = json.dumps({"audio_base64": base64.b64encode(audio).decode(), "alignment": {}}).encode()
+        claim = self.claim()
+        self.ledger.submitted(claim)
+        result = self.ledger.complete(claim, body, "application/json", "receipt-1")
+        real = ("content", "pronunciation", "listening", "artifact")
+        audio_sha = hashlib.sha256(audio).hexdigest()
+        self.assertNotEqual(audio_sha, result["sha256"])
+        self.assertEqual(self.ledger.accept("account-a", "same", self.gate_set(audio_sha, real))["state"], "accepted")
+        with self.assertRaisesRegex(RuntimeError, "gate"):
+            self.ledger.accept("account-a", "same", self.gate_set("0" * 64, real))
     def test_speaker_identity_is_advisory_and_never_blocks_acceptance(self):
         # Owner direction 2026-10-27: "identity is advisory only; never fail, block or re-voice on speaker similarity".
         claim = self.claim()
