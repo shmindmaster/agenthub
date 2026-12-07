@@ -705,7 +705,7 @@
         "mobile-device-lab",
         "mobile-platform-standard"
       ],
-      "contentHash": "7A870377B9D7A18E283D3ACA09DBE4BE92B82E0A81344482D6C76D627136C6E6",
+      "contentHash": "8DB62AE618A25AB776101A1BA9B352337683155EC14F95CF35555831B838A547",
       "hashBasis": "packages/mobile-development",
       "status": "active-canonical",
       "catalogEntrypoint": "packages/mobile-development/mobile.ps1 catalog",
@@ -876,7 +876,7 @@
         "produce",
         "finish"
       ],
-      "contentHash": "205586447BF32740500BE5EED26D6EE734F1C6D766A3B1E54ED193963195A4D1",
+      "contentHash": "0346DB0565E40A31F1DAF16A65D0639B1052A517C54A0AB695D351C58D8FC836",
       "hashBasis": "packages/media-studio",
       "status": "active-canonical",
       "hostMappings": [

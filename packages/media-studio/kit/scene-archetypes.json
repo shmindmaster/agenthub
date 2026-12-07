@@ -1,5 +1,5 @@
 {
-  "version": "4.8.6",
+  "version": "4.8.7",
   "composition": "Briefing",
   "compositions": { "deck": "Briefing", "film": "Explainer" },
   "explainerGrammar": "explainer/grammar.mjs",
