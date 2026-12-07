@@ -3,9 +3,14 @@
   "mcpServers": {
     "appium-mobile": {
       "type": "stdio",
-      "command": "npx",
+      "command": "node",
       "args": [
-        "-y",
+        "--input-type=module",
+        "--eval",
+        "import { isAbsolute, join } from 'node:path';\nimport { pathToFileURL } from 'node:url';\nconst [codexRoot, cursorRoot, ...args] = process.argv.slice(1);\nconst root = [codexRoot, cursorRoot].find(isAbsolute);\nif (!root) throw new Error('The plugin host did not resolve the mobile plugin root.');\nconst launcher = join(root, 'scripts', 'launch-pinned-mcp.mjs');\nprocess.argv = [process.execPath, launcher, ...args];\nawait import(pathToFileURL(launcher).href);",
+        "--",
+        "${PLUGIN_ROOT}",
+        "${CURSOR_PLUGIN_ROOT}",
         "appium-mcp@1.97.1"
       ],
       "env": {
@@ -14,9 +19,14 @@
     },
     "mobile-mcp": {
       "type": "stdio",
-      "command": "npx",
+      "command": "node",
       "args": [
-        "-y",
+        "--input-type=module",
+        "--eval",
+        "import { isAbsolute, join } from 'node:path';\nimport { pathToFileURL } from 'node:url';\nconst [codexRoot, cursorRoot, ...args] = process.argv.slice(1);\nconst root = [codexRoot, cursorRoot].find(isAbsolute);\nif (!root) throw new Error('The plugin host did not resolve the mobile plugin root.');\nconst launcher = join(root, 'scripts', 'launch-pinned-mcp.mjs');\nprocess.argv = [process.execPath, launcher, ...args];\nawait import(pathToFileURL(launcher).href);",
+        "--",
+        "${PLUGIN_ROOT}",
+        "${CURSOR_PLUGIN_ROOT}",
         "@mobilenext/mobile-mcp@1.0.17"
       ]
     }

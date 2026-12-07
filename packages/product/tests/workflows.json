@@ -140,6 +140,26 @@
         "follow the current runtime, not the alternative",
         "Do not start a GPU, download weights, or enable a model that is switched off"
       ]
+    },
+    {
+      "skill": "user-qa",
+      "kind": "workflow",
+      "input": "Record and assess representative web and native mobile user journeys.",
+      "expected": "Return recordings and an evidence-linked remediation plan.",
+      "evidence": [
+        "Assess each requested app separately.",
+        "Produce an evidence-linked remediation plan for each app."
+      ]
+    },
+    {
+      "skill": "user-qa",
+      "kind": "recovery",
+      "input": "The iOS simulator is unavailable.",
+      "expected": "Record the gap and continue the other journeys.",
+      "evidence": [
+        "If a recorder, role, device, environment or journey is unavailable, capture the blocker and continue independent work.",
+        "Report actual coverage and gaps."
+      ]
     }
   ]
 }

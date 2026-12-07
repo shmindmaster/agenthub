@@ -377,18 +377,18 @@ try {
     $envNoKey = $baseEnv.Clone(); $envNoKey.PATH = $failingOp + $sep + $env:PATH
     $r = Run-Child @('-NoProfile', '-File', $entryPath, '-Action', 'create', '-Prompt', 'ok', '-RunId', 'sh4969-nokey') $envNoKey
     Check 'a missing key refuses with exit 3' ($r.Exit -eq 3) "exit=$($r.Exit) err=$($r.Err)"
-    Check 'the missing-key refusal names the env variable and the 1Password item to create' ($r.Err -match 'DEVIN_CLOUD_API_KEY' -and $r.Err -match 'personal overlay' -and $r.Err -match 'personal overlay item') $r.Err
+    Check 'the missing-key refusal names the env variable and the 1Password item to create' ($r.Err -match 'DEVIN_CLOUD_API_KEY' -and $r.Err -match 'personal overlay') 'refusal did not name the personal overlay'
     Check 'the missing-key refusal prints no JSON' ([string]::IsNullOrWhiteSpace($r.Out)) $r.Out
 
     $envNoOp = $baseEnv.Clone(); $envNoOp.PATH = (Join-Path $fixture 'bin')
     $r = Run-Child @('-NoProfile', '-File', $entryPath, '-Action', 'list') $envNoOp
-    Check 'a missing key with no op CLI also refuses with exit 3' ($r.Exit -eq 3 -and $r.Err -match 'personal overlay' -and $r.Err -match 'not on PATH') "exit=$($r.Exit) err=$($r.Err)"
+    Check 'a missing key with no op CLI also refuses with exit 3' ($r.Exit -eq 3 -and $r.Err -match 'personal overlay' -and $r.Err -match 'not on PATH') "exit=$($r.Exit)"
 
     # Owner direction 2026-11-19: the key comes only through the 1Password service account.
     $envNoToken = $baseEnv.Clone(); $envNoToken.OP_SERVICE_ACCOUNT_TOKEN = $null; $envNoToken.PATH = $keyOp + $sep + $env:PATH
     if (Test-Path -LiteralPath $opArgsFile) { Remove-Item -LiteralPath $opArgsFile -Force }
     $r = Run-Child @('-NoProfile', '-File', $entryPath, '-Action', 'list') $envNoToken
-    Check 'a missing OP_SERVICE_ACCOUNT_TOKEN refuses with exit 3 before op runs' ($r.Exit -eq 3 -and $r.Err -match 'OP_SERVICE_ACCOUNT_TOKEN' -and $r.Err -match 'personal overlay' -and -not (Test-Path -LiteralPath $opArgsFile)) "exit=$($r.Exit) err=$($r.Err)"
+    Check 'a missing OP_SERVICE_ACCOUNT_TOKEN refuses with exit 3 before op runs' ($r.Exit -eq 3 -and $r.Err -match 'OP_SERVICE_ACCOUNT_TOKEN' -and $r.Err -match 'personal overlay' -and -not (Test-Path -LiteralPath $opArgsFile)) "exit=$($r.Exit)"
     Check 'the missing-token refusal never prints the key' (($r.Out + $r.Err) -notmatch [regex]::Escape($syntheticKey))
 
     $envKey = $baseEnv.Clone(); $envKey.DEVIN_CLOUD_API_KEY = $syntheticKey; $envKey.PATH = $failingOp + $sep + $env:PATH
@@ -425,7 +425,11 @@ exit (Invoke-DevinCloudMain -Action create -Prompt 'ok' -RunId 'sh4969-leak')
     Check 'the key resolves from op read when the env variable is unset' ($r.Exit -eq 0 -and $r.Out -match 'devin-mock0001') "exit=$($r.Exit) err=$($r.Err)"
     $opArgs = if (Test-Path -LiteralPath $opArgsFile) { ([IO.File]::ReadAllText($opArgsFile)).Trim() } else { '' }
     $expectedRef = [string]$liveFleet.dispatchPolicy.'devin-cloud'.cloudBudgetAuthorization.keyOpRef
-    Check 'op read is called with the registry keyOpRef' ($opArgs -match '^read\b' -and $opArgs.Contains($expectedRef)) "args=$opArgs"
+    $overlayKey = if ($env:AGENTHUB_OVERLAY) { Join-Path $env:AGENTHUB_OVERLAY 'privacy\devin-cloud-key.json' } else { $null }
+    if ($overlayKey -and (Test-Path -LiteralPath $overlayKey)) {
+        $expectedRef = [string](Get-Content -LiteralPath $overlayKey -Raw -Encoding UTF8 | ConvertFrom-Json).keyOpRef
+    }
+    Check 'op read is called with the registry keyOpRef' ($opArgs -match '^read\b' -and $opArgs.Contains($expectedRef)) 'op read did not use the resolved keyOpRef'
     Check 'a key read from op never reaches stdout or stderr' (($r.Out + $r.Err) -notmatch [regex]::Escape($syntheticKey))
     # Nothing the adapter (or its children) wrote under the fixture or the child's
     # LOCALAPPDATA may hold the key. The op stub's own fixture lines are excluded.

@@ -45,7 +45,7 @@ class Routing(unittest.TestCase):
             self.assertIn("claude-haiku-specs", [l["id"] for l in lanes], need)
             self.assertTrue(r.is_free(lanes[0]), need)
         self.assertNotIn("claude-haiku-specs", [l["id"] for l in r.route(POLICY, ["diagram"])])
-        self.assertIn("ANTHROPIC_API_KEY_BACKUP by name", lane["how"])
+        self.assertIn("Key ANTHROPIC_API_KEY by name", lane["how"])
         self.assertIn("ANTHROPIC_ADMIN_KEY is never used for generation", lane["notes"])
         self.assertIn("model-written-specs.md", lane["how"])
         self.assertIn("never replaces them", lane["notes"])

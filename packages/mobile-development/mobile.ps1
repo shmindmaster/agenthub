@@ -33,6 +33,7 @@ mobile.ps1 test deep [-Json]
 mobile.ps1 sync <productId> -RepoPath <path> -GuestPath <path> [Sync-RepoToGuest options] [-Json]
 mobile.ps1 metro <productId> -ProjectPath <path> [Start-MobileLabMetro options] [-Json]
 mobile.ps1 web <productId> -ProjectPath <path> -Url <url> [Open-MobileLabWebTarget options] [-Json]
+mobile.ps1 remote <productId> -Apk <path> -Package <android.package> -Screenshot <path> [-Json]
 
 Use `catalog` to discover the closed primary/specialty surface. Physical
 devices, signing, push, deep links, observability, EAS, and stores remain
@@ -322,9 +323,37 @@ try {
             Invoke-MobileDelegate -Script $script -Arguments $forward
         }
         'remote' {
-            # The remote Android emulator worker ran on the retired DigitalOcean build droplet.
-            # Daytona has no /dev/kvm, so no remote emulator lane replaces it.
-            throw 'The remote Android worker is retired (2026-11-24): Daytona has no KVM, so no remote emulator exists. Build the APK on a Daytona v2 Linux box with scripts/daytona-run.mjs, or use the Windows emulator (mobile.ps1 start android) or a USB device. iOS: references/forge-mac.md.'
+            if ($Json) { throw 'The remote command streams sandbox output and does not support -Json.' }
+            $product = Resolve-ProductForCommand 'remote'
+            $apk = Get-NamedTokenValue -Name '-Apk' -Remove
+            $package = Get-NamedTokenValue -Name '-Package' -Remove
+            $screenshot = Get-NamedTokenValue -Name '-Screenshot' -Remove
+            Require-NoTokens
+            if ($package -notmatch '^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$') { throw 'Invalid Android package name.' }
+            $apkPath = (Resolve-Path -LiteralPath $apk).Path
+            if (-not (Test-Path -LiteralPath $apkPath -PathType Leaf)) { throw 'APK must be a file.' }
+            $destination = [IO.Path]::GetFullPath($screenshot)
+            if ($apkPath.Contains('=') -or $destination.Contains('=')) { throw 'APK and screenshot paths cannot contain =.' }
+            $source = if ($env:AGENTHUB_SOURCE) { $env:AGENTHUB_SOURCE } else { [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..')) }
+            $runner = Join-Path $source 'scripts/e2b-run.mjs'
+            if (-not $env:AGENTHUB_SOURCE -and -not (Test-Path -LiteralPath $runner -PathType Leaf) -and (Test-Path -LiteralPath 'C:/Repos/shmindmaster/agenthub/scripts/e2b-run.mjs' -PathType Leaf)) {
+                $source = 'C:/Repos/shmindmaster/agenthub'
+                $runner = Join-Path $source 'scripts/e2b-run.mjs'
+            }
+            if (-not (Test-Path -LiteralPath $runner -PathType Leaf)) { throw 'Set AGENTHUB_SOURCE to an AgentHub checkout containing scripts/e2b-run.mjs.' }
+            $wrapper = if ($env:AGENTHUB_E2B_LAUNCHER) { $env:AGENTHUB_E2B_LAUNCHER } else { 'C:/Repos/shmindmaster/agenthub-private/scripts/e2b-run.ps1' }
+            $run = "set -eu`nadb connect 127.0.0.1:5555`nadb -s 127.0.0.1:5555 install /tmp/agenthub-app.apk`nactivity=`$(adb -s 127.0.0.1:5555 shell cmd package resolve-activity --brief -c android.intent.category.LAUNCHER $package | tail -1 | tr -d '\r')`nadb -s 127.0.0.1:5555 shell am start -W -n `"`$activity`"`nsleep 2`nadb -s 127.0.0.1:5555 shell dumpsys activity activities | grep -F 'topResumedActivity=' | grep -F '$package/'`nadb -s 127.0.0.1:5555 exec-out screencap -p > /tmp/agenthub-screen.png"
+            $runArgs = @('--owner', [string]$product.productId, '--repo', $source, '--archive', '--template', 'android-16', '--minutes', '10', '--put', "$apkPath=/tmp/agenthub-app.apk", '--get', "/tmp/agenthub-screen.png=$destination", '--', $run)
+            if (Test-Path -LiteralPath $wrapper -PathType Leaf) {
+                $hostExe = (Get-Process -Id $PID).Path
+                & $hostExe -NoProfile -File $wrapper @runArgs
+            } else {
+                & node $runner @runArgs
+            }
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $png = [IO.File]::ReadAllBytes($destination)
+            if ($png.Length -lt 8 -or [BitConverter]::ToString($png[0..7]) -ne '89-50-4E-47-0D-0A-1A-0A') { throw 'Retrieved screenshot is not a PNG.' }
+            exit 0
         }
         default { throw "Unknown command '$command'." }
     }

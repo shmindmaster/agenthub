@@ -1,6 +1,6 @@
 name: Release
 
-# Pushing a v* tag runs the doctor's type check and tests, then publishes @shmindmaster/agenthub
+# Pushing a v* tag runs the doctor's type check and tests, then publishes agenthub
 # to npm through npm trusted publishing (GitHub Actions OIDC, no stored token) with a provenance
 # attestation. The npm package carries only doctor and the CLI entry; ci.yml covers the
 # PowerShell sync engine on every OS before a commit reaches main.
@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   npm:
-    name: Test and publish @shmindmaster/agenthub to npm
+    name: Test and publish agenthub to npm
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:

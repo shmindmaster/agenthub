@@ -44,7 +44,7 @@ function Resolve-AgentHubPluginReference([string]$Path) {
 
 function Get-AgentHubOldPluginVersions {
     param([string]$HostId, [string]$Plugin, [string]$Root, [string]$ActivePath,
-        [string]$Version, [string[]]$RegisteredPaths = @(), [string]$Manifest = 'plugin.json')
+        [string]$Version, [string[]]$RegisteredPaths = @(), [string[]]$Manifest = @('plugin.json'))
     if ($Version -notmatch '^\d+\.\d+\.\d+$' -or -not $ActivePath -or
         -not (Test-Path -LiteralPath $ActivePath -PathType Container) -or
         -not (Test-Path -LiteralPath $Root -PathType Container)) { return }
@@ -68,7 +68,9 @@ function Get-AgentHubOldPluginVersions {
             New-AgentHubPluginCleanup $HostId $Plugin 'old-cache' $item.FullName 'unmanaged' 'Cache ownership could not be verified.'
             continue
         }
-        $old = Read-AgentHubCleanupJson (Join-Path $item.FullName $Manifest)
+        $manifestPath = $Manifest | ForEach-Object { Join-Path $item.FullName $_ } |
+            Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+        $old = if ($manifestPath) { Read-AgentHubCleanupJson $manifestPath }
         if ($old.name -eq $Plugin -and $old.version -eq $item.Name) {
             New-AgentHubPluginCleanup $HostId $Plugin 'old-cache' $item.FullName
         } else {

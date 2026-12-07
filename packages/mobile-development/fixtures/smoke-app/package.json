@@ -12,6 +12,7 @@
     "react-native": "0.86.2"
   },
   "overrides": {
-    "minimatch": "^11.0.4"
+    "glob": "^14.0.6",
+    "minimatch": "^11.0.8"
   }
 }

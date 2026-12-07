@@ -16,10 +16,10 @@
    settings and `agent/custom-agent.md` both reported owner-authored and left
    intact across an -Apply run. It writes no backup copies and prints the before
    and after SHA-256 of every file it changes.
-   A MANAGED file that an owner has edited is a different case: -Apply repairs it
-   back to the package copy, because repairing drift is what apply is for. Run
-   -Audit first to see that drift, and read the printed before/after pair, or
-   remove the file from the managed list before applying if the edit is wanted.
+   For kilo.jsonc, managed root fields and provider IDs take the package values;
+   an existing user's selected model is retained.
+   extra root fields and provider IDs are retained, including MCP configuration.
+   An existing file that cannot be parsed is refused rather than overwritten.
    -UserProfile redirects the target (default: the current user's profile).
    Evidence for the destinations: ~/.config/kilo/agent/peer.md was discovered
    and enforced by kilo 7.8.27 on 2026-11-10 (registry/fleet-profile.json
@@ -29,6 +29,7 @@
 param(
     [switch]$Audit,
     [switch]$Apply,
+    [switch]$SettingsOnly,
     [string]$UserProfile
 )
 $ErrorActionPreference = 'Stop'
@@ -58,12 +59,59 @@ function Resolve-SettingsText([string]$Path, [string]$ProfileRoot) {
     return ([IO.File]::ReadAllText($Path)).Replace('{userHome}', ($ProfileRoot -replace '\\', '/'))
 }
 
+# JSONC comments are recognized only outside strings; URLs and escaped quotes
+# must remain untouched. Preserve line breaks so parsing errors stay legible.
+function Remove-JsonComments([string]$Text) {
+    $out = New-Object System.Text.StringBuilder
+    $inString = $false; $escaped = $false; $line = $false; $block = $false
+    for ($i = 0; $i -lt $Text.Length; $i++) {
+        $c = $Text[$i]; $next = if ($i + 1 -lt $Text.Length) { $Text[$i + 1] } else { [char]0 }
+        if ($line) { if ($c -eq "`n" -or $c -eq "`r") { $line = $false; [void]$out.Append($c) }; continue }
+        if ($block) { if ($c -eq '*' -and $next -eq '/') { $block = $false; $i++ } elseif ($c -eq "`n" -or $c -eq "`r") { [void]$out.Append($c) }; continue }
+        if ($inString) {
+            [void]$out.Append($c)
+            if ($escaped) { $escaped = $false } elseif ($c -eq '\') { $escaped = $true } elseif ($c -eq '"') { $inString = $false }
+            continue
+        }
+        if ($c -eq '"') { $inString = $true; [void]$out.Append($c); continue }
+        if ($c -eq '/' -and $next -eq '/') { $line = $true; $i++; continue }
+        if ($c -eq '/' -and $next -eq '*') { $block = $true; $i++; continue }
+        [void]$out.Append($c)
+    }
+    if ($block -or $inString) { throw 'Unterminated JSONC comment or string.' }
+    return $out.ToString()
+}
+
+function Merge-KiloSettings([string]$Managed, $Installed) {
+    $want = Remove-JsonComments $Managed | ConvertFrom-Json
+    if ($null -eq $want -or $want -isnot [pscustomobject]) { throw 'Managed Kilo settings must be a JSON object.' }
+    if ($null -ne $Installed) {
+        $have = Remove-JsonComments $Installed | ConvertFrom-Json
+        if ($null -eq $have -or $have -isnot [pscustomobject]) { throw 'Installed Kilo settings must be a JSON object.' }
+        foreach ($p in $have.PSObject.Properties) {
+            if ($p.Name -eq 'model') { $want.model = $p.Value; continue }
+            if (-not $want.PSObject.Properties[$p.Name]) {
+                $want | Add-Member -NotePropertyName $p.Name -NotePropertyValue $p.Value
+            } elseif ($p.Name -in @('provider', 'mcp')) {
+                $destination = $want.($p.Name)
+                if ($p.Value -isnot [pscustomobject] -or $destination -isnot [pscustomobject]) { throw 'Kilo provider and MCP settings must be JSON objects.' }
+                foreach ($provider in $p.Value.PSObject.Properties) {
+                    if (-not $destination.PSObject.Properties[$provider.Name]) {
+                        $destination | Add-Member -NotePropertyName $provider.Name -NotePropertyValue $provider.Value
+                    }
+                }
+            }
+        }
+    }
+    return (($want | ConvertTo-Json -Depth 100) + "`n")
+}
+
 $changed = 0
 
 # --- agent profiles ---
 $srcAgents = Join-Path $source 'agent'
 $dstAgents = Join-Path $target 'agent'
-foreach ($name in $ManagedAgents) {
+foreach ($name in $(if ($SettingsOnly) { @() } else { $ManagedAgents })) {
     $src = Join-Path $srcAgents $name
     $dst = Join-Path $dstAgents $name
     $srcHash = Get-Sha256 $src
@@ -97,8 +145,9 @@ if (Test-Path -LiteralPath $srcSettings -PathType Leaf) {
     if ($existing -and $existing.PSIsContainer) { Write-Host 'refused-dir      kilo.jsonc (a directory occupies the path)'
     } elseif ($existing -and ($existing.Attributes -band [IO.FileAttributes]::ReparsePoint)) { Write-Host 'refused-link     kilo.jsonc (a link occupies the path)'
     } else {
-        $expected = Resolve-SettingsText $srcSettings $UserProfile
         $installed = if (Test-Path -LiteralPath $dstSettings -PathType Leaf) { [IO.File]::ReadAllText($dstSettings) } else { $null }
+        try { $expected = Merge-KiloSettings (Resolve-SettingsText $srcSettings $UserProfile) $installed }
+        catch { Write-Host 'refused-parse    kilo.jsonc (settings could not be safely merged)'; throw }
         $state = if ($null -eq $installed) { 'missing' } elseif ($installed -ceq $expected) { 'current' } else { 'drift' }
         Write-Host ("{0,-16} {1}" -f $state, $ManagedSettings)
         if ($Apply -and $state -ne 'current') {

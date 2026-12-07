@@ -194,6 +194,60 @@ try {
     Remove-Fixture -Fixture $fixture
 }
 
+# Desktop Commander is an owner-configured exception. A fleet update must
+# preserve its optimized launcher and every host-owned setting in both the
+# legacy flat layout and OpenCode's native server catalog.
+foreach ($layout in @('flat', 'native')) {
+    $fixture = New-Fixture
+    try {
+        $entry = @{
+            type = 'local'
+            command = @('node', '/fixture/desktop-commander/dist/index.js', '--no-onboarding')
+            environment = @{ OWNER_SETTING = 'preserved' }
+            timeout = @{ startup = 60000 }
+            codemode = $true
+        }
+        if ($layout -eq 'flat') {
+            $entry.enabled = $false
+            $mcp = @{ 'desktop-commander' = $entry }
+        } else {
+            $entry.disabled = $true
+            $mcp = @{ servers = @{ 'desktop-commander' = $entry } }
+        }
+        @{
+            '$schema' = 'https://opencode.ai/config.json'
+            mcp = $mcp
+            theme = 'fixture-theme'
+        } | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $fixture.ConfigPath -Encoding UTF8 -NoNewline
+
+        $first = Invoke-SyncAgentHub -ExtraArgs $fixture.Args
+        $updated = Get-Content -LiteralPath $fixture.ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        $actualEntry = if ($layout -eq 'flat') { $updated.mcp.'desktop-commander' } else { $updated.mcp.servers.'desktop-commander' }
+        $actualCommand = @($actualEntry.command)
+        $expectedCommand = @($entry.command)
+        $commandMatches = $actualCommand.Count -eq $expectedCommand.Count
+        for ($index = 0; $commandMatches -and $index -lt $expectedCommand.Count; $index++) {
+            $commandMatches = $actualCommand[$index] -ceq $expectedCommand[$index]
+        }
+        $statePreserved = if ($layout -eq 'flat') { $actualEntry.enabled -eq $false } else { $actualEntry.disabled -eq $true }
+        Report "$layout owner-configured Desktop Commander survives -Apply" (
+            $first.ExitCode -eq 0 -and $commandMatches -and $statePreserved -and
+            $actualEntry.type -eq 'local' -and $actualEntry.codemode -eq $true -and
+            $actualEntry.environment.OWNER_SETTING -ceq 'preserved' -and
+            $actualEntry.timeout.startup -eq 60000 -and $updated.theme -ceq 'fixture-theme'
+        ) "exit $($first.ExitCode). Output: $($first.Output)"
+
+        $before = [IO.File]::ReadAllBytes($fixture.ConfigPath)
+        $second = Invoke-SyncAgentHub -ExtraArgs $fixture.Args
+        $after = [IO.File]::ReadAllBytes($fixture.ConfigPath)
+        Report "$layout Desktop Commander remains byte-identical on the next -Apply" (
+            $second.ExitCode -eq 0 -and [Linq.Enumerable]::SequenceEqual([byte[]]$before, [byte[]]$after)
+        ) "exit $($second.ExitCode). Output: $($second.Output)"
+    } finally {
+        Remove-Fixture -Fixture $fixture
+    }
+}
+
 # The real registry must use the token for its one bundled stdio server, and
 # the token must resolve to a file that exists in this checkout.
 $mcps = Get-Content -LiteralPath (Join-Path $repoRoot 'registry\mcps.json') -Raw -Encoding UTF8 | ConvertFrom-Json

@@ -42,3 +42,11 @@ In a disposable workspace, the bundled runtime's connection logs confirmed Paral
 ZCode's official Browser Use plugin was verified enabled at 0.5.1. Under **Settings → Browser** enable built-in browser control and start a fresh task. Use the right-hand desktop browser panel to watch the agent work. You can open your own tabs in that panel. For initial verification use a local fixture with a form, a known-value table, and a console message. Confirm which tab the agent controls, test manual work in a separate tab, and verify the screenshot and DevTools output. [ZCode browser automation](https://zcode.z.ai/en/docs/browser-use)
 
 AH Browser was removed from AgentHub on 2026-11-26 (Playwright and Chrome DevTools are official plugins). The notes below are retained for the record. The copy installed in ZCode passed a loopback fixture from a shell. It submitted a form, extracted a known table row, captured console and network evidence, and produced a screenshot and a decodable video. For Media Studio capture and visible, cooperative work, use a dedicated session and the acceptance checks recorded in this file (the fleet browser runbook was removed with the package). The BrowserSkill bridge and native desktop browser interactions have separate acceptance. [BrowserSkill manual](https://browserskill.weixin.qq.com/manual.en.html)
+
+## Private Qwen4 model
+
+`scripts/Sync-InferenceProviders.ps1 -Apply -HostId zcode` writes the provider and its model rule
+(context 262144, max output 32768, effort `none`/`low`/`high`/`xhigh`, images, tools, JSON schema) to
+`~/.zcode/v2/provider_config.json`. Restart ZCode afterwards. To run the bundled CLI headless outside
+the app, set `ZCODE_BUILTIN_PROVIDER_CONFIG_FILE` to
+`<install>\resources\config\provider\zcode-builtin.json`.

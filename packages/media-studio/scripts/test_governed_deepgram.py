@@ -133,6 +133,15 @@ class AdapterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             plan(voice="flux-unknown-en")
 
+    def test_featured_english_voices_allowed_and_unlisted_refused(self):
+        # Owner direction 2026-12-03: the allowlist is Deepgram's featured English set,
+        # so long-form narration can cast several distinct speakers. Price policy unchanged.
+        for voice in ("flux-jordan-en", "flux-warren-en", "flux-tegan-en", "flux-florence-en"):
+            self.assertEqual(plan(voice=voice)["request"]["model"], voice)
+        for voice in ("flux-zoe-en", "flux-alicia-en", "aura-2-thalia-en"):
+            with self.assertRaises(ValueError):
+                plan(voice=voice)
+
     def test_cli_haley_voice_is_bound_to_the_request_receipt_and_cache(self):
         ledger = self.ledger()
         text = self.root / "text.txt"

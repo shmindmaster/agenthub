@@ -175,6 +175,7 @@ if (-not $capReg)    { throw "Missing $CapabilitiesFile" }
 # Check before any host writes, including apply without -Validate.
 $retiredMcpKeys = @($mcpsReg.retiredMcpIds | Where-Object { $_ })
 $retiredMcpPackages = @($mcpsReg.retiredMcpPackages | Where-Object { $_ })
+$fleetSuppressedMcpKeys = @($mcpsReg.fleetSuppressedMcpIds | Where-Object { $_ })
 foreach ($server in @($mcpsReg.mcpServers)) {
     if ($server.id -in $retiredMcpKeys) { throw "Retired MCP id cannot be registered: $($server.id)" }
     $launch = @([string]$server.command) + @($server.args)
@@ -205,6 +206,7 @@ if ($capabilityCount -eq 0) {
 }
 $overlayRoot = Get-AgentHubOverlayRoot -RepositoryRoot $RegistryRoot -ReportPrimaryCheckout:(-not $QuietOverlayResolution)
 $capReg.capabilities = @(Get-AgentHubEffectiveCapabilities -CapabilitiesDocument $capReg -OverlayRoot $overlayRoot)
+$capReg.capabilities = @($capReg.capabilities | Where-Object { $_.id -notin @($capReg.fleetSuppressedCapabilities) })
 if (@($capReg.capabilities).Count -eq 0) {
     throw "Registry root '$RegistryRoot' resolved to zero effective capabilities after overlay filtering. Refusing to report success against an empty work set."
 }
@@ -1235,6 +1237,169 @@ function Set-CodexManagedMarketplaceSources {
     throw 'Codex AgentHub marketplace is missing while the connector registry records an installed AgentHub plugin. Restore it through Codex plugin management before synchronizing.'
 }
 
+function ConvertTo-GitHubHttpsUrl {
+    param([string]$Url)
+    $value = ([string]$Url).Trim()
+    # An SSH host alias such as git@github-shmindmaster: (an ~/.ssh/config Host entry) is still GitHub.
+    if ($value -match '^git@github(?:\.com|-[A-Za-z0-9._-]+):(?<repo>.+?)(?:\.git)?/?$') { return "https://github.com/$($Matches.repo)" }
+    if ($value -match '^(?:https?|ssh)://(?:[^@/]+@)?github\.com/(?<repo>.+?)(?:\.git)?/?$') { return "https://github.com/$($Matches.repo)" }
+    return ($value.TrimEnd('/') -replace '\.git$', '')
+}
+
+# Cursor's native plugin route (owner direction 2026-12-01: Cursor no longer
+# imports Claude's plugins). A Cursor marketplace is an account-side record that
+# indexes a GitHub repository's .cursor-plugin/marketplace.json, so the public
+# row comes from managedMarketplaces and the private overlay contributes its own
+# manifest and origin when it is present. Nothing private is named in the
+# public registry.
+function Get-CursorManagedMarketplaces {
+    param(
+        [object]$ConnectorRegistry,
+        [string]$OverlayRoot
+    )
+    $rows = @()
+    if ($ConnectorRegistry -and $ConnectorRegistry.PSObject.Properties['managedMarketplaces']) {
+        foreach ($row in @($ConnectorRegistry.managedMarketplaces | Where-Object {
+            [string]$_.hostId -eq 'cursor' -and -not [string]::IsNullOrWhiteSpace([string]$_.gitUrl)
+        })) {
+            $rows += [pscustomobject]@{ name = [string]$row.name; gitUrl = ConvertTo-GitHubHttpsUrl ([string]$row.gitUrl) }
+        }
+    }
+    if ($OverlayRoot) {
+        $manifestPath = Join-Path $OverlayRoot '.cursor-plugin/marketplace.json'
+        if (Test-Path -LiteralPath $manifestPath -PathType Leaf) {
+            $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            $origin = @(& git -C $OverlayRoot remote get-url origin 2>$null) | Select-Object -First 1
+            if ($LASTEXITCODE -eq 0 -and $origin -and $manifest.name) {
+                $rows += [pscustomobject]@{ name = [string]$manifest.name; gitUrl = ConvertTo-GitHubHttpsUrl ([string]$origin) }
+            }
+        }
+    }
+    return @($rows)
+}
+
+# Cursor CLI and git remote calls go through these three seams so the pin
+# logic can be exercised without a signed-in cursor-agent or the network.
+function Get-CursorAgentCli {
+    return Get-Command cursor-agent -ErrorAction SilentlyContinue | Select-Object -First 1
+}
+
+function Invoke-CursorAgentCli {
+    param($Cli, [string[]]$Arguments)
+    $output = @(& $Cli @Arguments 2>&1)
+    return [pscustomobject]@{ exitCode = $LASTEXITCODE; output = ($output -join "`n") }
+}
+
+# The remote HEAD a Cursor marketplace should be pinned to, or '' when the
+# remote cannot be read (offline, no credentials). Never prompts: a credential
+# dialog would take the screen from a windowless sync.
+function Get-GitRemoteHead {
+    param([string]$Url)
+    $saved = @{ GIT_TERMINAL_PROMPT = $env:GIT_TERMINAL_PROMPT; GCM_INTERACTIVE = $env:GCM_INTERACTIVE }
+    try {
+        $env:GIT_TERMINAL_PROMPT = '0'
+        $env:GCM_INTERACTIVE = 'never'
+        $line = @(& git ls-remote $Url HEAD 2>$null) | Select-Object -First 1
+        if ($LASTEXITCODE -ne 0 -or -not $line) { return '' }
+        $sha = (([string]$line) -split '\s+')[0]
+        if ($sha -match '^[0-9a-f]{40}$') { return $sha }
+        return ''
+    } catch {
+        return ''
+    } finally {
+        foreach ($name in @($saved.Keys)) {
+            if ($null -eq $saved[$name]) { Remove-Item -Path "env:$name" -ErrorAction SilentlyContinue }
+            else { Set-Item -Path "env:$name" -Value $saved[$name] }
+        }
+    }
+}
+
+# Cursor pins a marketplace to the commit it resolved when it was added, and
+# `cursor-agent plugin marketplace update` only re-indexes that pin. A pin that
+# lags the remote HEAD therefore serves stale plugins while looking registered,
+# so it is drift, never 'unchanged': audit reports it and apply re-registers the
+# marketplace (remove, then add). Installed plugins and their caches survive the
+# remove (verified 2026-12-02). Same rule as Sync-Plugins.ps1 Update-CursorMarketplaceRow.
+function Sync-CursorMarketplaces {
+    param(
+        [object[]]$Marketplaces,
+        [switch]$WhatIf,
+        [switch]$AlternateProfile
+    )
+    $results = @()
+    if (-not $Marketplaces -or $Marketplaces.Count -eq 0) { return $results }
+    $new = { param($m, $status, $detail) [pscustomobject]@{ target = "cursor-marketplace:$($m.name)"; gitUrl = $m.gitUrl; status = $status; detail = $detail } }
+    if ($AlternateProfile) {
+        foreach ($m in $Marketplaces) { $results += & $new $m 'skipped' 'Cursor marketplaces are account-side. Register them from the invoking profile.' }
+        return $results
+    }
+    $cli = Get-CursorAgentCli
+    if (-not $cli) {
+        foreach ($m in $Marketplaces) { $results += & $new $m 'blocked' 'cursor-agent CLI unavailable.' }
+        return $results
+    }
+    $readListed = {
+        $call = Invoke-CursorAgentCli -Cli $cli -Arguments @('plugin', 'marketplace', 'list', '--format', 'json')
+        if ($call.exitCode -ne 0 -or [string]::IsNullOrWhiteSpace($call.output)) { return $null }
+        return ,@($call.output | ConvertFrom-Json)
+    }
+    $findByUrl = { param($list, $url) @($list | Where-Object { $_.gitUrl -and (ConvertTo-GitHubHttpsUrl ([string]$_.gitUrl)) -ieq $url }) }
+    $listed = & $readListed
+    if ($null -eq $listed) {
+        foreach ($m in $Marketplaces) { $results += & $new $m 'blocked' 'cursor-agent plugin marketplace list failed. Run cursor-agent login in the owner terminal.' }
+        return $results
+    }
+    foreach ($m in $Marketplaces) {
+        $registered = & $findByUrl $listed $m.gitUrl
+        if ($registered.Count) {
+            $name = [string]$registered[0].name
+            $pin = [string]$registered[0].gitRef
+            $head = Get-GitRemoteHead -Url $m.gitUrl
+            if (-not $head) {
+                $results += & $new $m 'unchanged' "Registered as '$name' at $pin. The remote HEAD could not be read, so pin freshness was not checked."
+                continue
+            }
+            if ($pin -eq $head) {
+                $results += & $new $m 'unchanged' "Registered as '$name' at $pin, the remote HEAD."
+                continue
+            }
+            if ($WhatIf) {
+                $results += & $new $m 'drift' "Registered as '$name' but pinned at $pin while the remote HEAD is $head, so Cursor serves stale plugins. Sync-AgentHub -Apply re-registers it."
+                continue
+            }
+            $removed = Invoke-CursorAgentCli -Cli $cli -Arguments @('plugin', 'marketplace', 'remove', $name)
+            $added = Invoke-CursorAgentCli -Cli $cli -Arguments @('plugin', 'marketplace', 'add', $m.gitUrl)
+            $after = & $readListed
+            $now = if ($after) { & $findByUrl $after $m.gitUrl } else { @() }
+            if ($removed.exitCode -eq 0 -and $added.exitCode -eq 0 -and $now.Count -and [string]$now[0].gitRef -eq $head) {
+                $results += & $new $m 'updated' "Re-registered at the remote HEAD $head (was $pin); installed plugins are kept."
+            } else {
+                $observed = if ($now.Count) { "pinned at $($now[0].gitRef)" } else { 'not registered' }
+                $results += & $new $m 'failed' "Re-registering to move the pin from $pin to $head failed (remove exit $($removed.exitCode), add exit $($added.exitCode)); the marketplace now reads back $observed. Run cursor-agent plugin marketplace add $($m.gitUrl) in the owner terminal."
+            }
+            continue
+        }
+        $clash = @($listed | Where-Object { [string]$_.name -eq $m.name })
+        if ($clash.Count) {
+            $results += & $new $m 'unmanaged' "A Cursor marketplace named '$($m.name)' points at $($clash[0].gitUrl). Remove it with cursor-agent plugin marketplace remove before AgentHub registers its own."
+            continue
+        }
+        if ($WhatIf) {
+            $results += & $new $m 'drift' 'Not registered. Sync-AgentHub -Apply runs cursor-agent plugin marketplace add.'
+            continue
+        }
+        $added = Invoke-CursorAgentCli -Cli $cli -Arguments @('plugin', 'marketplace', 'add', $m.gitUrl)
+        $after = & $readListed
+        $verified = $added.exitCode -eq 0 -and $after -and (& $findByUrl $after $m.gitUrl).Count
+        if ($verified) {
+            $results += & $new $m 'updated' 'Registered. Install each ah-* plugin once from Cursor Plugins at user scope; cursor-agent has no plugin install command.'
+        } else {
+            $results += & $new $m 'failed' "cursor-agent plugin marketplace add exited $($added.exitCode) and the marketplace did not read back."
+        }
+    }
+    return $results
+}
+
 function ConvertTo-HostEnvironmentReference {
     param(
         [string]$Value,
@@ -1403,12 +1568,29 @@ function Sync-HostMcp-Grok {
         $mcp = $Mcps[$name]
         $sectionPattern = Get-CodexMcpSectionPattern -Key $name
         $canonicalSectionExists = [regex]::IsMatch($existing, $sectionPattern)
-        foreach ($alias in @(Get-McpAliasesForCanonicalKey $name)) {
+        $wasDisabled = $false
+        $oldNames = @($name) + @(Get-McpAliasesForCanonicalKey $name)
+        # Migrate only the known retired hosted URL, leaving an unrelated local
+        # server named docwise alone. This writer touches the user profile only.
+        if ($name -eq 'docwise-remote') {
+            $legacyPattern = Get-CodexMcpSectionPattern -Key 'docwise'
+            $legacy = [regex]::Match($existing, $legacyPattern)
+            if ($legacy.Success -and $legacy.Value -match '(?m)^\s*url\s*=\s*["'']https://docwise\.mahumtech\.com/mcp["'']\s*(?:#.*)?$') {
+                $oldNames += 'docwise'
+            }
+            foreach ($oldName in $oldNames) {
+                $oldSection = [regex]::Match($existing, (Get-CodexMcpSectionPattern -Key $oldName))
+                if ($oldSection.Success -and $oldSection.Value -match '(?m)^\s*enabled\s*=\s*false\s*(?:#.*)?$') { $wasDisabled = $true }
+            }
+        }
+        foreach ($alias in @($oldNames | Where-Object { $_ -ne $name })) {
             $existing = [regex]::Replace($existing, (Get-CodexMcpSectionPattern -Key $alias), '', [System.Text.RegularExpressions.RegexOptions]::Multiline)
         }
         $lines = [System.Collections.Generic.List[string]]::new()
         $null = $lines.Add("[mcp_servers.$name]")
-        if ($mcp.ContainsKey('enabled')) {
+        if ($wasDisabled) {
+            $null = $lines.Add('enabled = false')
+        } elseif ($mcp.ContainsKey('enabled')) {
             $enabled = if ([bool]$mcp.enabled) { 'true' } else { 'false' }
             $null = $lines.Add("enabled = $enabled")
         }
@@ -1606,7 +1788,24 @@ function Sync-HostMcp-ConvertedJsonFile {
     if (-not $root.ContainsKey($JsonProperty)) { $root[$JsonProperty] = @{} }
     elseif (-not ($root[$JsonProperty] -is [hashtable])) { $root[$JsonProperty] = ConvertTo-Hashtable $root[$JsonProperty] }
 
-    $servers = Normalize-McpTargetKeys -Target $root[$JsonProperty]
+    $servers = $root[$JsonProperty]
+    # Retired hosted DocWise used this key in Cursor's user-level config.
+    # Do not alias an unrelated local stdio server with the same name.
+    if ($ReplaceExistingEntries -and $McpEntries.ContainsKey('docwise-remote') -and $servers.ContainsKey('docwise')) {
+        $legacy = ConvertTo-Hashtable $servers['docwise']
+        if ($legacy -is [hashtable] -and $legacy.url -eq 'https://docwise.mahumtech.com/mcp') {
+            if (-not $servers.ContainsKey('docwise-remote')) { $servers['docwise-remote'] = $legacy }
+            else {
+                $current = ConvertTo-Hashtable $servers['docwise-remote']
+                if ($current -isnot [hashtable]) { $current = @{} }
+                if ($legacy.disabled -eq $true) { $current.disabled = $true }
+                if ($legacy.ContainsKey('enabled') -and $legacy.enabled -eq $false) { $current.disabled = $true }
+                $servers['docwise-remote'] = $current
+            }
+            $servers.Remove('docwise')
+        }
+    }
+    $servers = Normalize-McpTargetKeys -Target $servers
     $servers = Remove-McpTargetKeys -Target $servers -Keys $SuppressedKeys
     $canonicalKeys = @{}
     foreach ($key in $McpEntries.Keys) {
@@ -1624,6 +1823,15 @@ function Sync-HostMcp-ConvertedJsonFile {
             # a managed entry retains an unknown historical field. For these
             # strict schemas, canonical ownership means replacing the whole
             # managed entry rather than preserving vendor-invalid residue.
+            # Preserve a user's explicit DocWise disable choice when refreshing
+            # the strict Cursor entry; do not reactivate it during fleet sync.
+            if ($targetKey -eq 'docwise-remote') {
+                $existing = ConvertTo-Hashtable $servers[$targetKey]
+                if ($existing -is [hashtable]) {
+                    if ($existing.ContainsKey('disabled')) { $target.disabled = $existing.disabled }
+                    if ($existing.ContainsKey('enabled') -and $existing.enabled -eq $false) { $target.disabled = $true }
+                }
+            }
             $servers[$targetKey] = $target
             continue
         }
@@ -1692,6 +1900,9 @@ function ConvertTo-CopilotMcpEntry {
         if ($CanonicalEntry.ContainsKey('headers')) {
             $entry.headers = Convert-McpStringMapEnvironmentReferences -Map $CanonicalEntry.headers -Style braced
         }
+        if ($CanonicalEntry.ContainsKey('tools')) {
+            $entry.tools = @($CanonicalEntry.tools)
+        }
     } elseif ($CanonicalEntry.type -eq 'stdio') {
         $entry.type = 'stdio'
         $entry.command = $CanonicalEntry.command
@@ -1734,7 +1945,11 @@ function ConvertTo-CursorMcpEntry {
     if ($CanonicalEntry.type -eq 'http') {
         $entry.url = $CanonicalEntry.url
         if ($CanonicalEntry.ContainsKey('headers')) {
-            $entry.headers = Convert-McpStringMapEnvironmentReferences -Map $CanonicalEntry.headers -Style braced
+            if ($CanonicalEntry.headerEnvStyle -eq 'native') {
+                $entry.headers = ConvertTo-Hashtable $CanonicalEntry.headers
+            } else {
+                $entry.headers = Convert-McpStringMapEnvironmentReferences -Map $CanonicalEntry.headers -Style braced
+            }
         }
     } elseif ($CanonicalEntry.type -eq 'stdio') {
         $entry.command = $CanonicalEntry.command
@@ -2033,11 +2248,14 @@ function Sync-HostMcp-OpenCode {
         }
     }
 
-    # Registry-owned host-level defaults (SH-4674): the canonical value wins,
-    # every other key in the file is preserved. This is what lets a fleet sync
-    # reproduce the zero-thought OpenCode setup (default and small model)
-    # instead of only round-tripping the MCP section.
-    foreach ($defaultKey in $ManagedDefaults.Keys) { $root[$defaultKey] = $ManagedDefaults[$defaultKey] }
+    # Registry-owned host-level defaults (SH-4674): preserve any existing
+    # non-empty user-configured value; populate the canonical default only when
+    # the key is absent or blank.
+    foreach ($defaultKey in $ManagedDefaults.Keys) {
+        if (-not $root.ContainsKey($defaultKey) -or [string]::IsNullOrWhiteSpace([string]$root[$defaultKey])) {
+            $root[$defaultKey] = $ManagedDefaults[$defaultKey]
+        }
+    }
 
     $stableNewJson = Get-StableJsonString $root
     $stableExistingJson = Get-StableJsonString (Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json)
@@ -2202,6 +2420,7 @@ function Sync-HostMcp-Windsurf {
 # read `$Audit -or (-not $Apply -and -not $Validate)`, so a bare -Validate run
 # merged canonical MCP entries into every live host config on the machine.
 $whatIfMode = -not $Apply
+$script:marketplaceFailures = @()
 
 $onDemandLocalMcpKeys = @($mcpsReg.mcpServers | Where-Object {
     [string]$_.activationMode -eq 'on-demand-local'
@@ -2238,7 +2457,7 @@ $persistentExceptionServers = @($mcpsReg.mcpServers | Where-Object {
 $candidateServers = @(($scopedCandidateServers + $persistentExceptionServers) |
     Sort-Object -Property id -Unique | Where-Object {
         # The generic writers cannot reproduce native authentication helpers.
-        [string]$_.scope -ne 'owner-configured' -and (
+        $_.id -notin $fleetSuppressedMcpKeys -and [string]$_.scope -ne 'owner-configured' -and (
             [string]$_.activationMode -ne 'on-demand-local' -or
             (Resolve-McpAliasKey ([string]$_.id)) -in $persistedOnDemandLocalMcpKeys)
     })
@@ -2311,7 +2530,7 @@ foreach ($agent in $agentsToSync) {
     if ($agent.id -in $optInDisabledHosts) {
         $nonPersistedOnDemandLocalMcpKeys = @($nonPersistedOnDemandLocalMcpKeys | Where-Object { $_ -notin $optInDisabledLocalMcpKeys })
     }
-    $suppressedKeys = @($pluginOwnedKeys) + @($nonPersistedOnDemandLocalMcpKeys) + @($retiredMcpKeys)
+    $suppressedKeys = @($pluginOwnedKeys) + @($nonPersistedOnDemandLocalMcpKeys) + @($retiredMcpKeys) + @($fleetSuppressedMcpKeys)
     if ($gatewayPlan) { $suppressedKeys += @($gatewayPlan.managedKeys) }
     # A plugin-only host loses every registry entry the policy does not allow,
     # including one written by an older sync.
@@ -2340,6 +2559,12 @@ foreach ($agent in $agentsToSync) {
         'cursor' {
             $r = Sync-HostMcp-ConvertedJsonFile -Path $agent.nativePaths.mcp -McpEntries $hostMcpEntries -Converter ${function:ConvertTo-CursorMcpEntry} -SuppressedKeys $suppressedKeys -ReplaceExistingEntries -WhatIf:$whatIfMode -Prune:$Prune
             $hostDrift.mcp += $r
+            $alternateProfile = [bool]($invokingUserProfile -and -not $targetUserProfile.Equals($invokingUserProfile, [StringComparison]::OrdinalIgnoreCase))
+            $hostDrift.marketplaces = @(Sync-CursorMarketplaces `
+                -Marketplaces (Get-CursorManagedMarketplaces -ConnectorRegistry $connectorReg -OverlayRoot $overlayRoot) `
+                -WhatIf:$whatIfMode `
+                -AlternateProfile:$alternateProfile)
+            $script:marketplaceFailures += @($hostDrift.marketplaces | Where-Object status -EQ 'failed')
         }
         'vscode-insiders' {
             $r = Sync-HostMcp-JsonFile -Path $agent.nativePaths.mcp -McpEntries $hostMcpEntries -JsonProperty 'servers' -SuppressedKeys $suppressedKeys -WhatIf:$whatIfMode -Prune:$Prune
@@ -2463,6 +2688,17 @@ if ($validationErrors.Count -gt 0) {
 $driftReport.hosts | ForEach-Object {
     $mcpStatus = ($_.mcp | ForEach-Object { $_.status }) -join ', '
     Write-Host "[$($_.host)] mcp=$mcpStatus"
+    foreach ($marketplace in @($_.marketplaces | Where-Object { $_ })) {
+        Write-Host "[$($_.host)] $($marketplace.target)=$($marketplace.status) $($marketplace.detail)"
+    }
 }
 
-if ($validationErrors.Count -gt 0) { exit 1 }
+# Run on its own, this script is one step of the deploy, and its "Validation:
+# OK" has been read as "deployed" while instruction files stayed stale
+# (2026-12-02). The orchestrator passes -QuietOverlayResolution; a direct run
+# does not, so only a direct run is told where the rest of the deploy lives.
+if (-not $QuietOverlayResolution) {
+    Write-Host "Note: this step syncs host MCP config and Cursor marketplaces only. The full deploy is 'scripts/AgentHub.ps1 sync -Apply' (validate, then instructions, subagents, capabilities and this step), then 'scripts/AgentHub.ps1 plugins -Apply' for plugins." -ForegroundColor Yellow
+}
+
+if ($validationErrors.Count -gt 0 -or $script:marketplaceFailures.Count -gt 0) { exit 1 }

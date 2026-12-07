@@ -23,6 +23,14 @@ try {
         @($plan | Where-Object status -eq unmanaged).target -ne (Join-Path $base '1.1.0') -or $plan.Count -ne 2) {
         throw 'Cache plan did not preserve foreign, active, scoped and newer versions.'
     }
+    $native = Join-Path $base '1.3.0/.codex-plugin'
+    [void][IO.Directory]::CreateDirectory($native)
+    [IO.File]::WriteAllText((Join-Path $native 'plugin.json'), '{"name":"ah-funding","version":"1.3.0"}')
+    $nativePlan = @(Get-AgentHubOldPluginVersions -HostId codex -Plugin ah-funding -Root $base -ActivePath $active -Version '2.0.0' -Manifest @('plugin.json', '.codex-plugin/plugin.json'))
+    if (@($nativePlan | Where-Object { $_.target -eq (Split-Path $native) -and $_.status -eq 'pending' }).Count -ne 1) { throw 'Native Codex cache was not recognized for cleanup.' }
+    [IO.File]::WriteAllText((Join-Path (Split-Path $native) 'plugin.json'), '{"name":"foreign","version":"1.3.0"}')
+    $nativePlan = @(Get-AgentHubOldPluginVersions -HostId codex -Plugin ah-funding -Root $base -ActivePath $active -Version '2.0.0' -Manifest @('plugin.json', '.codex-plugin/plugin.json'))
+    if (@($nativePlan | Where-Object { $_.target -eq (Split-Path $native) -and $_.status -eq 'unmanaged' }).Count -ne 1) { throw 'Native manifest hid a foreign root cache manifest.' }
     $link = Join-Path $base '1.0.1'
     $outside = Join-Path $fixture 'outside'
     [void][IO.Directory]::CreateDirectory($outside)
@@ -139,10 +147,14 @@ try {
     [void][IO.Directory]::CreateDirectory($local)
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $claudeRegistry))
     [IO.File]::WriteAllText($claudeRegistry, '{"plugins":{"ah-media-studio@agenthub":[{"scope":"user"}]}}')
-    $row = [pscustomobject]@{host='cursor';nativeOwnerHost='claude';plugin='ah-media-studio';marketplace='agenthub';expected='2.0.0';status='current'}
-    if ((Get-PluginCleanupPlan @($row) -Execute).status -ne 'unmanaged' -or $script:calls -ne 1) {
-        throw 'An unverified Cursor import should preserve the local copy.'
+    $row = [pscustomobject]@{host='cursor';nativeOwnerHost='cursor';route='native-plugin-installed';plugin='ah-media-studio';marketplace='agenthub';expected='2.0.0';status='current'}
+    $cursorPlan = @(Get-PluginCleanupPlan @($row) -Execute)
+    if ($cursorPlan.kind -ne 'cursor-local-duplicate' -or $cursorPlan.status -ne 'unmanaged' -or -not (Test-Path -LiteralPath $local) -or $script:calls -ne 1) {
+        throw 'A local Cursor copy beside the marketplace install should be reported and preserved.'
     }
+    $aliasRow = [pscustomobject]@{host='cursor-agent';nativeOwnerHost='cursor';route='native-plugin-installed';plugin='ah-media-studio';marketplace='agenthub';expected='2.0.0';status='current'}
+    if (@(Get-PluginCleanupPlan @($aliasRow)).Count) { throw 'The Cursor Agent alias reported the owner duplicate twice.' }
+    $row = [pscustomobject]@{host='claude';nativeOwnerHost='claude';plugin='ah-media-studio';marketplace='agenthub';expected='2.0.0';status='current'}
     [IO.File]::WriteAllText($claudeRegistry, '{invalid json')
     if ((Get-PluginCleanupPlan @($row) -Execute).status -ne 'unmanaged') { throw 'Corrupt Claude registry did not fail safely.' }
     $node = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Invoke-PluginCleanup' }, $true)

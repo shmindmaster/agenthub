@@ -292,7 +292,19 @@ export function eligibleAssemblyVoice(v, voice, script, now) {
     v.ready_models?.includes(models.assemblyai);
   if (!common) return false;
   if (v.source === 'assemblyai' && v.visibility === 'public') return true;
-  const approvedOwners = new Set(['sarosh-hussain', 'consented-cofounder']);
+  const approvedOwners = new Set(['sarosh-hussain']);
+  const overlayRoot = process.env.AGENTHUB_OVERLAY;
+  if (overlayRoot) {
+    try {
+      const overlayFile = join(overlayRoot, 'privacy', 'assemblyai-clones.json');
+      if (existsSync(overlayFile)) {
+        for (const key of Object.keys(JSON.parse(readFileSync(overlayFile, 'utf8')))) {
+          const slug = String(key).trim().toLowerCase();
+          if (slug) approvedOwners.add(slug);
+        }
+      }
+    } catch { /* a public checkout has no overlay */ }
+  }
   const approval = Array.isArray(script.privateVoiceApprovals) && script.privateVoiceApprovals.find(a => a && a.voice === voice &&
     a.entity === script.entity && typeof a.ownerApproval === 'string' && a.ownerApproval.trim());
   return Boolean(approval && approvedOwners.has(voice) && ['abacare', 'personal'].includes(script.entity) &&

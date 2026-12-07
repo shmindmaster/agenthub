@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "pages": {
+    "/openwiki/architecture/capabilities.md": {
+      "pageVersion": "sha256:4b8d891441da04538b426a384b884e778c1d8e10bf2a6cef888fb580304a9480",
+      "completedBy": "codex",
+      "completedRunId": "ad992b89-82b7-4871-9730-3d0951e33976",
+      "gitHead": "52394caf0deafa9d5afb71f3b46aa88e7d108b67",
+      "sourceFingerprint": "sha256:9fd5fcd9621929a82bc0064e010ff095a2479919d252ffc99f24e514bc0b53f2"
+    },
+    "/openwiki/architecture/doctor.md": {
+      "gitHead": "b26385af1aa620bf4bd2cbc0ec4388e54136abb0",
+      "sourceFingerprint": "sha256:d06bebd15ba951aaec4dd9a81fdf048032d8f063a2bcc07be01afde0c26ae1b5",
+      "pageVersion": "sha256:1bed5a0e7b8b8ac1e273b0597d0926b3bf43d71bfed2f54893548b776ef5ff3c",
+      "completedBy": "codex",
+      "completedRunId": "8b5cb321-f8b4-4fbb-8ad5-062939631296"
+    },
+    "/openwiki/architecture/overlay.md": {
+      "pageVersion": "sha256:695dfcab8461890afeb88acf9af6c37a71bd1479f2532ad4affa509c95db7efe",
+      "completedBy": "codex",
+      "completedRunId": "ad992b89-82b7-4871-9730-3d0951e33976",
+      "gitHead": "52394caf0deafa9d5afb71f3b46aa88e7d108b67",
+      "sourceFingerprint": "sha256:9fd5fcd9621929a82bc0064e010ff095a2479919d252ffc99f24e514bc0b53f2"
+    },
+    "/openwiki/operations/e2b.md": {
+      "pageVersion": "sha256:5f5de2b91b4bfe751243f867dbd7914ff94e8e8f00864ea26d2a04a8784e5991",
+      "completedBy": "codex",
+      "completedRunId": "ad992b89-82b7-4871-9730-3d0951e33976",
+      "gitHead": "52394caf0deafa9d5afb71f3b46aa88e7d108b67",
+      "sourceFingerprint": "sha256:9fd5fcd9621929a82bc0064e010ff095a2479919d252ffc99f24e514bc0b53f2"
+    },
+    "/openwiki/quickstart.md": {
+      "pageVersion": "sha256:aa891df71a840b6f10bacd85a2d9467d5367120d95ccd98ecde53ee2f6c86de4",
+      "completedBy": "codex",
+      "completedRunId": "ad992b89-82b7-4871-9730-3d0951e33976",
+      "gitHead": "52394caf0deafa9d5afb71f3b46aa88e7d108b67",
+      "sourceFingerprint": "sha256:9fd5fcd9621929a82bc0064e010ff095a2479919d252ffc99f24e514bc0b53f2"
+    },
+    "/openwiki/workflows/sync.md": {
+      "gitHead": "b26385af1aa620bf4bd2cbc0ec4388e54136abb0",
+      "sourceFingerprint": "sha256:d06bebd15ba951aaec4dd9a81fdf048032d8f063a2bcc07be01afde0c26ae1b5",
+      "pageVersion": "sha256:672c6eb6a1e3dd82630fe685d44e5f32c1fe55a97181afa99662622e5d0659dc",
+      "completedBy": "codex",
+      "completedRunId": "8b5cb321-f8b4-4fbb-8ad5-062939631296"
+    }
+  }
+}

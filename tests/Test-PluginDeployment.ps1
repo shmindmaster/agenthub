@@ -49,6 +49,95 @@ try {
     [IO.File]::Delete((Join-Path $installed 'agents/reviewer.md'))
     if (Test-SkillCopy $source $installed) { throw 'Missing shared reviewer was ignored' }
     [IO.File]::WriteAllText((Join-Path $installed 'agents/reviewer.md'), '# Synthetic reviewer')
+
+    # The mobile plugin is loaded by different native hosts. Both manifest
+    # formats and the executable they reference must stay in sync even when
+    # the plugin version does not change.
+    function Get-AgentHubGitTrackedRelativeFiles([string]$Path) {
+        return @('skills/example/SKILL.md', 'scripts/launch-pinned-mcp.mjs', 'mcp.json', '.mcp.json')
+    }
+    foreach ($tree in $source, $installed) {
+        [IO.File]::WriteAllText((Join-Path $tree '.mcp.json'), '{"mcpServers":{"mobile":{}}}')
+        [IO.File]::WriteAllText((Join-Path $tree 'scripts/launch-pinned-mcp.mjs'), 'export const pinned = true;')
+    }
+    foreach ($hostName in 'claude', 'codex', 'cursor', 'grok') {
+        if (-not (Test-SkillCopy $source $installed $hostName)) { throw "Matching mobile package was marked stale on $hostName" }
+        foreach ($relative in 'mcp.json', '.mcp.json', 'scripts/launch-pinned-mcp.mjs') {
+            $path = Join-Path $installed $relative
+            $original = [IO.File]::ReadAllText($path)
+            [IO.File]::WriteAllText($path, 'changed')
+            if (Test-SkillCopy $source $installed $hostName) { throw "$hostName ignored changed $relative" }
+            [IO.File]::Delete($path)
+            if (Test-SkillCopy $source $installed $hostName) { throw "$hostName ignored missing $relative" }
+            [IO.File]::WriteAllText($path, $original)
+        }
+    }
+
+    & {
+        foreach ($name in 'Get-RowNativeHost', 'Set-PluginStatus') {
+            $definition = $ast.Find({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name }, $true)
+            Invoke-Expression $definition.Extent.Text
+        }
+        $live = $false
+        $blockedRoutes = @{}
+        function Get-PluginObservation($Row, [switch]$Fresh) { return $script:mobileObservation }
+        foreach ($hostName in 'claude', 'codex', 'cursor', 'grok') {
+            $row = [pscustomobject]@{
+                host=$hostName; nativeOwnerHost=$hostName; capability='mobile-development'
+                route='native-plugin-installed'; expected='2.0.0'; source=$source
+                observed=$null; previousPath=$null; status=$null; detail=$null
+            }
+            $script:mobileObservation = @{ version='1.0.0'; path=$installed; status=$null; detail=$null }
+            Set-PluginStatus $row
+            if ($row.status -ne 'drift' -or $row.detail -notmatch 'version') { throw "$hostName failed to report an upgrade" }
+            $script:mobileObservation.version = '2.0.0'
+            Set-PluginStatus $row
+            if ($row.status -ne 'current') { throw "$hostName rejected an up-to-date mobile package" }
+            [IO.File]::WriteAllText((Join-Path $installed '.mcp.json'), '{"changed":true}')
+            Set-PluginStatus $row
+            if ($row.status -ne 'drift' -or $row.detail -notmatch 'content') { throw "$hostName failed to report same-version content drift" }
+            [IO.File]::WriteAllText((Join-Path $installed '.mcp.json'), '{"mcpServers":{"mobile":{}}}')
+        }
+    }
+
+    & {
+        foreach ($name in 'Get-RowNativeHost', 'Read-Document', 'Initialize-MobilePluginMcp') {
+            $definition = $ast.Find({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name }, $true)
+            Invoke-Expression $definition.Extent.Text
+        }
+        $script:prewarmedPackages = @()
+        function Invoke-MobileMcpPackagePrewarm([string]$Launcher, [string]$Package) {
+            $script:prewarmedPackages += $Package
+            if ($script:failPrewarm -eq $Package) { throw 'Synthetic installation failure.' }
+        }
+        $manifestText = '{"mcpServers":{"appium-mobile":{"args":["appium-mcp@1.2.3"]},"mobile-mcp":{"args":["@mobilenext/mobile-mcp@4.5.6"]}}}'
+        [IO.File]::WriteAllText((Join-Path $source 'mcp.json'), $manifestText)
+        [IO.File]::WriteAllText((Join-Path $source '.mcp.json'), $manifestText)
+        $rows = @('claude', 'codex', 'cursor', 'grok') | ForEach-Object {
+            [pscustomobject]@{ host=$_; nativeOwnerHost=$_; capability='mobile-development'; route='native-plugin-installed'; status='drift'; source=$source }
+        }
+        Initialize-MobilePluginMcp $rows
+        if (($script:prewarmedPackages -join ',') -ne 'appium-mcp@1.2.3,@mobilenext/mobile-mcp@4.5.6') {
+            throw 'Mobile plugin preflight must install each exact pin once for all selected hosts.'
+        }
+        $script:prewarmedPackages = @()
+        foreach ($row in $rows) { $row.status = 'current' }
+        Initialize-MobilePluginMcp $rows
+        if ($script:prewarmedPackages.Count) { throw 'A current plugin triggered package prewarming.' }
+        $rows[0].status = 'drift'
+        $script:failPrewarm = 'appium-mcp@1.2.3'
+        $failedAsExpected = $false
+        try { Initialize-MobilePluginMcp $rows } catch { $failedAsExpected = $_.Exception.Message -eq 'Synthetic installation failure.' }
+        if (-not $failedAsExpected -or $rows[0].status -ne 'drift') { throw 'A failed preflight altered the existing plugin status.' }
+        $script:failPrewarm = $null
+        [IO.File]::WriteAllText((Join-Path $source '.mcp.json'), $manifestText.Replace('appium-mcp@1.2.3', 'appium-mcp@1.2.4'))
+        $failedAsExpected = $false
+        try { Initialize-MobilePluginMcp $rows } catch { $failedAsExpected = $_.Exception.Message -match 'consistent exact pin' }
+        if (-not $failedAsExpected) { throw 'A mismatched pin passed the mobile plugin preflight.' }
+        [IO.File]::WriteAllText((Join-Path $source 'mcp.json'), '{"mcpServers":{}}')
+        [IO.File]::WriteAllText((Join-Path $source '.mcp.json'), '{"mcpServers":{"mobile":{}}}')
+    }
+
     function Get-AgentHubGitTrackedRelativeFiles([string]$Path) { return @('skills/example/SKILL.md', '.mcp.json', 'mcp_config.json', 'agents/reviewer.md') }
     [IO.File]::WriteAllText((Join-Path $source '.mcp.json'), "{`n  `"mcpServers`": {`n    `"synthetic`": { `"command`": `"pyw`" }`n  }`n}")
     [IO.File]::WriteAllText((Join-Path $source 'mcp_config.json'), '{"mcpServers":{"synthetic":{}}}')
@@ -72,12 +161,20 @@ try {
     [IO.File]::WriteAllText((Join-Path $agy 'mcp_config.json'), '{"mcpServers":{"foreign":{}}}')
     if (Test-SkillCopy $source $agy 'antigravity') { throw 'Antigravity MCP config drift was ignored' }
     function Get-AgentHubGitTrackedRelativeFiles([string]$Path) { return @('skills/example/SKILL.md', 'scripts/example.ps1', 'mcp.json', 'agents/reviewer.md') }
-    foreach ($name in 'Read-Document','New-Observation','Get-ManifestObservation','Get-PluginSnapshotHash','Test-PluginRollbackSource') {
+    foreach ($name in 'Read-Document','New-Observation','Get-ManifestObservation','Get-CodexManifestObservation','Get-VersionedObservation','Get-PluginSnapshotHash','Test-PluginRollbackSource') {
         $node = $ast.Find({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name }, $true)
         Invoke-Expression $node.Extent.Text
     }
     [IO.File]::WriteAllText((Join-Path $installed 'plugin.json'), '{"name":"foreign","version":"1.0.0"}')
     if ((Get-ManifestObservation $installed 'plugin.json' 'ah-funding').status -ne 'unmanaged') { throw 'Foreign manifest was treated as managed' }
+    $codexCache = Join-Path $testRoot.FullName 'codex-cache/ah-native/1.2.3'
+    [void][IO.Directory]::CreateDirectory((Join-Path $codexCache '.codex-plugin'))
+    [IO.File]::WriteAllText((Join-Path $codexCache '.codex-plugin/plugin.json'), '{"name":"ah-native","version":"1.2.3"}')
+    if ((Get-CodexManifestObservation $codexCache 'ah-native').version -ne '1.2.3') { throw 'Native Codex manifest was not recognized' }
+    if ((Get-VersionedObservation (Split-Path $codexCache) -Codex).version -ne '1.2.3') { throw 'Offline Codex cache did not recognize native manifest' }
+    if ((Get-CodexManifestObservation $codexCache 'foreign').status -ne 'unmanaged') { throw 'Foreign native Codex manifest was treated as managed' }
+    [IO.File]::WriteAllText((Join-Path $codexCache 'plugin.json'), '{"name":"foreign","version":"1.2.3"}')
+    if ((Get-CodexManifestObservation $codexCache 'ah-native').status -ne 'unmanaged') { throw 'Native manifest hid a foreign root manifest' }
     function Get-AgentHubDefaultLocalData { return $testRoot.FullName }
     $backupRoot = Join-Path $testRoot.FullName 'AgentHub/runtime/plugin-deployment'
     [void][IO.Directory]::CreateDirectory($backupRoot)
@@ -136,9 +233,10 @@ try {
         if ([string]$researchRow.status -ne 'current') { throw "Funding skill install did not audit current on $researchHost" }
     }
 
-    # --- Surface routing: cursor and cursor-agent observe Claude's install,
-    # which Cursor imports, and vscode-insiders observes Copilot's; one owner
-    # install satisfies every row and no second Cursor copy is made. ---
+    # --- Surface routing: cursor owns a native install from the agenthub Cursor
+    # marketplace (Cursor's Claude import is off since 2026-12-01) and
+    # cursor-agent observes that account-synced install; vscode-insiders
+    # observes Copilot's. One owner install satisfies every row. ---
     $aliasHome = Join-Path $testRoot.FullName 'aliashome'
     [void][IO.Directory]::CreateDirectory($aliasHome)
     $dispatchReport = (& pwsh -NoProfile -File $cli plugins -RepositoryRoot $root -UserProfile $aliasHome -PluginId coding-agent-dispatch -Json | ConvertFrom-Json)
@@ -146,21 +244,33 @@ try {
     $cursorRow = @($dispatchReport.mappings | Where-Object host -EQ 'cursor')
     $insiderRow = @($dispatchReport.mappings | Where-Object host -EQ 'vscode-insiders')
     foreach ($aliasRow in $surfaceRow, $cursorRow) {
-        if ([string]$aliasRow.nativeOwnerHost -ne 'claude' -or [string]$aliasRow.status -ne 'blocked') { throw "$($aliasRow.host) should stay blocked on the absent Claude registration, got status=$($aliasRow.status) owner=$($aliasRow.nativeOwnerHost)" }
+        if ([string]$aliasRow.nativeOwnerHost -ne 'cursor' -or [string]$aliasRow.route -ne 'native-plugin-installed' -or [string]$aliasRow.status -ne 'missing' -or [string]$aliasRow.detail -notmatch 'no headless plugin install') {
+            throw "$($aliasRow.host) should report the missing Cursor marketplace install and its one-time step, got status=$($aliasRow.status) owner=$($aliasRow.nativeOwnerHost) route=$($aliasRow.route)"
+        }
     }
     if ([string]$insiderRow.nativeOwnerHost -ne 'copilot' -or [string]$insiderRow.status -ne 'blocked') { throw "vscode-insiders should stay blocked on the absent copilot registration, got status=$($insiderRow.status) owner=$($insiderRow.nativeOwnerHost)" }
-    $claudePlugin = Join-Path $aliasHome '.claude/plugins/cache/agenthub/ah-coding-agent-dispatch'
-    Copy-Item -LiteralPath (Join-Path $root 'packages/coding-agent-dispatch') -Destination $claudePlugin -Recurse
-    $dispatchVersion = (Get-Content -Raw -Encoding utf8 (Join-Path $root 'packages/coding-agent-dispatch/plugin.json') | ConvertFrom-Json).version
-    $installedRegistry = @{ version = 2; plugins = @{ 'ah-coding-agent-dispatch@agenthub' = @(@{ scope = 'user'; version = $dispatchVersion; installPath = $claudePlugin }) } }
-    [IO.File]::WriteAllText((Join-Path $aliasHome '.claude/plugins/installed_plugins.json'), ($installedRegistry | ConvertTo-Json -Depth 6))
-    $dispatchReport = (& pwsh -NoProfile -File $cli plugins -RepositoryRoot $root -UserProfile $aliasHome -PluginId coding-agent-dispatch -Json | ConvertFrom-Json)
-    foreach ($aliasHost in 'claude', 'cursor', 'cursor-agent') {
-        $aliasRow = @($dispatchReport.mappings | Where-Object host -EQ $aliasHost)
-        if ([string]$aliasRow.status -ne 'current') { throw "Claude install not observed by $aliasHost, got $($aliasRow.status)" }
-    }
     if (Test-Path -LiteralPath (Join-Path $aliasHome '.cursor')) { throw 'Read-only audit created a Cursor copy' }
-    [IO.File]::WriteAllText((Join-Path $claudePlugin 'skills/dispatch/SKILL.md'), '# foreign')
+    # Cursor keeps an installed marketplace plugin as a complete copy per indexed commit.
+    $cursorCache = Join-Path $aliasHome '.cursor/plugins/cache/agenthub/ah-coding-agent-dispatch'
+    $staleCopy = Join-Path $cursorCache 'stale0000'
+    [void][IO.Directory]::CreateDirectory($staleCopy)
+    [IO.File]::WriteAllText((Join-Path $staleCopy 'plugin.json'), '{"name":"ah-coding-agent-dispatch","version":"0.0.1"}')
+    $cursorCopy = Join-Path $cursorCache 'a1b2c3d4'
+    Copy-Item -LiteralPath (Join-Path $root 'packages/coding-agent-dispatch') -Destination $cursorCopy -Recurse
+    $dispatchReport = (& pwsh -NoProfile -File $cli plugins -RepositoryRoot $root -UserProfile $aliasHome -PluginId coding-agent-dispatch -Json | ConvertFrom-Json)
+    foreach ($aliasHost in 'cursor', 'cursor-agent') {
+        $aliasRow = @($dispatchReport.mappings | Where-Object host -EQ $aliasHost)
+        if ([string]$aliasRow.status -ne 'missing') { throw "An incomplete Cursor cache copy was treated as installed on $aliasHost, got $($aliasRow.status)" }
+    }
+    [IO.File]::WriteAllText((Join-Path $cursorCopy '.cache-complete'), '')
+    $dispatchReport = (& pwsh -NoProfile -File $cli plugins -RepositoryRoot $root -UserProfile $aliasHome -PluginId coding-agent-dispatch -Json | ConvertFrom-Json)
+    foreach ($aliasHost in 'cursor', 'cursor-agent') {
+        $aliasRow = @($dispatchReport.mappings | Where-Object host -EQ $aliasHost)
+        if ([string]$aliasRow.status -ne 'current') { throw "Cursor marketplace install not observed by $aliasHost, got $($aliasRow.status)" }
+    }
+    $claudeRow = @($dispatchReport.mappings | Where-Object host -EQ 'claude')
+    if ([string]$claudeRow.status -eq 'current') { throw 'A Cursor install satisfied the Claude row' }
+    [IO.File]::WriteAllText((Join-Path $cursorCopy 'skills/dispatch/SKILL.md'), '# foreign')
     $dispatchReport = (& pwsh -NoProfile -File $cli plugins -RepositoryRoot $root -UserProfile $aliasHome -PluginId coding-agent-dispatch -Json | ConvertFrom-Json)
     foreach ($aliasHost in 'cursor', 'cursor-agent') {
         $aliasRow = @($dispatchReport.mappings | Where-Object host -EQ $aliasHost)
@@ -241,6 +351,47 @@ try {
         $script:ownerInstalled = $true
     }
     if ($installs -ne 1) { throw "two rows sharing an owner triggered $installs installs" }
+
+    # --- A failed Cursor marketplace refresh fails every row of that marketplace;
+    # no later row reports a re-index that never ran, and the CLI runs once. ---
+    $function = $ast.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Update-CursorMarketplaceRow' }, $true) | Select-Object -First 1
+    Invoke-Expression $function.Extent.Text
+    $cursorRefreshed = @{}
+    $cursorRefreshFailure = @{}
+    $script:cursorCalls = 0
+    function Invoke-Client([string]$Command, [string[]]$Arguments) {
+        $script:cursorCalls++
+        if ($Arguments[2] -eq 'list') { return '[{"name":"agenthub"}]' }
+        throw 'synthetic update failure'
+    }
+    $script:ownerInstalled = $false
+    foreach ($n in 1, 2) {
+        $failRow = [pscustomobject]@{ host = 'cursor'; marketplace = 'agenthub'; status = 'missing'; detail = $null }
+        $threw = $null
+        try { Update-CursorMarketplaceRow $failRow } catch { $threw = $_.Exception.Message }
+        if ($threw -ne 'synthetic update failure') { throw "row $n of a failed marketplace refresh did not fail with the cached error: $threw / $($failRow.detail)" }
+    }
+    if ($script:cursorCalls -ne 2) { throw "a failed marketplace refresh re-ran the CLI: $($script:cursorCalls) calls" }
+
+    # --- Cursor pins a marketplace to a commit and update only re-indexes the pin:
+    # a pin behind the remote HEAD is re-registered, a current pin is re-indexed. ---
+    $pinned = 'a' * 40
+    foreach ($case in @(@{ Head = ('b' * 40); Expect = 'remove,add' }, @{ Head = $pinned; Expect = 'update' })) {
+        $cursorRefreshed = @{}
+        $cursorRefreshFailure = @{}
+        $script:mutations = @()
+        $script:remoteHead = $case.Head
+        function Invoke-Client([string]$Command, [string[]]$Arguments) {
+            if ($Command -eq 'git') { return "$($script:remoteHead)`tHEAD" }
+            if ($Arguments[2] -eq 'list') { return ('[{"name":"agenthub","gitUrl":"https://github.com/o/agenthub","gitRef":"' + $pinned + '"}]') }
+            $script:mutations += $Arguments[2]
+            if ($Arguments[2] -eq 'add' -and $Arguments[3] -ne 'https://github.com/o/agenthub') { throw "re-registered the wrong URL: $($Arguments[3])" }
+        }
+        $row = [pscustomobject]@{ host = 'cursor'; marketplace = 'agenthub'; status = 'current'; detail = $null }
+        function Set-PluginStatus($Row, [switch]$Fresh) { }
+        Update-CursorMarketplaceRow $row
+        if (($script:mutations -join ',') -ne $case.Expect) { throw "marketplace refresh with remote HEAD $($case.Head.Substring(0,4)) ran '$($script:mutations -join ',')', expected '$($case.Expect)'" }
+    }
 
     # --- A Copilot plugin installed but disabled is reported blocked, never
     # current; wrong-marketplace handling is preserved. ---
