@@ -250,12 +250,6 @@
       "note": "Renamed from shmindmaster/assay on 2026-10-15 and rebuilt as Heatlot: AI verification of supplier certificates of conformance and mill test reports at receiving inspection (Apache-2.0, Node.js CLI, local HTTP API, MCP server and browser console). No native application surface. Any future native work requires an owner scope decision. No mobile identity is assigned."
     },
     {
-      "productId": "mayamodest",
-      "repository": "shmindmaster/mayamodest",
-      "bucket": "noNative",
-      "note": "Recorded 2026-10-14 from the repository README: the static Next.js company site, retired to a correspondence notice by owner authorization on 2026-10-07. Marketing site. No mobile identity is assigned."
-    },
-    {
       "productId": "revolva",
       "repository": "shmindmaster/revolva",
       "bucket": "evaluateLater",
