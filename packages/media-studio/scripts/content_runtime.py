@@ -10,6 +10,7 @@ import contextlib
 import ctypes
 import datetime
 import hashlib
+import base64
 import hmac
 import json
 import os
@@ -286,16 +287,24 @@ def _epoch_ledger(raw, workspace, text, model_id, request):
     project_v4 = project_v2 and policy.get("model_id") == "eleven_v4"
     selected_model = (lane["model"] if lane else "eleven_v4" if project_v4
                       else "eleven_multilingual_v2" if project_v2 else "eleven_flash_v2_5")
-    # Only a v4 manifest may approve less than the limit; every other kind keeps its one fixed grant.
-    project_grant = ceiling if project_v4 else project_limit
+    # The owner grant records the approval ceiling. The adapter's `maximum_credits`
+    # remains an independent operational ceiling and may be lower, but never higher.
+    if project_v4:
+        project_grant = policy.get("owner_authorized_maximum_credits")
+        if type(project_grant) is not int:
+            raise RuntimeError("Project epoch requires exact owner approval and pinned speech request")
+    else:
+        project_grant = project_limit
     project_approval = f"Approve {project_grant:,} existing credits" if project_v2 else "Authorize 12,000 existing credits"
     if project:
         # A separate, explicitly approved project authorization never raises the
         # generic recovery ceiling or rewrites an existing epoch's authority.
-        if (ceiling > project_limit or policy.get("owner_authorized_maximum_credits") != project_grant
-                or (project_v4 and type(policy.get("owner_authorized_maximum_credits")) is not int)
+        if (ceiling > project_limit
+                or (project_v4 and (type(project_grant) is not int or project_grant < ceiling))
+                or (not project_v4 and policy.get("owner_authorized_maximum_credits") != project_grant)
                 or policy.get("owner_authorization") != project_approval
-                or (project_v2 and (ceiling != project_grant or policy.get("model_id") != selected_model))
+                or (project_v2 and (not project_v4 and ceiling != project_grant
+                                    or policy.get("model_id") != selected_model))
                 or not epoch.startswith("elevenlabs-project-")
                 or policy.get("additional_batch_id") is not None
                 or not isinstance(request, dict)
@@ -609,6 +618,21 @@ def secure_directory(root: pathlib.Path):
         root.chmod(0o700)
 
 
+def accepted_output_hashes(row, raw):
+    """Hashes a gate may bind to: the stored bytes and, for a timestamped-speech JSON response, its decoded audio.
+
+    The ledger stores the provider response as received. A timestamped TTS response is JSON carrying the audio
+    in audio_base64, and the delivered file (and the gates that measure it) is that decoded audio.
+    """
+    hashes = {row["sha256"]}
+    if str(row.get("content_type", "")).startswith("application/json"):
+        try:
+            audio = base64.b64decode(json.loads(raw)["audio_base64"], validate=True)
+        except (KeyError, TypeError, ValueError):
+            audio = b""
+        if audio:
+            hashes.add(hashlib.sha256(audio).hexdigest())
+    return hashes
 class Ledger:
     @contextlib.contextmanager
     def session(self):
@@ -944,11 +968,12 @@ class Ledger:
             row = con.execute("SELECT * FROM requests WHERE namespace=? AND key=?", (namespace, key)).fetchone()
             if not row or row["state"] not in ("pending", "accepted"):
                 raise RuntimeError("Only generated pending content can pass acceptance gates")
+            bound = accepted_output_hashes(dict(row), self.read_asset(dict(row)))
             for name in json.loads(row["gates"]):
                 if name in ADVISORY_GATES:
                     continue
                 gate = gates.get(name, {})
-                if gate.get("pass") is not True or gate.get("output_sha256") != row["sha256"] or not re.fullmatch("[0-9a-f]{64}", str(gate.get("evidence_sha256", ""))):
+                if gate.get("pass") is not True or gate.get("output_sha256") not in bound or not re.fullmatch("[0-9a-f]{64}", str(gate.get("evidence_sha256", ""))):
                     raise RuntimeError("Missing passing, hash-bound acceptance gate: " + name)
             self.read_asset(dict(row))
             con.execute("UPDATE requests SET state='accepted',acceptance=? WHERE namespace=? AND key=?",

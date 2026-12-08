@@ -587,7 +587,8 @@ class LedgerTests(unittest.TestCase):
 
     def v4_ceiling(self, ceiling, approval, fixture=None, **changes):
         text, request, _, _, policy, manifest = (fixture or self.project_v4_fixture)()
-        policy.update({'maximum_credits': ceiling, 'owner_authorized_maximum_credits': ceiling,
+        owner_ceiling = changes.pop('owner_authorized_maximum_credits', ceiling)
+        policy.update({'maximum_credits': ceiling, 'owner_authorized_maximum_credits': owner_ceiling,
                        'owner_authorization': approval, **changes})
         manifest.write_text(json.dumps(policy))
         return text, request, manifest
@@ -621,6 +622,24 @@ class LedgerTests(unittest.TestCase):
                     text, request, manifest = self.v4_ceiling(ceiling, approval, **changes)
                     with self.assertRaisesRegex((RuntimeError, ValueError), 'exact owner approval|Cost/ceiling must be'):
                         recovery_epoch_ledger(manifest, 'fixture', text, 'eleven_v4', request=request)
+            secure.assert_not_called()
+
+    def test_project_v4_operational_ceiling_can_be_lower_than_owner_approval(self):
+        with self.project_v2_environment():
+            text, request, manifest = self.v4_ceiling(
+                4200, 'Approve 4,452 existing credits', owner_authorized_maximum_credits=4452)
+            ledger = recovery_epoch_ledger(manifest, 'fixture', text, 'eleven_v4', request=request)
+            self.assertEqual(ledger.status()['budgets'][0]['ceiling'], 4200)
+            ledger.claim('one', 'one', 'elevenlabs/credits', 4200)
+            with self.assertRaisesRegex(RuntimeError, 'ceiling'):
+                ledger.claim('two', 'two', 'elevenlabs/credits', 1)
+
+    def test_project_v4_operational_ceiling_never_exceeds_approval(self):
+        text, request, manifest = self.v4_ceiling(
+            4200, 'Approve 4,199 existing credits', owner_authorized_maximum_credits=4199)
+        with patch('content_runtime.secure_directory') as secure:
+            with self.assertRaisesRegex(RuntimeError, 'exact owner approval'):
+                recovery_epoch_ledger(manifest, 'fixture', text, 'eleven_v4', request=request)
             secure.assert_not_called()
 
     def test_only_v4_gets_a_smaller_ceiling(self):
@@ -871,6 +890,19 @@ class LedgerTests(unittest.TestCase):
     def gate_set(self, sha, names):
         return {name: {"pass": True, "output_sha256": sha, "evidence_sha256": "a" * 64} for name in names}
 
+    def test_timestamped_json_accepts_gates_bound_to_the_decoded_audio(self):
+        import base64
+        audio = b"decoded mp3 bytes"
+        body = json.dumps({"audio_base64": base64.b64encode(audio).decode(), "alignment": {}}).encode()
+        claim = self.claim()
+        self.ledger.submitted(claim)
+        result = self.ledger.complete(claim, body, "application/json", "receipt-1")
+        real = ("content", "pronunciation", "listening", "artifact")
+        audio_sha = hashlib.sha256(audio).hexdigest()
+        self.assertNotEqual(audio_sha, result["sha256"])
+        self.assertEqual(self.ledger.accept("account-a", "same", self.gate_set(audio_sha, real))["state"], "accepted")
+        with self.assertRaisesRegex(RuntimeError, "gate"):
+            self.ledger.accept("account-a", "same", self.gate_set("0" * 64, real))
     def test_speaker_identity_is_advisory_and_never_blocks_acceptance(self):
         # Owner direction 2026-10-27: "identity is advisory only; never fail, block or re-voice on speaker similarity".
         claim = self.claim()
