@@ -1,9 +1,11 @@
 name: Publish approval-capsule to PyPI
 
-# Pushing an approval-capsule-v<version> tag builds the Python package from
-# packages/product/kits/execution-controls and publishes it through PyPI trusted
-# publishing (GitHub Actions OIDC, no stored token). The PyPI project needs this
-# repository, this workflow file and the environment "pypi" as its publisher.
+# Pushing an approval-capsule-v<version> tag publishes both packages built from
+# packages/product/kits/execution-controls through trusted publishing (GitHub Actions OIDC,
+# no stored token): the Python package to PyPI and the npm package to npm with a provenance
+# attestation. The PyPI project needs this repository, this workflow file and the environment
+# "pypi" as its publisher. The npm package needs this repository and this workflow file, no
+# environment. A version already on npm is skipped, so a re-run does not fail.
 
 on:
   push:
@@ -56,3 +58,48 @@ jobs:
           name: dist
           path: dist/
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  npm:
+    name: Test and publish approval-capsule to npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      contents: read
+    defaults:
+      run:
+        shell: bash
+        working-directory: packages/product/kits/execution-controls
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - name: npm 11.5.1 or later (required for trusted publishing)
+        run: npm install -g npm@11 && npm --version
+      - name: Tag matches the package version
+        run: test "${GITHUB_REF_NAME}" = "approval-capsule-v$(node -p 'require("./package.json").version')"
+      - name: Install, typecheck, test and build
+        run: |
+          npm install --no-audit --no-fund --no-package-lock --ignore-scripts
+          npx tsc -p ts/tsconfig.json
+          node --test ts/test/*.test.ts
+          npm run build
+          node examples/payload-swap.mjs
+      - name: Skip a version that is already on npm
+        id: registry
+        run: |
+          set -euo pipefail
+          spec=$(node -p 'const p = require("./package.json"); `${p.name}@${p.version}`')
+          if npm view "$spec" version >/dev/null 2>&1; then
+            echo "::notice::$spec is already on npm. Nothing to publish."
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Publish with provenance (npm trusted publishing, no stored token)
+        if: steps.registry.outputs.publish == 'true'
+        run: npm publish --access public --provenance --ignore-scripts
