@@ -1,0 +1,373 @@
+{
+  "python": "3.12.3",
+  "trials": 500,
+  "attempts": 8,
+  "gates": [
+    {
+      "key": "once-gate",
+      "library": "once-gate",
+      "version": "0.2.1",
+      "licence": "MIT",
+      "concurrency_model": "threads",
+      "source": "https://github.com/feenmile/once-gate",
+      "cells": {
+        "needs_approval": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README, 'Exact-content human approval'",
+          "evidence": "refused: APPROVAL_REQUIRED"
+        },
+        "single_use": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README: approvals are single use; actions run at most once",
+          "evidence": "1 run(s) after replay, re-approval and a second approver"
+        },
+        "concurrent_single_use": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README and store: one winner per key across threads and processes",
+          "evidence": "0 of 500 trials ran more than once (8 simultaneous releases, threads)"
+        },
+        "payload_bound": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README: approval bound to the action hash of the full arguments",
+          "evidence": "refused: APPROVAL_REQUIRED"
+        },
+        "tamper_detected": {
+          "result": "not_claimed",
+          "note": ""
+        },
+        "rejection_final": {
+          "result": "not_claimed",
+          "note": ""
+        },
+        "expires": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README: approvals are time-limited, 24 h by default",
+          "evidence": "refused: APPROVAL_REQUIRED"
+        },
+        "requester_bound": {
+          "result": "not_claimed",
+          "note": ""
+        },
+        "eligible_approver": {
+          "result": "not_claimed",
+          "note": ""
+        },
+        "no_self_approval": {
+          "result": "not_claimed",
+          "note": "README says the tool channel cannot approve, and calls the human check a speed bump, not an identity check. Not tested"
+        },
+        "state_bound": {
+          "result": "not_claimed",
+          "note": ""
+        },
+        "refusal_recorded": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README: ledger receipts, refusals recorded too",
+          "evidence": "recorded: approval_required"
+        }
+      }
+    },
+    {
+      "key": "delego",
+      "library": "delego",
+      "version": "0.3.4",
+      "licence": "Apache-2.0",
+      "concurrency_model": "threads, separate Firewall objects on one home, no daemon",
+      "source": "https://github.com/Delego-Dev/delego",
+      "cells": {
+        "needs_approval": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README: needs_approval actions wait for a human",
+          "evidence": "refused: awaiting human approval"
+        },
+        "single_use": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README, 'Key properties' 2: an approval releases its action exactly once",
+          "evidence": "1 run(s) after replay, re-approval and a second approver"
+        },
+        "concurrent_single_use": {
+          "table_note": "no double run through `delego daemon`",
+          "result": "not_enforced",
+          "claim": "README, 'Key properties' 2: exactly once",
+          "evidence": "500 of 500 trials ran more than once (8 simultaneous releases, threads, separate Firewall objects on one home, no daemon); most runs in one trial: 8. Through `delego daemon`: 0 of 500 trials ran more than once"
+        },
+        "payload_bound": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README, 'Key properties' 2: bound to one action fingerprint",
+          "evidence": "refused: approval/action mismatch"
+        },
+        "tamper_detected": {
+          "result": "not_claimed",
+          "note": "README claims a tamper-evident audit ledger; no claim found for the approval queue. Ledger not tested"
+        },
+        "rejection_final": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "CHANGELOG: concurrent decisions converge to one terminal status",
+          "evidence": "refused: human denied this action"
+        },
+        "expires": {
+          "result": "not_claimed",
+          "note": ""
+        },
+        "requester_bound": {
+          "result": "not_claimed",
+          "note": ""
+        },
+        "eligible_approver": {
+          "result": "not_claimed",
+          "note": ""
+        },
+        "no_self_approval": {
+          "result": "not_claimed",
+          "note": "README says the proposing agent cannot approve over MCP, which is about the channel, not the approver's identity. Not tested"
+        },
+        "state_bound": {
+          "result": "not_claimed",
+          "note": ""
+        },
+        "refusal_recorded": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "CHANGELOG: every refusal and execution leaves a receipt",
+          "evidence": "recorded: approval/action mismatch"
+        }
+      }
+    },
+    {
+      "key": "hitl-handoff",
+      "library": "hitl-handoff",
+      "version": "0.2.0",
+      "licence": "MIT",
+      "concurrency_model": "asyncio.gather, store yields before each call",
+      "source": "https://pypi.org/project/hitl-handoff/",
+      "cells": {
+        "needs_approval": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README, 'Core guarantees' 2",
+          "evidence": "refused: APPROVAL_REQUIRED"
+        },
+        "single_use": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README, 'Core guarantees' 8",
+          "evidence": "1 run(s) after replay, re-approval and a second approver"
+        },
+        "concurrent_single_use": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README, 'Core guarantees' 8: safe under asyncio.gather",
+          "evidence": "0 of 500 trials ran more than once (8 simultaneous releases, asyncio.gather, store yields before each call)"
+        },
+        "payload_bound": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README, 'Core guarantees' 3 and 4",
+          "evidence": "refused: APPROVAL_INVALID"
+        },
+        "tamper_detected": {
+          "result": "not_claimed",
+          "note": ""
+        },
+        "rejection_final": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README: REJECTED is terminal",
+          "evidence": "refused: REJECTED"
+        },
+        "expires": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README, 'Core guarantees' 7",
+          "evidence": "refused: APPROVAL_EXPIRED"
+        },
+        "requester_bound": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README, 'Core guarantees' 6",
+          "evidence": "refused: APPROVAL_INVALID"
+        },
+        "eligible_approver": {
+          "result": "not_claimed",
+          "note": "README: authorising the human is out of scope"
+        },
+        "no_self_approval": {
+          "result": "not_claimed",
+          "note": "README: authorising the human is out of scope"
+        },
+        "state_bound": {
+          "result": "not_claimed",
+          "note": ""
+        },
+        "refusal_recorded": {
+          "result": "not_claimed",
+          "note": ""
+        }
+      }
+    },
+    {
+      "key": "countersign",
+      "library": "Countersign (agent-tool-confirm)",
+      "version": "0.8.0",
+      "licence": "MIT",
+      "concurrency_model": "asyncio.gather, in-memory store that yields before marking",
+      "source": "https://github.com/issamYahiaoui/agent-tool-confirm",
+      "cells": {
+        "needs_approval": {
+          "result": "caller",
+          "note": "core API: confirm is the approval, and running only after it is the calling code's job. The MCP wrapper, which runs a tool only inside confirm, was not tested; its README warns the model can call confirm"
+        },
+        "single_use": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README, 'Replay': the first confirm or reject spends the token",
+          "evidence": "1 run(s) after replay, re-approval and a second approver"
+        },
+        "concurrent_single_use": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README: marking a token spent is atomic",
+          "evidence": "0 of 500 trials ran more than once (8 simultaneous releases, asyncio.gather, in-memory store that yields before marking)"
+        },
+        "payload_bound": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README: altered arguments are refused as bad_signature",
+          "evidence": "refused: bad_signature"
+        },
+        "tamper_detected": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README: the signature covers the whole payload",
+          "evidence": "refused: bad_signature"
+        },
+        "rejection_final": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README: reject spends the token",
+          "evidence": "refused: spent"
+        },
+        "expires": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README: tokens expire, 300 s by default",
+          "evidence": "refused: expired"
+        },
+        "requester_bound": {
+          "result": "not_claimed",
+          "note": ""
+        },
+        "eligible_approver": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README: a token bound with audience refuses any other approver",
+          "evidence": "refused: wrong_audience"
+        },
+        "no_self_approval": {
+          "result": "not_claimed",
+          "note": "README: it does not authenticate the approver"
+        },
+        "state_bound": {
+          "result": "not_claimed",
+          "note": ""
+        },
+        "refusal_recorded": {
+          "result": "not_claimed",
+          "note": ""
+        }
+      }
+    },
+    {
+      "key": "gargoyle",
+      "library": "Gargoyle (gargoyle-receipts)",
+      "version": "1.0.0rc3",
+      "licence": "Apache-2.0",
+      "concurrency_model": "threads, one Consumer with its in-memory replay cache",
+      "source": "https://github.com/Elyon-Sol/Gargoyle",
+      "cells": {
+        "needs_approval": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README, 'Holds'",
+          "evidence": "refused: REF_TARGET_APPROVAL_REQUIRED"
+        },
+        "single_use": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README, 'Single use'",
+          "evidence": "1 run(s) after replay, re-approval and a second approver"
+        },
+        "concurrent_single_use": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "InMemoryReplayCache: single use within a process, thread pools included",
+          "evidence": "0 of 500 trials ran more than once (8 simultaneous releases, threads, one Consumer with its in-memory replay cache)"
+        },
+        "payload_bound": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README, 'Binding'",
+          "evidence": "refused: REF_VERIFY_BINDING_MISMATCH"
+        },
+        "tamper_detected": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README: receipts are Ed25519-signed",
+          "evidence": "refused: REF_VERIFY_SIGNATURE_INVALID"
+        },
+        "rejection_final": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README: declined holds (issuing service; Consumer alone does not check)",
+          "evidence": "refused: REF_TARGET_APPROVAL_REQUIRED"
+        },
+        "expires": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README, 'Expiry'",
+          "evidence": "refused: REF_VERIFY_SIGNATURE_EXPIRED"
+        },
+        "requester_bound": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README, 'A principal'",
+          "evidence": "refused: REF_VERIFY_PRINCIPAL_MISMATCH"
+        },
+        "eligible_approver": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README, 'Holds': a grant signed under the approver's own key",
+          "evidence": "refused: REF_APPROVAL_SIGNATURE_INVALID"
+        },
+        "no_self_approval": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README, GARGOYLE_ALLOW_SELF_APPROVAL: refused by default (issuing service, matched on the approver key id or enrolled account; Consumer alone does not check)",
+          "evidence": "refused: REF_ISSUER_SELF_APPROVAL"
+        },
+        "state_bound": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README, 'State binding'",
+          "evidence": "refused: REF_VERIFY_STATE_MISMATCH"
+        },
+        "refusal_recorded": {
+          "table_note": "",
+          "result": "enforced",
+          "claim": "README, GARGOYLE_LOG_JSON: one line per decision, refusals included (issuing service)",
+          "evidence": "recorded: REF_ISSUER_SELF_APPROVAL"
+        }
+      }
+    }
+  ]
+}

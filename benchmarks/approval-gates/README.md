@@ -35,6 +35,15 @@ We picked small libraries built for this job, installable and under a
 permissive licence. The list is not complete. Approval features built into
 agent frameworks are not covered.
 
+## One cell to read closely
+
+delego's "simultaneous releases" cell comes from direct library use: several
+`Firewall` objects on one home with no daemon, a setup delego describes as
+working ("with no daemon, everything works file-backed as before"). Replays made
+one after another were refused, and through `delego daemon` no trial ran more
+than once. delego names the daemon for exact rate limits; we found no statement
+that single use depends on it.
+
 ## What the words mean
 
 | Word | Meaning |
