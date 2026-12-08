@@ -10,6 +10,10 @@
 3. Rewrites Codex-only Responses input item types (`agent_message`, `agent_reasoning`)
    into portable `message` / `reasoning` items so OpenAI-compatible backends that lack
    those variants (vLLM) can deserialize long-running Codex session history.
+4. For qwen4-35b-uncensored only, lifts `input_image` / `image_url` parts out of
+   `function_call_output` onto the following user message. vLLM accepts images on
+   user messages and rejects them inside tool outputs. Other aliases are unchanged.
+   No paid-provider fallback is added.
 """
 
 from __future__ import annotations
@@ -42,6 +46,9 @@ REASONING_POLICY: dict[str, dict[str, Any]] = {
         "responses_tool_types": {"function", "namespace"},
         # Codex Multi-Agent V2 and long sessions replay assistant turns as agent_*.
         "normalize_codex_input_items": True,
+        # Browse / cua screenshots arrive as input_image inside function_call_output.
+        # vLLM rejects that shape; user-message images are the supported vision path.
+        "lift_tool_result_images": True,
     },
     "qwen3.8-27b-unc-q8": {
         "default": "medium",
@@ -232,6 +239,126 @@ def _agent_reasoning_to_reasoning(item: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+_TOOL_TEXT_PART_TYPES = {"text", "input_text", "output_text"}
+_TOOL_IMAGE_PART_TYPES = {"input_image", "image_url"}
+
+
+def _image_url_string(part: dict[str, Any]) -> str | None:
+    """Read a Responses or chat-completions image URL without copying bytes into logs."""
+    url = part.get("image_url")
+    if isinstance(url, str) and url.strip():
+        return url.strip()
+    if isinstance(url, dict):
+        inner = url.get("url")
+        if isinstance(inner, str) and inner.strip():
+            return inner.strip()
+    if str(part.get("type") or "") == "image_url":
+        top = part.get("url")
+        if isinstance(top, str) and top.strip():
+            return top.strip()
+    return None
+
+
+def _image_caption(part: dict[str, Any]) -> str:
+    for key in ("text", "alt", "caption", "description"):
+        value = part.get(key)
+        if isinstance(value, str) and value.strip() and not value.strip().startswith("data:"):
+            return value.strip()[:500]
+    return ""
+
+
+def _lifted_image_part(part: dict[str, Any]) -> dict[str, Any] | None:
+    """Responses input_image with a string URL. Missing detail becomes auto."""
+    url = _image_url_string(part)
+    if not url:
+        return None
+    lifted: dict[str, Any] = {"type": "input_image", "image_url": url}
+    detail = part.get("detail")
+    if isinstance(detail, str) and detail.strip():
+        lifted["detail"] = detail
+    else:
+        lifted["detail"] = "auto"
+    return lifted
+
+
+def _kept_text_part(part: Any) -> dict[str, Any]:
+    if isinstance(part, dict) and str(part.get("type") or "") in {"input_text", "output_text"}:
+        return part
+    text = ""
+    if isinstance(part, str):
+        text = part
+    elif isinstance(part, dict):
+        raw = part.get("text")
+        if isinstance(raw, str):
+            text = raw
+    return {"type": "input_text", "text": text}
+
+
+def _lift_tool_result_images(data: dict[str, Any]) -> None:
+    """Move tool-result images onto the next user message.
+
+    vLLM's Responses frontend accepts only text parts on function_call_output.
+    Qwen4 still reads input_image on a user message, which is where Browse and
+    cua screenshots have to land. The tool item keeps call_id so the call still
+    pairs. A string output, or a list that is already text-only, is left alone.
+    """
+    items = data.get("input")
+    if not isinstance(items, list):
+        return
+    rewritten: list[Any] = []
+    changed = False
+    for item in items:
+        if not isinstance(item, dict) or str(item.get("type") or "") != "function_call_output":
+            rewritten.append(item)
+            continue
+        output = item.get("output")
+        if not isinstance(output, list):
+            rewritten.append(item)
+            continue
+        text_parts: list[Any] = []
+        images: list[dict[str, Any]] = []
+        captions: list[str] = []
+        removed = 0
+        for part in output:
+            if isinstance(part, dict) and str(part.get("type") or "") in _TOOL_IMAGE_PART_TYPES:
+                removed += 1
+                lifted = _lifted_image_part(part)
+                if lifted is not None:
+                    images.append(lifted)
+                caption = _image_caption(part)
+                if caption:
+                    captions.append(caption)
+                continue
+            if isinstance(part, str) or (
+                isinstance(part, dict) and str(part.get("type") or "") in _TOOL_TEXT_PART_TYPES
+            ):
+                text_parts.append(_kept_text_part(part))
+                continue
+            text_parts.append(part)
+        if removed == 0:
+            rewritten.append(item)
+            continue
+        if text_parts:
+            new_output: Any = text_parts
+        else:
+            new_output = f"[image moved to the following user message; {removed} image part(s)]"
+        rewritten.append({**item, "output": new_output})
+        changed = True
+        if not images:
+            continue
+        call_id = item.get("call_id")
+        call_label = call_id if isinstance(call_id, str) and call_id else "unknown"
+        content: list[dict[str, Any]] = [
+            {"type": "input_text", "text": f"Tool image from call {call_label}."},
+            *images,
+        ]
+        for caption in captions:
+            content.append({"type": "input_text", "text": caption})
+        rewritten.append({"type": "message", "role": "user", "content": content})
+    if changed:
+        data["input"] = rewritten
+
+
 def _normalize_codex_input_items(data: dict[str, Any]) -> None:
     """Rewrite Codex-only Responses input variants so strict deserializers accept them."""
     items = data.get("input")
@@ -318,6 +445,9 @@ def normalize_reasoning_payload(data: dict[str, Any], call_type: str | None = No
 
     if policy.get("normalize_codex_input_items") and isinstance(data.get("input"), list):
         _normalize_codex_input_items(data)
+
+    if policy.get("lift_tool_result_images") and isinstance(data.get("input"), list):
+        _lift_tool_result_images(data)
 
     if policy.get("coalesce_system", True):
         _coalesce_system_messages(data)

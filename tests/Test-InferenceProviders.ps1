@@ -211,6 +211,92 @@ fernet = normalize_reasoning_payload(
 assert fernet["input"][0]["type"] == "message"
 assert fernet["input"][0]["content"] == [{"type": "input_text", "text": ""}], fernet
 
+# Qwen4 only: vLLM rejects input_image inside function_call_output. Lift those
+# parts onto the following user message. Other aliases must leave them in place.
+PROBE_URL = "https://example.test/probe.png"
+
+def tool_image_input(output):
+    return [
+        {"type": "function_call", "call_id": "call_img", "name": "look", "arguments": "{}"},
+        {
+            "type": "function_call_output",
+            "call_id": "call_img",
+            "id": "fc_out_1",
+            "status": "completed",
+            "output": output,
+        },
+    ]
+
+def lift_image(model, output):
+    return normalize_reasoning_payload(
+        {"model": model, "input": tool_image_input(output)},
+        call_type="responses",
+    )
+
+mixed_out = [
+    {"type": "input_text", "text": "synthetic probe"},
+    {"type": "input_image", "image_url": PROBE_URL, "detail": "high"},
+]
+lifted = lift_image("qwen4-35b-uncensored", mixed_out)
+assert lifted["input"][1]["type"] == "function_call_output", lifted
+assert lifted["input"][1]["call_id"] == "call_img"
+assert lifted["input"][1]["id"] == "fc_out_1" and lifted["input"][1]["status"] == "completed"
+assert lifted["input"][1]["output"] == [{"type": "input_text", "text": "synthetic probe"}], lifted
+assert not any(
+    isinstance(part, dict) and part.get("type") == "input_image"
+    for part in lifted["input"][1]["output"]
+)
+assert lifted["input"][2]["type"] == "message" and lifted["input"][2]["role"] == "user", lifted
+user_parts = lifted["input"][2]["content"]
+assert user_parts[0]["type"] == "input_text" and "call_img" in user_parts[0]["text"], user_parts
+assert user_parts[1] == {"type": "input_image", "image_url": PROBE_URL, "detail": "high"}, user_parts
+
+missing_detail = lift_image(
+    "qwen4-35b-uncensored",
+    [{"type": "input_image", "image_url": PROBE_URL}],
+)
+assert missing_detail["input"][1]["output"] == "[image moved to the following user message; 1 image part(s)]", missing_detail
+assert missing_detail["input"][2]["content"][1] == {
+    "type": "input_image",
+    "image_url": PROBE_URL,
+    "detail": "auto",
+}, missing_detail
+
+string_out = lift_image("qwen4-35b-uncensored", "sunny")
+assert string_out["input"] == tool_image_input("sunny"), string_out
+
+text_only = [
+    {"type": "input_text", "text": "Sunny"},
+    {"type": "output_text", "text": "25C"},
+]
+text_list = lift_image("qwen4-35b-uncensored", text_only)
+assert text_list["input"] == tool_image_input(text_only), text_list
+
+image_only = lift_image(
+    "qwen4-35b-uncensored",
+    [{"type": "input_image", "image_url": PROBE_URL, "detail": "low"}],
+)
+assert image_only["input"][1]["output"] == "[image moved to the following user message; 1 image part(s)]", image_only
+assert image_only["input"][2]["content"][1]["image_url"] == PROBE_URL
+assert image_only["input"][2]["content"][1]["detail"] == "low"
+
+nested = lift_image(
+    "qwen4-35b-uncensored",
+    [{"type": "image_url", "image_url": {"url": PROBE_URL}}],
+)
+assert nested["input"][1]["output"] == "[image moved to the following user message; 1 image part(s)]", nested
+assert nested["input"][2]["content"][1] == {
+    "type": "input_image",
+    "image_url": PROBE_URL,
+    "detail": "auto",
+}, nested
+
+for untouched_model in ("qwen3.8-27b-unc-q8", "other-model"):
+    kept = lift_image(untouched_model, mixed_out)
+    assert kept["input"][1]["output"][1]["type"] == "input_image", (untouched_model, kept)
+    assert kept["input"][1]["output"][1]["image_url"] == PROBE_URL
+    assert len(kept["input"]) == 2, (untouched_model, kept)
+
 sys.path.insert(0, str(repo / "scripts/daytona-inference"))
 import gpu
 
