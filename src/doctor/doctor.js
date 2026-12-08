@@ -526,7 +526,7 @@ function loadRegistry(options) {
  * deploys to each host. `agenthub sync` (PowerShell) remains the full audit:
  * it also accounts for gateways, overlays and per-host overrides.
  * @param {HostReport[]} hosts
- * @param {{ mcps: any, activeHosts: Set<string> }} registry
+ * @param {{ root: string, mcps: any, activeHosts: Set<string> }} registry
  * @param {Finding[]} findings
  */
 function compareWithRegistry(hosts, registry, findings) {
@@ -602,6 +602,8 @@ async function probeRemoteServers(hosts, findings, options) {
   const doFetch = options.fetchImpl ?? globalThis.fetch;
   /** @type {Map<string, string[]>} */
   const targets = new Map();
+  /** @type {Map<string, Set<string>>} */
+  const sources = new Map();
   for (const host of hosts) {
     for (const server of host.mcp.servers) {
       if (!server.enabled || server.authConfigured || !server.url || isLoopback(server.url)) continue;
@@ -609,6 +611,7 @@ async function probeRemoteServers(hosts, findings, options) {
       if (!/^https?:\/\//i.test(server.url)) continue;
       const key = `${server.name}\u0000${server.url}`;
       targets.set(key, [...(targets.get(key) ?? []), host.id]);
+      if (server.source) sources.set(key, (sources.get(key) ?? new Set()).add(server.source));
     }
   }
   const results = [];
@@ -623,7 +626,8 @@ async function probeRemoteServers(hosts, findings, options) {
         hosts: hostIds,
         subject: name,
         message: `MCP server '${name}' (${url}) answered an initialize request with no credentials (HTTP ${result.status}). Tool calls can still require sign-in.`,
-        fix: `If '${name}' should require sign-in, edit its entry in the MCP config of ${hostIds.join(', ')} to add its token as an environment variable reference under headers, then confirm tool calls ask for sign-in in the host. If it is meant to be public, no change is needed.`,
+        fix: `If '${name}' should require sign-in, edit its entry in ${[...(sources.get(key) ?? [])].join(', ') || `the MCP config of ${hostIds.join(', ')}`} to add its token as an environment variable reference under headers, then confirm tool calls ask for sign-in in the host. If it is meant to be public, no change is needed.`,
+        ...(sources.get(key)?.size === 1 ? { path: [...(sources.get(key) ?? [])][0] } : {}),
       });
     }
     const index = findings.findIndex((f) => f.code === 'MCP_REMOTE_NO_CREDENTIALS' && f.subject === name);
