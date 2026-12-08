@@ -2,7 +2,7 @@
 
 Rules for the look and feel of a web interface, for `design` to specify and `verify` to check. Adapted from OpenAI's published frontend guidance, trimmed to what the other product skills do not already say.
 
-**Precedence.** A repository's own design system, tokens, components and `AGENTS.md` win over every rule here. Where a rule below conflicts with them, follow the repository and name the exempted rule in the contract or verdict. The [portfolio standard](portfolio-standard.md) wins on architecture, truthful claims and static marketing sites. Already covered elsewhere, so not repeated: every state, reserved space for late content, container queries, WCAG 2.2 AA, focus and keyboard, no new library to restyle one flow.
+**Precedence.** A repository's own design system, tokens, components and `AGENTS.md` win over every rule here. Where a rule below conflicts with them, follow the repository and name the exempted rule in the contract or verdict. The [architecture checklist](architecture-checklist.md) covers architecture, truthful claims and static marketing sites. Already covered elsewhere, so not repeated: every state, reserved space for late content, container queries, WCAG 2.2 AA, focus and keyboard, no new library to restyle one flow.
 
 ## Contents
 
