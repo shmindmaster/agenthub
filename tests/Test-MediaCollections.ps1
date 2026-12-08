@@ -82,6 +82,7 @@ $o = [pscustomobject]@{ libraryPolicy = [pscustomobject]@{ currentRoot = 'X:/Lib
 Report 'an overlay row repeating a public productId is rejected' ((Errors (New-Registry) $o) -match 'repeats across the registry and overlay: example-health')
 $o = [pscustomobject]@{ libraryPolicy = [pscustomobject]@{ currentRoot = 'X:/Lib' }; products = @(); collectionReferences = [pscustomobject]@{ collections = [pscustomobject]@{ nosuch = [pscustomobject]@{ driveFolderId = $null } } } }
 Report 'overlay references to an unknown collection are rejected' ((Errors (New-Registry) $o) -match "unknown collection 'nosuch'")
-$o = [pscustomobject]@{ libraryPolicy = [pscustomobject]@{ currentRoot = 'X:/Lib' }; products = @(); collectionReferences = [pscustomobject]@{ collections = [pscustomobject]@{ example-health = [pscustomobject]@{ driveFolderId = 'X:/Lib' } } } }
-Report 'a path in place of a Drive folder id is rejected' ((Errors (New-Registry) $o) -match "driveFolderId 'X:/Lib' is not a Drive id")Write-Host "RESULT: $passes passed, $failures failed"
+$o = [pscustomobject]@{ libraryPolicy = [pscustomobject]@{ currentRoot = 'X:/Lib' }; products = @(); collectionReferences = [pscustomobject]@{ collections = [pscustomobject]@{ 'example-health' = [pscustomobject]@{ driveFolderId = 'X:/Lib' } } } }
+Report 'a path in place of a Drive folder id is rejected' ((Errors (New-Registry) $o) -match "driveFolderId 'X:/Lib' is not a Drive id")
+Write-Host "RESULT: $passes passed, $failures failed"
 exit $(if ($failures) { 1 } else { 0 })
