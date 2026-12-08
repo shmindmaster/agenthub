@@ -1,6 +1,6 @@
 # Google-first AWS authentication and Clerk retirement
 
-Owner direction, 2026-11-30: personal portfolio applications use AWS authentication
+Maintainer policy: personal portfolio applications use AWS authentication
 with Google sign-in first. Amazon Cognito user pools are the default candidate;
 Microsoft account sign-in follows where supported. This is migration policy, not
 proof that any application has migrated. Keep deployed Clerk active during
@@ -27,7 +27,7 @@ alone does not grant access to a tenant, row, citation or export.
    Keep its secret in approved runtime secret references, never source or browser
    code. Use authorization code with PKCE, state and nonce validation, exact return
    URLs and least-privilege scopes. Public browser/mobile clients have no secret.
-   Do not create or rotate credentials without the required owner authorization.
+   Do not create or rotate credentials without the required authorization.
 4. Map the verified issuer and subject to the existing internal user and preserve
    memberships, roles and data ownership. Do not silently link accounts by matching
    email alone. Reject ambiguous links; require a trusted, verified linking flow.
@@ -42,7 +42,7 @@ alone does not grant access to a tenant, row, citation or export.
    retain rollback capability until that evidence is complete. Add Microsoft
    federation later with separate provider and account-linking acceptance.
 7. Present the exact Clerk application IDs, instance mappings, acceptance evidence
-   and data/rollback consequences for owner confirmation before deletion. Do not
+   and data/rollback consequences for maintainer confirmation before deletion. Do not
    delete a shared, retired or unmapped application based on its display name.
    Read back retirement and remove the approved obsolete secret references only
    after the deletion and credential-change gates are satisfied.
@@ -259,7 +259,7 @@ applications; Amazon Cognito user pools are the default candidate. Microsoft
 account sign-in follows where supported; client systems remain separate.
 Use existing official Clerk tooling only for migration and retirement, not new
 adoption. Preserve identities, memberships and roles through deployed acceptance
-before removing Clerk dependencies; require owner confirmation of the exact
+before removing Clerk dependencies; require maintainer confirmation of the exact
 application ID before deletion. Enforce tenant membership, app roles, resource
 ownership and domain rules on the backend; identity-provider membership alone
 does not authorize resources.

@@ -62,7 +62,7 @@ One capability owns one integration. Where both a package and an MCP server exis
 - Use the imperative. Give the reason in one clause where it changes judgment. Reserve ALL-CAPS and `MUST` for a genuine hard safety rule.
 - Use one term per concept, in plain English. Where style matters, show one concrete input and output.
 - No dates, changelogs, `previously`, `now`, `no longer`, `retired`, incident stories or session narrative.
-- Use forward slashes in every path, including machine paths such as `D:/Media-Studio`.
+- Use forward slashes in every path, including machine paths such as `D:/work/media`.
 
 ## 5. Scripts and tools
 

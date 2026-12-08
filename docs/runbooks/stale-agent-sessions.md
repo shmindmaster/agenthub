@@ -1,6 +1,6 @@
 # Stale coding-agent sessions: find and recycle
 
-Owner direction (2026-10-26): sessions older than seven days are never reused,
+Policy: sessions older than seven days are never reused,
 because their context is overloaded, so every coding agent's old history is
 removed. `scripts/Remove-StaleAgentSessions.ps1` does this on demand. It is
 never scheduled: no repeating jobs.

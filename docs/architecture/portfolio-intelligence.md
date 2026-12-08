@@ -1,7 +1,7 @@
 # Portfolio intelligence direction
 
 This is a proposed direction for research-enabled commercial and product work.
-Each product's repository instructions, Linear acceptance criteria and release
+Each product's repository instructions, acceptance criteria and release
 decisions govern its execution. Verify current code and production state before
 presenting an integration as implemented or deployed.
 
@@ -11,12 +11,11 @@ authorized server-side provider connections and product-specific controls.
 
 ## Commercial research
 
-Start with ABACare's founder pipeline.
-Discover and verify public business identities, deduplicate against the
-pipeline, and record source evidence, unknown fields, product fit, owner and
-outreach state. Keep proposed messages reviewable and measure cost per usable lead.
-ABACare work uses the ABACare AI LLC identity. Confirm the appropriate entity,
-account and data permissions independently for other products.
+Start with one product's lead pipeline. Discover and verify public business
+identities, deduplicate against the pipeline, and record source evidence,
+unknown fields, product fit, owner and outreach state. Keep proposed messages
+reviewable and measure cost per usable lead. Confirm the appropriate legal
+entity, account and data permissions independently for each product.
 
 Reuse research methods for marketing and customer preparation. Ground public
 product claims in verified release evidence and distinguish proposed,
@@ -24,32 +23,13 @@ implemented, tested and deployed capabilities.
 
 ## Product opportunities
 
-These are candidates for evaluation within existing product priorities.
-
-| Product | Candidate research use |
-| --- | --- |
-| ABACare | Public payer-policy change review and independent clinic discovery |
-| CoLedger | Public sponsor and portfolio-company briefs |
-| Revolva | Official country-pair and mobility guidance |
-| Empowera | External guidance changes and proposed SOP impact |
-| LienWise | Jurisdiction source updates and construction-law research |
-| SubOps | Public carrier guidance and contractor research |
-| Lawli | Official court forms and procedural updates |
-| LexAlign | Source-grounded authority research for claim review |
-| GentleNext | Community resource discovery and freshness |
-
-For ABACare payer-source monitoring and impact assessment, reuse the
-product's source registry and review workflow. Assess provider changes
-against the current product implementation and approved source access.
-ABC-106 tracks restoring source
-verification for Community Health Choice.
-
-CoLedger buyer validation follows
-VEN-80 and its
-decision gate. Revolva's first paid
-workflow is tracked in VEN-27.
-Product-specific data, approval, legal and clinical requirements remain
-with their owners.
+These are candidates for evaluation within existing product priorities. Typical
+research uses are public policy or regulation change review, official guidance
+and form updates, sponsor and portfolio-company briefs, jurisdiction source
+updates, and community resource discovery. Where a product already has a source
+registry and review workflow, reuse it and assess provider changes against the
+current product implementation and approved source access. Product-specific
+data, approval, legal and clinical requirements remain with the product team.
 
 ## Shared production capability
 
@@ -76,7 +56,7 @@ agreements and permissions before sending sensitive data to a provider.
 
 ## Evaluation and monitoring
 
-Benchmark engineering research and run the Texas ABA discovery pilot first.
+Benchmark engineering research and run one entity-discovery pilot first.
 Compare providers on representative work before making routing decisions.
 Use 30–50 engineering questions, 50–100 independently verified entities and
 a controlled set of historical changes. Record factual and citation accuracy,

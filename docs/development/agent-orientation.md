@@ -10,7 +10,7 @@ This checkout tracks only public packages under `packages/`. Private capability 
 
 - Executable code, tests, and scripts describe implemented reality.
 - `docs/` holds intentional durable knowledge.
-- RepoWise is retired (SH-4409); `openwiki/` pages, where present, hold derived codebase notes. Source and tests stay authoritative.
+- `openwiki/` pages, where present, hold derived codebase notes. Source and tests stay authoritative.
 
 When they disagree, investigate rather than silently choosing one.
 

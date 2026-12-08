@@ -64,7 +64,7 @@ extension. It is not persisted as a session-start launcher in host config.
 |---|---|
 | 2026-08-19 | Isolated chrome-devtools launched profile replaced by Playwright MCP (workspace profile) so hosts could fan out |
 | 2026-09-07 | Playwright withdrawn from persisted host config after session-start fan-out was measured live. Plugin-gated `playwright --extension` and `chrome-devtools --autoConnect` are the attach path. `chrome-devtools-isolated` aliases to `chrome-devtools`. Isolated Chromium launch is not the fleet MCP default |
-| 2026-10-23 | Owner retired Chrome DevTools MCP everywhere, including its old alias. Native browser panes serve Codex, Cursor and Claude; other hosts keep Playwright only. This supersedes the historical attach route above. |
+| 2026-10-23 | Maintainer retired Chrome DevTools MCP everywhere, including its old alias. Native browser panes serve Codex, Cursor and Claude; other hosts keep Playwright only. This supersedes the historical attach route above. |
 
 Sync removes retired Chrome DevTools IDs without requiring broad prune and
 rejects the retired package even if it is registered under another name.

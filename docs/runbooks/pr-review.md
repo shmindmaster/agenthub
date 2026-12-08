@@ -1,16 +1,16 @@
-# Ready-only independent PR reviewer (SH-4416)
+# Ready-only independent PR reviewer
 
 The fleet-wide rules this tool implements (ready-only review, exact-head-SHA
 verdicts, reviewer independence, bounded iteration, no auto-merge) are the
 shared guideline in
 [development/pr-review-guideline.md](../development/pr-review-guideline.md).
 
-`packages/coding-agent-dispatch/reviewer/Invoke-PrReview.ps1` replaces the
-Sentry Seer Code Review step for AgentHub pull requests from 2026-12-08. It
+`packages/coding-agent-dispatch/reviewer/Invoke-PrReview.ps1` can replace a
+hosted code-review step for AgentHub pull requests. It
 reviews a pull request through the existing windowless dispatcher on a host
 different from the one that authored the PR. The script itself never
 approves, never merges, never pushes and never edits the pull request. The
-owner keeps merge control.
+maintainer keeps merge control.
 
 ## The model run is host-enforced read-only
 
@@ -95,21 +95,20 @@ run, no GitHub.
   covered / not covered item is capped at 120 characters and each list at 20
   items, and the whole comment at 12000 characters.
 
-## How it will be triggered later (SH-4411)
+## How it will be triggered later
 
 This run delivers the reviewer as code and tests only. It does not wire
 webhooks, runners or cloud resources. The planned trigger is a GitHub
 `pull_request` workflow filtering to `ready_for_review` (and manual
 `workflow_dispatch`), running on AWS CodeBuild, which invokes this script
 with `-Trigger ready_for_review -Post`. The trigger filter above is what
-makes replayed and synchronize events safe. SH-4411 owns that wiring; until
-it exists, the reviewer runs only when a session invokes it.
+makes replayed and synchronize events safe. Until that wiring exists, the reviewer runs only when a session invokes it.
 
 ## Rollback
 
-The reviewer is additive: it replaces nothing until SH-4411 switches the
-Seer step over. Rollback is revert the branch (or, after SH-4411, point the
-CodeBuild step back at Sentry Seer). No state, service or credential is
+The reviewer is additive: it replaces nothing until the trigger is wired.
+Rollback is revert the branch (or, once wired, point the
+CodeBuild step back at the previous reviewer). No state, service or credential is
 created by this package: brief files and the per-call working directory
 under `%LOCALAPPDATA%\AgentHub\runtime\pr-review\` are deleted after every
 run.

@@ -66,17 +66,16 @@ contract (Mission + Knowledge authority + Definition of done) is drift.
 
 ## Code knowledge
 
-- RepoWise is retired (2026-11-13, SH-4670). The standard requires no index,
-  workspace membership, freshness or MCP registration. Leftover RepoWise files
-  are not checked.
+- The standard requires no index, workspace membership, freshness or MCP
+  registration for code knowledge.
 - Every rostered repo gitignores either the exact generated adapter
   `.claude/CLAUDE.md` or the entire `.claude/` directory.
 - Excluded from the standard: `.demo-workspace` (media-studio capture output;
   not a git repo; do not delete).
 
-## OpenWiki exception (2026-11-13, SH-4669)
+## OpenWiki exception
 
-Local, host-driven OpenWiki replaces RepoWise (SH-4410). The standard permits one named
+Local, host-driven OpenWiki provides optional derived code notes. The standard permits one named
 exception, recorded as `openwikiException` in `registry/repo-standard.json`:
 an upstream `openwiki/` directory (with `openwiki/INSTRUCTIONS.md`) and a
 scoped managed discovery block in `AGENTS.md` or `CLAUDE.md`. It is not a

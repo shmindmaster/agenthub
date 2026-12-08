@@ -1,6 +1,6 @@
 # Media Studio: consistent execution
 
-Linear: CORE-82 (this plan), with CORE-33, CORE-84, CORE-10 and CORE-16 as neighbours. Written 2026-11-24 against `cdaeda0a`.
+Written 2026-11-24 against `cdaeda0a`.
 
 An outside architecture review proposed a larger refactor. Each claim was checked against source, a fresh-session measurement, vendor pages, and a visual survey of 25 delivered films (12 frames each; audio not listened to). This page records what survived, what changed, and what was dropped.
 
@@ -13,7 +13,7 @@ An outside architecture review proposed a larger refactor. Each claim was checke
 | Provider spend is accounted correctly | Missed by the review. Every provider except ElevenLabs is charged against the OpenAI cap. | Provider table in the ledger; fixed first |
 | Routes point at retired skills | True. About 20 agent-facing references in Media Studio, plus global policy and registries. | Fixed, with a link guard test |
 | Skill descriptions are suppressed | Measured. At 0.005, `script` and `finish` list by name only; at 0.01 all four keep descriptions. About 6K tokens per session. | Vendor default restored |
-| Validators assume narrated video | True for `production_status.py`; CORE-91 and CORE-92 had already fixed several others. | One optional `deliverable` field |
+| Validators assume narrated video | True for `production_status.py`; several others were already fixed. | One optional `deliverable` field |
 | Nothing maps requirements to scenes | True | `story/requirements.json` and a gate |
 | A CTA end card is forced | True in schema, compose and the composition | Optional; a closing card instead |
 | Clerk installer targets retired hosts | True (`warp`, `mimo-code`) | Reads the registry |
@@ -42,7 +42,7 @@ Two screencast treatments cover most product clips, so variety is a treatment-se
 - Explainroo (MIT) is a candidate for a bounded trial only. It accepts recorded narration, but its default voice and timing are local models, so a trial runs remotely with imported audio after this work lands.
 - OpenMontage (AGPL-3.0) and Anything2Explainer (PolyForm Noncommercial) are not adopted.
 - Native AssemblyAI synthesis is not called from a stage: its quote and authorization step is a human gate, and `import` keeps it.
-- Generated video shots stay out. Compose takes still images for b-roll, and no governed video wrapper exists (CORE-10).
+- Generated video shots stay out. Compose takes still images for b-roll, and no governed video wrapper exists.
 - `packages/product` is owned by another session on this date and is untouched.
 
 ## Contracts added
@@ -55,4 +55,4 @@ Two screencast treatments cover most product clips, so variety is a treatment-se
 
 ## Not yet proven
 
-A real production through the new contracts, with the encoded file watched and heard. That is CORE-33's pilot. Text clipping and text size stay human checks.
+A real production through the new contracts, with the encoded file watched and heard. That is the pilot. Text clipping and text size stay human checks.

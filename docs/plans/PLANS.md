@@ -7,7 +7,7 @@ required empty directory; do not retain landed plan files.
 ## When a plan is required
 
 - Work spanning multiple capabilities, registry surfaces, or fleet repos.
-- Changes to the fleet standard, the checker, or the RepoWise workspace shape.
+- Changes to the fleet standard or its checker.
 - Anything likely to outlive one session's context.
 
 ## What a plan maintains

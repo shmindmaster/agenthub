@@ -1,9 +1,9 @@
 # Portfolio architecture policy
 
-Status: proposed revision, awaiting owner approval. This document is a review
+Status: proposed revision, awaiting maintainer approval. This document is a review
 baseline, not an instruction to migrate production or activate fleet enforcement.
-The owner selected evidence-based revisions, application fixes, and isolation
-before dedicated infrastructure. Legal-entity assignments remain provisional.
+It prefers evidence-based revisions, application fixes, and isolation before
+dedicated infrastructure. Legal-entity assignments remain provisional.
 
 ## 1. Objective and applicability
 
@@ -14,7 +14,7 @@ separation is not itself a defect; measure failure domains and scaling needs
 before changing deployable units.
 
 This policy governs product architecture and product-facing shared services.
-AgentHub and Local-AI are operator capabilities, not an established production
+AgentHub and any private retrieval or model runtime are operator capabilities, not an established production
 platform for the products. Their private retrieval stores, media runtimes and
 client access retain their separate authorization and data boundaries. They are
 not candidates for repartitioning through this policy.
@@ -60,9 +60,9 @@ demonstrated, move sensitive durable state into the product's existing database
 or design separately authorized dedicated infrastructure. Never delete data to
 make an audit green. Record legacy-object compatibility before changing keys.
 
-DigitalOcean currently restricts Valkey ACL commands and does not offer ordinary
-backup/restore. Do not promise an ACL-only or backup-based repair on that service
-without a supported provider route. See [Valkey limits](https://docs.digitalocean.com/products/databases/valkey/details/limits/).
+Some managed cache providers restrict ACL commands or do not offer ordinary
+backup/restore. Do not promise an ACL-only or backup-based repair on such a service
+without a supported provider route.
 
 ## 3. Direction, contracts and content
 
@@ -144,7 +144,7 @@ The declaration checker is not a runtime access test or a complete code scanner.
 Require an ADR for new T2 services, external breaking contracts, new cross-product
 data flow and dependencies that create a new operational/data boundary. Routine
 patch upgrades of an approved library do not each require a new ADR.
-Owner review is required for new T2 creation, expansion of existing blast radius,
+Maintainer review is required for new T2 creation, expansion of existing blast radius,
 regulated content crossing a boundary, client/private resource sharing, a new
 system of record, destructive migration or reduced reversibility.
 
@@ -152,7 +152,7 @@ Policy activation, production changes, access-control changes and real delivery
 tests are separate gates. A blocked change still receives a concrete design,
 validation plan and reversal plan; it remains unapplied.
 
-Upon owner approval, insert the concise architecture routing section after
+Upon maintainer approval, insert the concise architecture routing section after
 Capability ownership and before Capability routing in the compiled personal
-policy. Keep owner/product identifiers out of the public policy core. Validate
+policy. Keep maintainer/product identifiers out of the public policy core. Validate
 the policy projection and registry, then audit the host sync before applying it.

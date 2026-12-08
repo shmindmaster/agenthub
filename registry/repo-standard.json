@@ -121,7 +121,7 @@
                       ],
     "openwikiException":  {
                               "decided":  "2026-11-13",
-                              "issue":  "SH-4669",
+                              "issue":  "",
                               "allowedPaths":  [
                                                    "openwiki/"
                                                ],

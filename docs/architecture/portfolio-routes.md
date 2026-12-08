@@ -1,6 +1,6 @@
 # Portfolio routes
 
-Read the checkout `AGENTS.md` before this page. It wins on commands, boundaries and current outcome. This page only names the lane. Paths are under `C:/Repos/shmindmaster/`.
+Read the checkout `AGENTS.md` before this page. It wins on commands, boundaries and current outcome. This page only names the lane. Paths are relative to the maintainer's repository root (`<repos-root>`). This roster is the maintainer's own; replace it with your checkouts.
 
 | Checkout | What it is | Do not cross | Checks named by the repo |
 | --- | --- | --- | --- |
@@ -10,7 +10,7 @@ Read the checkout `AGENTS.md` before this page. It wins on commands, boundaries 
 | `subops` | Contract-grounded statement recovery for FedEx Ground contractors. The HCBS lane is closed. | Tenancy, settlement math, driver PII, billing gates | `pnpm verify` |
 | `lawli` | Guided legal self-help. Current proof is the Dallas eviction workflow. | Unauthorized practice, tenant ownership, tier checks on the API | `pnpm verify` |
 | `lexalign` | Texas claim-assurance workbench. The policy-impact alternative is deferred. | Matter isolation, explicit trust posture, no production data mutation | `.\scripts\verify.ps1 -Steps verify` |
-| `docwise` | Local document workbench over the MahumTech OneDrive library. No hosted service. | Live library apply, protected folders, secret and document text in logs | `uv run python -B -m unittest discover -s tests -v` on synthetic copies |
+| `docwise` | Local document workbench over a private OneDrive library. No hosted service. | Live library apply, protected folders, secret and document text in logs | `uv run python -B -m unittest discover -s tests -v` on synthetic copies |
 | `rexa` | One Expo app for interview and product study packs. Offline study is the product. | False card content, lost progress, paid narration masters | `npm test`, `npm run typecheck`, `npm run verify` |
 | `lienwise` | Construction payment protection: jobs, deadlines, notices, waivers, evidence. | State-law deadlines, tenant scope, document access | `./scripts/verify` |
 | `verigence` | Ambulatory administrative work with approvals and evidence. Stage 1 only. The generic evidence-packet alternative is deferred. | Tenant and location isolation, PHI serialization, approvals | `pnpm ci:prepare`, then `pnpm source-quality` |
@@ -18,7 +18,7 @@ Read the checkout `AGENTS.md` before this page. It wins on commands, boundaries 
 
 Shared rules:
 
-- One repository per task. Claim the Linear issue that repo names before editing.
+- One repository per task. Claim the tracker issue that repo names before editing.
 - Mobile work is allowed only where `registry/mobile-scope.json` says the product is eligible.
 - Public wiki is the door already configured on the host. Private wiki stays on the hosts that already retrieve credentials dynamically. Do not add client repositories to an index.
 - Paid model defaults stay as they are. A disabled specialist route stays disabled until that model answers.

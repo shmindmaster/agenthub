@@ -1,6 +1,6 @@
 # Inkling 2 Mini AWS inference worker
 
-Superseded for the preferred private model by CORE-240: the fleet now serves qwen4-35b-uncensored (OpenUncensored/Qwen4-35B-A3B-Uncensored, BF16, 262144 ctx) on a MahumTech Ohio g7e.4xlarge Spot worker behind the same gateway; see [aws-qwen4-inference.md](aws-qwen4-inference.md). Inkling worker retired.
+Superseded for the preferred private model: the fleet now serves qwen4-35b-uncensored (OpenUncensored/Qwen4-35B-A3B-Uncensored, BF16, 262144 ctx) on an Ohio g7e.4xlarge Spot worker behind the same gateway; see [aws-qwen4-inference.md](aws-qwen4-inference.md). Inkling worker retired.
 
 Status: The AWS Spot worker, `inkling-mini` gateway alias, and core API capabilities were verified on 2026-12-01. Live instance, lease, spend, and rollback state remain in private operations tracking. The endpoint and existing models continue to use the gateway described in [daytona-inference-gateway.md](daytona-inference-gateway.md).
 
@@ -12,7 +12,7 @@ The Daytona engineering worker previously served Qwen on a spot MI355X. Its sepa
 
 ## Additional opt-in host routes
 
-These routes select `inkling-mini` only when explicitly invoked. They preserve each host's normal model and credential defaults. The owner workstation received the one-shot inference checks recorded below on 2026-12-01.
+These routes select `inkling-mini` only when explicitly invoked. They preserve each host's normal model and credential defaults. The maintainer workstation received the one-shot inference checks recorded below on 2026-12-01.
 
 | Host | Explicit route | Verification |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ Gemini CLI and Kiro do not document a native OpenAI-compatible custom-provider r
 
 ## Target and published evidence
 
-Use the MahumTech LLC AWS account, primary region `us-west-2`, and an EC2 `g7e.2xlarge` Spot worker. AWS describes one RTX PRO 6000 GPU with 96 GiB VRAM, 8 vCPUs, 64 GiB RAM and 1.9 TB instance store. Instance store is a disposable model cache. Store configuration and any necessary durable artifacts outside it. Confirm the account identity, Spot vCPU quota, regional offering, available capacity, current Spot price and credit applicability before launching. AWS's offering list is not a capacity guarantee. The latest Oregon prices observed on 2026-11-30 ranged by Availability Zone from $0.5222 to $2.1011 per hour, so do not use the attachment's single price as a budget guarantee.
+Use the designated AWS account, primary region `us-west-2`, and an EC2 `g7e.2xlarge` Spot worker. AWS describes one RTX PRO 6000 GPU with 96 GiB VRAM, 8 vCPUs, 64 GiB RAM and 1.9 TB instance store. Instance store is a disposable model cache. Store configuration and any necessary durable artifacts outside it. Confirm the account identity, Spot vCPU quota, regional offering, available capacity, current Spot price and credit applicability before launching. AWS's offering list is not a capacity guarantee. The latest Oregon prices observed on 2026-11-30 ranged by Availability Zone from $0.5222 to $2.1011 per hour, so do not use the attachment's single price as a budget guarantee.
 
 Use the official `thinkingmachines/Inkling-2-Mini` checkpoint pinned to revision `7a67ae2314b44ef05c87fd1d4d311c58aaeb18f6`, and vLLM image `vllm/vllm-openai@sha256:eaa63fd6ee3aac77f3158e80ed79ec425db3a53f7cd666bf1954e96abfaf19a7`. The published RTX PRO 6000 experiment used vLLM with DSpark seven-token probabilistic drafts, a 262144-token maximum context and 0.85 GPU-memory utilization. Those published results are external evidence, not an AWS account validation. The current vLLM recipe calls for a newer nightly, so retain the tested digest until a replacement is validated on the target GPU.
 

@@ -17,7 +17,6 @@ servers, and policy across all coding-agent hosts in the fleet.
   Owner identity, local runtime roots, and private evidence stay in
   `overlays/personal/` and are never tracked here.
 - Everything generated at runtime lives under `%LOCALAPPDATA%\AgentHub`.
-- Local AI runtimes, models, caches, and media live only under `D:\Local-AI`.
 
 ## Boundaries
 
@@ -32,4 +31,4 @@ media, or temporary workspaces; per-product `_product-experience`,
 Since 2026-08-08 AgentHub also owns the fleet repository standard:
 `registry/repo-standard.json` (roster + rules),
 `scripts/Check-RepoStandard.ps1` (enforcement), and the documents layer (`packages/knowledge-access`, folders `01`–`06`
-and `10` under the owner's Documents tree; records stay out of this repository).
+and `10` under the maintainer's Documents tree; records stay out of this repository).

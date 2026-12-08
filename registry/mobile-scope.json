@@ -133,7 +133,7 @@
       "priority": "P1",
       "note": "Absent from the owner's 2026-08-07 portfolio table; owner ruled it eligible 2026-08-08. Statement and evidence intake for FedEx Ground contractors is a field-capture workflow, which is the native case. Its HCBS lane is proposed research on synthetic data, not a shipped healthcare product, so healthSensitive is not set - set it the moment that lane touches real participant data.",
       "mobileIdentityStatus": "not-yet-minted",
-      "mobileIdentityNote": "The only include-bucket product without a mobileIdentity block (rexa, abacare, gentlenext and lienwise all have one), which reads as an omission but is not. An identifier is recorded when the EAS project is actually created, and minting one here to close the gap would be the precise failure this file exists to prevent: an Apple bundle identifier cannot be changed once a build reaches App Store Connect, and Android treats a changed applicationId as a different application. The convention needs the product's own domain to apply, and no domain for subops has been established -- so a reverse-DNS identifier cannot be derived without guessing. Deliberately left unminted rather than filled with a placeholder; an owner decision, taken when mobile work on subops actually starts. Recorded 2026-08-20."
+      "mobileIdentityNote": "The only include-bucket product without a mobileIdentity block (rexa, abacare, gentlenext and lienwise all have one), which reads as an omission but is not. An identifier is recorded when the EAS project is actually created, and minting one here to close the gap would be the precise failure this file exists to prevent: an Apple bundle identifier cannot be changed once a build reaches App Store Connect, and Android treats a changed applicationId as a different application. The convention needs the product's own domain to apply, and no domain for subops has been established -- so a reverse-DNS identifier cannot be derived without guessing. Deliberately left unminted rather than filled with a placeholder; a maintainer decision, taken when mobile work on subops actually starts. Recorded 2026-08-20."
     },
     {
       "productId": "lienwise",
@@ -309,13 +309,13 @@
       "productId": "agenthub-private",
       "repository": "shmindmaster/agenthub-private",
       "bucket": "noNative",
-      "note": "Private AgentHub overlay clone beside agenthub at the fleet root (overlay.json present). Holds private capability packages and registry rows only; no product or native application surface. Classified 2026-11-12 for SH-4637 after Test-MobileScope reported it unclassified as a fleet-root git child."
+      "note": "Private AgentHub overlay clone beside agenthub at the fleet root (overlay.json present). Holds private capability packages and registry rows only; no product or native application surface. Classified 2026-11-12  after Test-MobileScope reported it unclassified as a fleet-root git child."
     }
   ],
   "identifierConvention": {
     "rule": "Reverse-DNS from the product's own canonical domain, so an identifier never binds a product to the org that happens to own it today.",
     "appliesFrom": "2026-08-08",
     "exception": "rexa uses app.shmindmaster.rexa because rexa.ai is not owned; it predates this rule and cannot be changed.",
-    "permanence": "An Apple bundle identifier cannot change after the first App Store Connect upload, and Android treats a changed applicationId as a different application. Owner decision required to mint or alter one."
+    "permanence": "An Apple bundle identifier cannot change after the first App Store Connect upload, and Android treats a changed applicationId as a different application. Maintainer decision required to mint or alter one."
   }
 }

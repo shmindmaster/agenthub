@@ -64,8 +64,8 @@
       "reason": "Descript is a connected host connector. AgentHub registers no duplicate."
     }
   ],
-  "nativeOwnedMcpIdsNote": "Owner direction 2026-11-25: where the vendor's own plugin, connector or CLI already owns the connection on a host we run, the host's copy owns the server and AgentHub registers no duplicate. These ids are NOT retiredMcpIds on purpose: retirement is a prune instruction, and pruning would delete a host's own entry, destroying its OAuth consent. No row exists for them here, so the sync generates nothing; the names that remain in activationPolicy.pluginOnly are preserved, never written and never pruned. Some are host-owned for a second reason recorded per id.",
-  "retiredMcpIdsNote": "Owner-authorized retirement 2026-10-29 for the browser servers, and 2026-11-06 for railway. Never register chrome-devtools-mcp, @playwright/mcp, or https://mcp.railway.com, and never alias mcp-playwright back to a server. These IDs are cleanup targets. Hosts use their own browser. Do not install ah-railway or railway@claude-plugins-official. Owner direction 2026-11-06 also removes Firecrawl and Supabase plugins, skills and MCP routes from the fleet. Credits do not activate a provider. Owner decision 2026-11-13 (SH-4670) retires RepoWise: repowise-workspace and repowise are cleanup targets on every host.",
+  "nativeOwnedMcpIdsNote": "Where the vendor's own plugin, connector or CLI already owns the connection on a host we run, the host's copy owns the server and AgentHub registers no duplicate. These ids are NOT retiredMcpIds on purpose: retirement is a prune instruction, and pruning would delete a host's own entry, destroying its OAuth consent. No row exists for them here, so the sync generates nothing; the names that remain in activationPolicy.pluginOnly are preserved, never written and never pruned. Some are host-owned for a second reason recorded per id.",
+  "retiredMcpIdsNote": "Owner-authorized retirement 2026-10-29 for the browser servers, and 2026-11-06 for railway. Never register chrome-devtools-mcp, @playwright/mcp, or https://mcp.railway.com, and never alias mcp-playwright back to a server. These IDs are cleanup targets. Hosts use their own browser. Do not install ah-railway or railway@claude-plugins-official. Maintainer decision 2026-11-06 also removes Firecrawl and Supabase plugins, skills and MCP routes from the fleet. Credits do not activate a provider. Maintainer decision 2026-11-13 retires RepoWise: repowise-workspace and repowise are cleanup targets on every host.",
   "activationPolicy": {
     "recordedOn": "2026-08-04",
     "preferenceOrder": [
@@ -81,7 +81,7 @@
     "note": "shared-remote uses one hosted endpoint. on-demand-local means the owning capability supplies the entry and host settings do not duplicate it. For an enabled native plugin, connection timing and cleanup are managed by the host and may vary by host or session.",
     "pluginOnly": {
       "recordedOn": "2026-11-04",
-      "note": "Owner direction 2026-11-04: no direct MCP entries beyond what a host needs, on every coding host. Each key under hosts is a plugin-only host, and its value lists the only direct entries allowed there, with the reason. pluginOwnersByHost on each server records which plugin carries it. tests/Test-PluginOnlyMcp.ps1 fails on any other entry. Hosts not listed here keep the older write-everything behaviour.",
+      "note": "No direct MCP entries beyond what a host needs, on every coding host. Each key under hosts is a plugin-only host, and its value lists the only direct entries allowed there, with the reason. pluginOwnersByHost on each server records which plugin carries it. tests/Test-PluginOnlyMcp.ps1 fails on any other entry. Hosts not listed here keep the older write-everything behaviour.",
       "hosts": {
         "claude": {
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. Shared repository index for public repos. Private indexes stay on the authenticated devin server.",
@@ -89,7 +89,7 @@
           "parallel": "Preserve the native anonymous fallback while the marketplace Parallel Search entry is independently verified.",
           "tavily": "Tavily documents native Streamable HTTP and account OAuth in Claude Code. Preserve the user-level connection.",
           "aws-mcp": "AWS documents a direct hosted OAuth endpoint. Keep vendor AWS skills and suppress plugin:aws-core:aws-mcp when the hosted connection owns this server. Native OAuth consent is per host and AWS identity.",
-          "devin": "No vendor plugin carries the official Devin MCP server. Owner-configured remote entry whose native headersHelper runs packages/coding-agent-dispatch/skills/dispatch/Get-DevinMcpHeaders.ps1, which reads the key with op read through the 1Password service account at connect time; no key or key-bearing variable is stored in the config (SH-4969).",
+          "devin": "No vendor plugin carries the official Devin MCP server. Owner-configured remote entry whose native headersHelper runs packages/coding-agent-dispatch/skills/dispatch/Get-DevinMcpHeaders.ps1, which reads the key with op read through the 1Password service account at connect time; no key or key-bearing variable is stored in the config.",
           "browse": "Owner-configured OpenCode Browse local relay for signed-in Chrome/Edge. Preserve the direct registration; fleet sync must not prune it.",
           "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it.",
           "cua-driver": "Owner-configured Cua Driver desktop automation MCP. Preserve the direct registration; fleet sync must not prune it.",
@@ -132,7 +132,7 @@
           "parallel": "Preserve the existing native hosted Parallel route when Grok imports Claude plugins.",
           "tavily": "Preserve the native Grok Build Streamable HTTP entry and its OAuth consent.",
           "aws-mcp": "A native remote override selects AWS's hosted OAuth endpoint while vendor skills remain installed. Preserve the existing disabled state and verify that the effective source replaces the bundled proxy before enabling.",
-          "devin": "No vendor plugin carries the official Devin MCP server. Owner-configured remote entry whose headers_helper is Get-DevinMcpHeadersForStrippedHost.ps1. That script copies the User-scope 1Password token into the process, because Grok's headers_helper starts with a cleaned environment, and then runs Get-DevinMcpHeaders.ps1. No key or key-bearing variable is stored in the config (SH-4969).",
+          "devin": "No vendor plugin carries the official Devin MCP server. Owner-configured remote entry whose headers_helper is Get-DevinMcpHeadersForStrippedHost.ps1. That script copies the User-scope 1Password token into the process, because Grok's headers_helper starts with a cleaned environment, and then runs Get-DevinMcpHeaders.ps1. No key or key-bearing variable is stored in the config.",
           "browse": "Owner-configured OpenCode Browse local relay for signed-in Chrome/Edge. Preserve the direct registration; fleet sync must not prune it.",
           "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it.",
           "cua-driver": "Owner-configured Cua Driver desktop automation MCP. Preserve the direct registration; fleet sync must not prune it."
@@ -503,7 +503,7 @@
         "cursor",
         "grok"
       ],
-      "notes": "Added 2026-11-11 (SH-4412) beside appium-mobile, which stays until mobile-mcp has proven the Android emulator and Simulator routes it would replace. MobileBuildMCP (getsentry) is macOS-only and runs inside a Daytona v2 Mac reservation (not yet run); it is documented in references/mobile-mcp.md and not registered until a run there is verified."
+      "notes": "Added 2026-11-11 beside appium-mobile, which stays until mobile-mcp has proven the Android emulator and Simulator routes it would replace. MobileBuildMCP (getsentry) is macOS-only and runs inside a Daytona v2 Mac reservation (not yet run); it is documented in references/mobile-mcp.md and not registered until a run there is verified."
     },
     {
       "id": "assemblyai",
