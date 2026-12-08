@@ -50,7 +50,7 @@ function Merge-AgentHubRegistryOverlay {
     overlay file is read only when it exists. $Document is modified in place.
     #>
     param(
-        [Parameter(Mandatory)]$Document,
+        [AllowNull()][Parameter(Mandatory)]$Document,
         [Parameter(Mandatory)][string]$Name,
         [Parameter(Mandatory)][string]$RepositoryRoot
     )
