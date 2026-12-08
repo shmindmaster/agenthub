@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AgentHub social preview</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1280px; height: 640px; }
+  body {
+    background: #0b0f14;
+    background-image: radial-gradient(ellipse 70% 90% at 100% 0%, #11261f 0%, rgba(11,15,20,0) 60%);
+    color: #e6edf3;
+    font-family: "Inter", "DejaVu Sans", sans-serif;
+    padding: 64px 72px;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .name { font-size: 92px; font-weight: 800; letter-spacing: -2px; line-height: 1; }
+  .name span { color: #3fb950; }
+  .tag { margin-top: 20px; font-size: 38px; line-height: 1.25; font-weight: 500; color: #c9d4df; max-width: 1060px; }
+  .card { background: #05080c; border: 1px solid #2a3441; border-radius: 14px; overflow: hidden; }
+  .bar { height: 30px; background: #121923; border-bottom: 1px solid #2a3441; display: flex; align-items: center; padding-left: 14px; gap: 8px; }
+  .bar i { width: 11px; height: 11px; border-radius: 50%; background: #3a4656; display: block; }
+  pre {
+    font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace;
+    font-size: 17.5px; line-height: 1.6; padding: 18px 24px 20px; white-space: pre; color: #c9d4df;
+  }
+  .p { color: #3fb950; font-weight: 700; }
+  .cmd { color: #ffffff; font-weight: 700; }
+  .h { color: #ffffff; font-weight: 700; }
+  .hi { color: #ff7b72; font-weight: 700; }
+  .wa { color: #e3b341; font-weight: 700; }
+  .in { color: #79c0ff; font-weight: 700; }
+  .dim { color: #8b98a8; }
+</style>
+</head>
+<body>
+  <div>
+    <div class="name">Agent<span>Hub</span></div>
+    <div class="tag">See what your coding agents actually load, and which ones disagree.</div>
+  </div>
+  <div class="card">
+    <div class="bar"><i></i><i></i><i></i></div>
+<pre><span class="p">$</span> <span class="cmd">npx @shmindmaster/agenthub doctor</span>
+{{HEADLINE_1}}
+{{HEADLINE_2}}</pre>
+  </div>
+</body>
+</html>
