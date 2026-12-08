@@ -105,7 +105,7 @@ export function renderText(report, options = {}) {
     lines.push(`${label}  ${report.home ? finding.message.split(report.home).join('~') : finding.message}`);
     const where = [`agents: ${finding.hosts.join(', ')}`, finding.path ? tilde(finding.path) : ''].filter(Boolean).join(' · ');
     lines.push(c.dim(`      ${where}`));
-    if (finding.fix && finding.severity !== 'info') lines.push(c.dim(`      fix: ${finding.fix}`));
+    if (finding.fix) lines.push(c.dim(`      fix: ${report.home ? finding.fix.split(report.home).join('~') : finding.fix}`));
   }
   if (info.length > shownInfo.length) {
     lines.push(c.dim(`      …and ${info.length - shownInfo.length} more info finding(s); run with --verbose to list them.`));
@@ -201,4 +201,78 @@ function baseName(p) {
 function visible(s) {
   // eslint-disable-next-line no-control-regex
   return s.replace(/\x1b\[[0-9;]*m/g, '');
+}
+
+const SEVERITY_TITLES = { high: 'High', warn: 'Warnings', info: 'Info' };
+
+/**
+ * Markdown report for pasting into an issue, PR or wiki. GitHub-safe: pipes
+ * and newlines in cells are escaped, and the home directory is shown as ~.
+ * @param {Awaited<ReturnType<typeof import('./doctor.js').runDoctor>>} report
+ */
+export function renderMarkdown(report) {
+  const s = report.summary;
+  const home = report.home;
+  const tilde = (/** @type {string} */ text) => (home ? text.split(home).join('~') : text);
+  const cell = (/** @type {string} */ text) =>
+    tilde(String(text ?? '')).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ').replace(/</g, '&lt;').trim() || '-';
+  const code = (/** @type {string} */ text) => (text ? '`' + cell(text).replace(/`/g, "'") + '`' : '-');
+  const n = (/** @type {number} */ count, /** @type {string} */ noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
+  const ctx = s.alwaysOnContext;
+  const out = [];
+  out.push(`# AgentHub doctor ${report.version}`, '');
+  out.push(
+    `**${n(s.agents, 'agent')}** · **${n(s.mcpServers, 'MCP server')}** · **${n(s.skills, 'skill')}** · **${n(s.instructionFiles, 'instruction file')}**`,
+    '',
+    `Findings: **${s.high} high** · **${s.warn} warn** · **${s.info} info**. Always-on context: **~${ctx.estimatedTokens.toLocaleString('en-US')} tokens** (estimate).`,
+    '',
+    `Read-only run. Registry: ${report.registry.mode === 'agenthub' ? code(report.registry.path ?? '') : 'none (agents compared with each other)'}.`,
+    '',
+  );
+
+  out.push('## Findings', '');
+  if (!report.findings.length) out.push('No findings.', '');
+  for (const severity of /** @type {const} */ (['high', 'warn', 'info'])) {
+    const group = report.findings.filter((f) => f.severity === severity);
+    if (!group.length) continue;
+    out.push(`### ${SEVERITY_TITLES[severity]} (${group.length})`, '', '| Code | Agents | Finding | File | Fix |', '| --- | --- | --- | --- | --- |');
+    for (const f of group) {
+      out.push(`| ${code(f.code)} | ${cell(f.hosts.join(', '))} | ${cell(f.message)} | ${code(f.path ?? '')} | ${cell(f.fix ?? '')} |`);
+    }
+    out.push('');
+  }
+
+  out.push('## Agents', '');
+  const found = report.hosts.filter((h) => h.detected);
+  if (!found.length) {
+    out.push(`No coding agents found under ${code(home)}.`, '');
+  } else {
+    out.push('| Agent | MCP servers | Skills | Instructions | High | Warn |', '| --- | ---: | ---: | --- | ---: | ---: |');
+    for (const h of found) {
+      const issues = report.findings.filter((f) => f.hosts.includes(h.id));
+      const files = h.instructions.files;
+      const instructions = files.length
+        ? `${files.length === 1 ? baseName(files[0].path) : `${files.length} files`} ~${formatTokens(h.instructions.estimatedTokens)} tok`
+        : h.instructions.ownedBy ? `via ${h.instructions.ownedBy}` : '-';
+      out.push(
+        `| ${cell(h.name)} | ${h.mcp.servers.length} | ${h.skills.items.length} | ${cell(instructions)} | ${issues.filter((f) => f.severity === 'high').length} | ${issues.filter((f) => f.severity === 'warn').length} |`,
+      );
+    }
+    out.push('');
+  }
+  if (report.notFound.length) out.push(`Not found (${report.notFound.length}): ${report.notFound.join(', ')}.`, '');
+
+  out.push(
+    '## Context cost',
+    '',
+    '| Source | Bytes |',
+    '| --- | ---: |',
+    `| Instruction files | ${ctx.instructionBytes.toLocaleString('en-US')} |`,
+    `| Skill name and description | ${ctx.skillDescriptionBytes.toLocaleString('en-US')} |`,
+    `| **Estimated tokens** (at ~${ctx.bytesPerToken} bytes per token) | **~${ctx.estimatedTokens.toLocaleString('en-US')}** |`,
+    '',
+    `Method: ${ctx.method}.`,
+    '',
+  );
+  return out.join('\n');
 }

@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `--format <text|markdown|json>`. `--format markdown` prints a GitHub-safe report to stdout: headline counts, findings grouped by severity, a per-agent table and the context-cost estimate with its method line. `--format json` is the same as `--json`.
+
+### Changed
+
+- Every finding now carries a concrete fix naming the file to open and the edit or command to run, and the text report shows it for info findings too. Fixes never include secret values.
+
 ## [0.3.0] - 2026-12-08
 
 ### Added

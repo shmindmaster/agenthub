@@ -213,7 +213,7 @@ function inspectHost(host, ctx, env, findings, detectOnPath) {
         hosts: [host.id],
         subject: source.path,
         message: `This MCP config cannot be read: ${source.error}`,
-        fix: 'Fix the syntax error; the host will ignore or reject the whole file.',
+        fix: `Open ${source.path} in an editor and fix the syntax error (check for a trailing comma, an unquoted key or a missing bracket), then re-run \`agenthub doctor\`. The host ignores or rejects the whole file until it parses.`,
         path: source.path,
       });
     }
@@ -224,7 +224,7 @@ function inspectHost(host, ctx, env, findings, detectOnPath) {
         hosts: [host.id],
         subject: source.path,
         message: `The native MCP schema rejects these entries: ${source.ignoredEntries.map(({ name }) => name).join(', ')}.`,
-        fix: 'Reconfigure these entries through native MCP settings with the provider-supported transport and authentication.',
+        fix: `In ${source.path}, edit or remove the entries ${source.ignoredEntries.map(({ name }) => `'${name}'`).join(', ')} so each uses a transport (command, or url with type http or sse) and authentication that ${host.name} supports, or re-add them through ${host.name}'s own MCP settings.`,
         path: source.path,
       });
       for (const ignored of source.ignoredEntries) checkServer(host, ignored, ctx, env, findings);
@@ -263,7 +263,7 @@ function inspectHost(host, ctx, env, findings, detectOnPath) {
           hosts: [host.id],
           subject: name,
           message: `Skill '${name}' has no ${first.declaredName === null ? 'name' : 'description'} in its SKILL.md frontmatter, so agents may not list or trigger it.`,
-          fix: 'Add a --- block with name: and description: at the top of SKILL.md.',
+          fix: `Edit ${join(first.dir, 'SKILL.md')} and put this block on the first lines: '---', 'name: ${name}', 'description: <one sentence saying when to use it>', '---'.`,
           path: join(first.dir, 'SKILL.md'),
         });
       } else if (first.declaredName !== name) {
@@ -273,6 +273,7 @@ function inspectHost(host, ctx, env, findings, detectOnPath) {
           hosts: [host.id],
           subject: name,
           message: `Skill folder '${name}' declares name '${first.declaredName}'.`,
+          fix: `Edit ${join(first.dir, 'SKILL.md')} and set 'name: ${name}' in the frontmatter, or rename the folder ${first.dir} to '${first.declaredName}'.`,
           path: join(first.dir, 'SKILL.md'),
         });
       }
@@ -284,7 +285,7 @@ function inspectHost(host, ctx, env, findings, detectOnPath) {
           hosts: [host.id],
           subject: name,
           message: `Two different copies of skill '${name}' are visible (${copies.map((c) => c.source).join(' and ')}); one shadows the other.`,
-          fix: 'Keep one copy, or make them identical.',
+          fix: `Delete one copy, or copy the one you want over the other so they match. Copies are in: ${copies.map((c) => c.dir).join(' and ')}.`,
         });
       }
     }
@@ -296,6 +297,7 @@ function inspectHost(host, ctx, env, findings, detectOnPath) {
           hosts: [host.id],
           subject: file.path,
           message: `About ${file.estimatedTokens.toLocaleString('en-US')} tokens of global instructions load into every session.`,
+          fix: `Edit ${file.path}: move rarely needed detail into skills or docs the agent loads on demand, and keep only rules that apply to every session.`,
           path: file.path,
         });
       }
@@ -348,7 +350,7 @@ function checkServer(host, server, ctx, env, findings) {
       'high',
       'MCP_INLINE_SECRET',
       `MCP server '${subject}' has ${withArticle(hit.kind)} written into ${hit.where}. Anything that reads, backs up or syncs this file can copy it.`,
-      'Move it to an environment variable or the OS keychain and reference it, then rotate the exposed value.',
+      `In ${server.source}, replace the value at ${hit.where} for '${subject}' with a reference to an environment variable (for example ${envNameFor(subject, hit.where)}, set in your shell profile or OS keychain, using ${host.name}'s variable syntax), then rotate the exposed value at its provider.`,
     );
   }
   if (!server.enabled) return;
@@ -359,14 +361,14 @@ function checkServer(host, server, ctx, env, findings) {
         'high',
         'MCP_PLAINTEXT_REMOTE',
         `MCP server '${subject}' talks to a remote host over plain http://, so requests and any credentials travel unencrypted.`,
-        'Use the https:// endpoint.',
+        `In ${server.source}, change the url of '${subject}' from http:// to https:// (the server must offer TLS; if it does not, run it on loopback or put it behind a TLS proxy).`,
       );
     } else if (remote && !server.authConfigured) {
       add(
         'info',
         'MCP_REMOTE_NO_CREDENTIALS',
         `MCP server '${subject}' is remote and has no credentials in its config. Either the agent completes OAuth for it, or it accepts anonymous requests.`,
-        'Run `agenthub doctor --probe-remote` to check whether it answers without authentication.',
+        `Run \`agenthub doctor --probe-remote --host ${host.id}\` to see whether '${subject}' answers without authentication. If it should be private, add its token as an environment variable reference under headers or env in ${server.source}.`,
       );
     }
   }
@@ -377,7 +379,7 @@ function checkServer(host, server, ctx, env, findings) {
         'warn',
         'MCP_COMMAND_NOT_FOUND',
         `MCP server '${subject}' will not start: '${server.command}' is not on PATH${/[\\/]/.test(server.command) ? ' or does not exist' : ''}.`,
-        'Install it, or use the full path to the command.',
+        `Install '${server.command}' (check with \`${ctx.platform === 'windows' ? 'where' : 'which'} ${commandName(server.command)}\`), or set the command of '${subject}' in ${server.source} to its full path.`,
       );
     }
     const spec = unpinnedPackage(server);
@@ -386,7 +388,7 @@ function checkServer(host, server, ctx, env, findings) {
         'info',
         'MCP_UNPINNED_PACKAGE',
         `MCP server '${subject}' runs '${spec}' through ${commandName(server.command)} without a version, so every start can fetch and run a different release.`,
-        `Pin an exact version, for example ${spec.replace(/@latest$/, '')}@<version>.`,
+        `In ${server.source}, change the args of '${subject}' to pin an exact version, for example ${spec.replace(/@latest$/, '')}@<version>.`,
       );
     }
   }
@@ -436,7 +438,7 @@ function compareHosts(hosts, findings) {
       hosts: [...fingerprints.values()].flat(),
       subject: name,
       message: `MCP server '${name}' is configured differently across agents: ${groups.join('; ')}.`,
-      fix: 'Pick one definition and use it everywhere (AgentHub sync can write it to every host).',
+      fix: `Edit the '${name}' entry so it matches in: ${driftPaths(hosts, name)}. Or run \`agenthub sync --apply\` to write one definition to every host.`,
     });
   }
 
@@ -452,6 +454,7 @@ function compareHosts(hosts, findings) {
           hosts: missing,
           subject: name,
           message: `MCP server '${name}' is set up in ${mcpHosts.length - missing.length} of ${mcpHosts.length} agents; missing from ${missing.join(', ')}.`,
+          fix: `If ${missing.join(', ')} should have it, add a '${name}' entry to: ${driftPaths(hosts.filter((h) => missing.includes(h.id)), name, true)}. Otherwise leave it host-local.`,
         });
       }
     }
@@ -476,7 +479,7 @@ function compareHosts(hosts, findings) {
       hosts: [...versions.values()].flatMap((s) => [...s]),
       subject: 'global instructions',
       message: `Global instruction files exist in ${seenPaths.size} agents with ${versions.size} different bodies: ${[...versions.values()].map((s) => [...s].join(' = ')).join(' | ')}.`,
-      fix: 'Keep one canonical policy and render it per host (agenthub sync).',
+      fix: `Choose one canonical policy and make these files match it: ${[...seenPaths].join(', ')}. \`agenthub sync --apply\` renders one policy into every host's file.`,
     });
   }
 }
@@ -558,7 +561,7 @@ function compareWithRegistry(hosts, registry, findings) {
         hosts: [host.id],
         subject: host.id,
         message: `${host.name} is missing ${missing.length} MCP server(s) the registry deploys to it: ${missing.join(', ')}.`,
-        fix: 'Run `agenthub sync` to see the full drift report, then `agenthub sync --apply`.',
+        fix: `Run \`agenthub sync\` to preview the drift, then \`agenthub sync --apply\` to add ${missing.join(', ')} to ${host.mcp.sources.find((x) => x.exists)?.path ?? `${host.name}'s MCP config`}.`,
       });
     }
     const extra = [...have].filter((id) => !known.has(id) && !direct?.has(id));
@@ -569,7 +572,7 @@ function compareWithRegistry(hosts, registry, findings) {
         hosts: [host.id],
         subject: host.id,
         message: `${host.name} has MCP server(s) the registry does not know: ${extra.join(', ')}.`,
-        fix: 'Add them to registry/mcps.json if they should be shared, or leave them as host-local.',
+        fix: `If ${extra.join(', ')} should be shared, add an entry per server to ${join(registry.root, 'registry', 'mcps.json')}. Otherwise leave them host-local.`,
       });
     }
     for (const file of host.instructions.files.slice(0, 1)) {
@@ -580,6 +583,7 @@ function compareWithRegistry(hosts, registry, findings) {
           hosts: [host.id],
           subject: file.path,
           message: `${host.name}'s instruction file has no AgentHub marker, so sync reports it as unmanaged and leaves it alone.`,
+          fix: `Nothing is broken. To let sync manage ${file.path}, run \`agenthub sync --apply\` (it adds a marked block); otherwise keep editing the file by hand.`,
           path: file.path,
         });
       }
@@ -619,7 +623,7 @@ async function probeRemoteServers(hosts, findings, options) {
         hosts: hostIds,
         subject: name,
         message: `MCP server '${name}' (${url}) answered an initialize request with no credentials (HTTP ${result.status}). Tool calls can still require sign-in.`,
-        fix: 'Verify tool discovery and authorization in the intended host.',
+        fix: `If '${name}' should require sign-in, edit its entry in the MCP config of ${hostIds.join(', ')} to add its token as an environment variable reference under headers, then confirm tool calls ask for sign-in in the host. If it is meant to be public, no change is needed.`,
       });
     }
     const index = findings.findIndex((f) => f.code === 'MCP_REMOTE_NO_CREDENTIALS' && f.subject === name);
@@ -727,4 +731,30 @@ export function isDirectory(p) {
   } catch {
     return false;
   }
+}
+
+/**
+ * Suggested environment variable name for a secret found in an MCP config.
+ * @param {string} server
+ * @param {string} where
+ */
+function envNameFor(server, where) {
+  const key = /^[A-Za-z0-9_.-]+\.([A-Za-z0-9_-]+)$/.exec(where)?.[1] ?? where;
+  return (server + '_' + key).toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+}
+
+/**
+ * Config files that define (or should define) a server, for drift fixes.
+ * @param {HostReport[]} hosts
+ * @param {string} name
+ * @param {boolean} [any]  list every existing config of these hosts, not only those defining it
+ */
+function driftPaths(hosts, name, any = false) {
+  const paths = new Set();
+  for (const h of hosts) {
+    const src = h.mcp.sources.filter((x) => x.exists);
+    const defining = src.filter((x) => !any && h.mcp.servers.some((sv) => sv.name.toLowerCase() === name && sv.source === x.path));
+    for (const x of (defining.length ? defining : src.slice(0, 1))) paths.add(x.path);
+  }
+  return [...paths].join(', ') || 'each agent\'s MCP config';
 }

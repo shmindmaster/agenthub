@@ -3,7 +3,7 @@
 // PowerShell, no dependencies, no writes.
 
 import { runDoctor } from './doctor.js';
-import { colorEnabled, renderText } from './render.js';
+import { colorEnabled, renderMarkdown, renderText } from './render.js';
 
 export const DOCTOR_HELP = `agenthub doctor - see what every coding agent on this machine actually loads
 
@@ -16,6 +16,7 @@ Always-on context is an estimate: instruction file bytes plus skill name and
 description bytes, at ~4 bytes per token (MCP tool schemas are not measured).
 
 Options:
+  --format <name>     Output format: text (default), markdown, json (same as --json)
   --json              Print the full report as JSON
   --host <id>         Only check these agents (repeatable or comma-separated)
   --all               Include agents that were not found in the report
@@ -36,6 +37,10 @@ Options:
   --color, --no-color Force colour on or off (NO_COLOR and FORCE_COLOR work too)
   -h, --help          Show this help
 
+Every finding prints a concrete fix: the file to open and the edit or command.
+The markdown format is a GitHub-safe report with findings grouped by severity,
+a per-agent table and the context-cost estimate. Secret values are never printed.
+
 Exit codes: 0 report printed; 1 --strict and high findings; 2 usage or runtime error.
 `;
 
@@ -43,8 +48,8 @@ Exit codes: 0 report printed; 1 --strict and high findings; 2 usage or runtime e
  * @param {string[]} argv
  */
 export function parseDoctorArgs(argv) {
-  /** @type {{ json: boolean, hosts: string[], all: boolean, home?: string, registry?: string | false, probeRemote: boolean, native: boolean, nativeHealth: boolean, nativeHealthTimeout?: number, timeout: number, strict: boolean, verbose: boolean, color?: boolean, help: boolean }} */
-  const opts = { json: false, hosts: [], all: false, probeRemote: false, native: false, nativeHealth: false, timeout: 5000, strict: false, verbose: false, help: false };
+  /** @type {{ format: 'text' | 'markdown' | 'json', hosts: string[], all: boolean, home?: string, registry?: string | false, probeRemote: boolean, native: boolean, nativeHealth: boolean, nativeHealthTimeout?: number, timeout: number, strict: boolean, verbose: boolean, color?: boolean, help: boolean }} */
+  const opts = { format: 'text', hosts: [], all: false, probeRemote: false, native: false, nativeHealth: false, timeout: 5000, strict: false, verbose: false, help: false };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     const [flag, inline] = arg.startsWith('--') && arg.includes('=') ? [arg.slice(0, arg.indexOf('=')), arg.slice(arg.indexOf('=') + 1)] : [arg, undefined];
@@ -54,7 +59,13 @@ export function parseDoctorArgs(argv) {
       return v;
     };
     switch (flag) {
-      case '--json': opts.json = true; break;
+      case '--json': opts.format = 'json'; break;
+      case '--format': {
+        const v = value().toLowerCase();
+        if (v !== 'text' && v !== 'markdown' && v !== 'md' && v !== 'json') throw new UsageError(`--format needs text, markdown or json, not '${v}'`);
+        opts.format = v === 'md' ? 'markdown' : v;
+        break;
+      }
       case '--host':
       case '--hosts': opts.hosts.push(...value().split(',').map((s) => s.trim()).filter(Boolean)); break;
       case '--all': opts.all = true; break;
@@ -125,7 +136,8 @@ export async function main(argv, io = {}) {
       nativeHealthTimeoutMs: opts.nativeHealthTimeout,
       probeTimeoutMs: opts.timeout,
     });
-    if (opts.json) stdout.write(JSON.stringify(report, null, 2) + '\n');
+    if (opts.format === 'json') stdout.write(JSON.stringify(report, null, 2) + '\n');
+    else if (opts.format === 'markdown') stdout.write(renderMarkdown(report));
     else stdout.write(renderText(report, { color: colorEnabled(stdout, env, opts.color), verbose: opts.verbose }));
     return opts.strict && report.summary.high > 0 ? 1 : 0;
   } catch (error) {

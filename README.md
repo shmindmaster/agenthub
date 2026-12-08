@@ -57,6 +57,7 @@ npx @shmindmaster/agenthub doctor [options]
 
 | Option | What it does |
 | --- | --- |
+| `--format <text|markdown|json>` | Choose the output. `markdown` prints a GitHub-safe report (headline counts, findings grouped by severity, a per-agent table and the context-cost estimate with its method); paste it into an issue or PR. `json` is the same as `--json`. |
 | `--json` | Print the full report as JSON (secret values stay redacted) |
 | `--strict` | Exit 1 when any high-severity finding is reported |
 | `--host <id>` | Only check these agents (repeat the flag or comma-separate) |
@@ -71,6 +72,12 @@ npx @shmindmaster/agenthub doctor [options]
 | `--color`, `--no-color` | Force colour on or off (`NO_COLOR` and `FORCE_COLOR` also work) |
 
 `agenthub doctor --help` prints the same list.
+
+Every finding prints a concrete fix: the file to open and the edit or command to run. Fixes never include secret values.
+
+```bash
+npx @shmindmaster/agenthub doctor --format markdown > doctor-report.md
+```
 
 **Audit from inside your agent.** `npx @shmindmaster/agenthub mcp` serves doctor as one read-only MCP tool over stdio, so an agent can audit itself:
 
