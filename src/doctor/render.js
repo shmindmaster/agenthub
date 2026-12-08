@@ -38,7 +38,7 @@ export function colorEnabled(stream, env, flag) {
 export function renderText(report, options = {}) {
   const c = palette(Boolean(options.color));
   const tilde = (/** @type {string} */ p) =>
-    p && report.home && p.toLowerCase().startsWith(report.home.toLowerCase()) ? '~' + p.slice(report.home.length) : p;
+    p && report.home && p.toLowerCase().startsWith(report.home.toLowerCase()) ? (report.scope === 'project' ? '.' : '~') + p.slice(report.home.length) : p;
   const lines = [];
   lines.push(...headline(report, c));
   lines.push('');
@@ -56,7 +56,7 @@ export function renderText(report, options = {}) {
     report.registry.mode === 'agenthub'
       ? `AgentHub registry at ${report.registry.path}`
       : 'none, comparing agents with each other';
-  lines.push(c.dim(`Home: ${report.home}   Registry: ${registry}`));
+  lines.push(c.dim(report.scope === 'project' ? `Project: ${report.home}` : `Home: ${report.home}   Registry: ${registry}`));
   lines.push('');
 
   const found = report.hosts.filter((h) => h.detected);
@@ -102,10 +102,10 @@ export function renderText(report, options = {}) {
   for (const finding of [...important, ...shownInfo]) {
     const label =
       finding.severity === 'high' ? c.red('HIGH') : finding.severity === 'warn' ? c.yellow('WARN') : c.cyan('INFO');
-    lines.push(`${label}  ${report.home ? finding.message.split(report.home).join('~') : finding.message}`);
+    lines.push(`${label}  ${report.home ? finding.message.split(report.home).join(report.scope === 'project' ? '.' : '~') : finding.message}`);
     const where = [`agents: ${finding.hosts.join(', ')}`, finding.path ? tilde(finding.path) : ''].filter(Boolean).join(' · ');
     lines.push(c.dim(`      ${where}`));
-    if (finding.fix) lines.push(c.dim(`      fix: ${report.home ? finding.fix.split(report.home).join('~') : finding.fix}`));
+    if (finding.fix) lines.push(c.dim(`      fix: ${report.home ? finding.fix.split(report.home).join(report.scope === 'project' ? '.' : '~') : finding.fix}`));
   }
   if (info.length > shownInfo.length) {
     lines.push(c.dim(`      …and ${info.length - shownInfo.length} more info finding(s); run with --verbose to list them.`));
@@ -213,7 +213,7 @@ const SEVERITY_TITLES = { high: 'High', warn: 'Warnings', info: 'Info' };
 export function renderMarkdown(report) {
   const s = report.summary;
   const home = report.home;
-  const tilde = (/** @type {string} */ text) => (home ? text.split(home).join('~') : text);
+  const tilde = (/** @type {string} */ text) => (home ? text.split(home).join(report.scope === 'project' ? '.' : '~') : text);
   const cell = (/** @type {string} */ text) =>
     tilde(String(text ?? '')).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ').replace(/</g, '&lt;').trim() || '-';
   const code = (/** @type {string} */ text) => (text ? '`' + cell(text).replace(/`/g, "'") + '`' : '-');

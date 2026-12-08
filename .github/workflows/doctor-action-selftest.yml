@@ -1,0 +1,77 @@
+name: Doctor action self-test
+
+on:
+  pull_request:
+    paths:
+      - action.yml
+      - src/doctor/**
+      - scripts/agenthub-cli.mjs
+      - .github/workflows/doctor-action-selftest.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: doctor-action-selftest-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  selftest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build fixtures
+        # The fake token is assembled from pieces so no secret scanner or push
+        # protection mistakes this file for a leak. It is not a valid credential.
+        run: |
+          set -euo pipefail
+          FAKE_GITHUB="ghp_""demoFAKE000000000000000000000000000000"
+          mkdir -p "$RUNNER_TEMP/fixture-bad" "$RUNNER_TEMP/fixture-clean"
+          cat > "$RUNNER_TEMP/fixture-bad/.mcp.json" <<JSON
+          {"mcpServers":{"demo":{"command":"node","args":["server.js"],"env":{"GITHUB_TOKEN":"$FAKE_GITHUB"}}}}
+          JSON
+          printf '# Rules\n' > "$RUNNER_TEMP/fixture-clean/AGENTS.md"
+          echo "FAKE_GITHUB=$FAKE_GITHUB" >> "$GITHUB_ENV"
+
+      - name: Strict run on a fixture with a planted fake secret
+        id: bad
+        uses: ./
+        continue-on-error: true
+        with:
+          cli: local
+          strict: 'true'
+          project: ${{ runner.temp }}/fixture-bad
+          sarif-file: ${{ runner.temp }}/bad.sarif
+
+      - name: Strict run on a clean fixture
+        id: clean
+        uses: ./
+        continue-on-error: true
+        with:
+          cli: local
+          strict: 'true'
+          project: ${{ runner.temp }}/fixture-clean
+          sarif-file: ${{ runner.temp }}/clean.sarif
+
+      - name: Check results
+        run: |
+          set -euo pipefail
+          test "${{ steps.bad.outcome }}" = "failure" || { echo "strict run on the planted secret must fail"; exit 1; }
+          test "${{ steps.clean.outcome }}" = "success" || { echo "strict run on the clean fixture must pass"; exit 1; }
+          if grep -q "$FAKE_GITHUB" "$RUNNER_TEMP/bad.sarif"; then echo "SARIF contains the secret value"; exit 1; fi
+          node -e '
+            const s = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+            const bad = (c, m) => { if (!c) { console.error(m); process.exit(1); } };
+            bad(s.version === "2.1.0", "SARIF version");
+            const run = s.runs[0];
+            const hit = run.results.find((r) => r.ruleId === "MCP_INLINE_SECRET");
+            bad(hit && hit.level === "error", "expected an error-level MCP_INLINE_SECRET result");
+            const uri = hit.locations[0].physicalLocation.artifactLocation.uri;
+            bad(uri === ".mcp.json", "location must be relative to the project, got " + uri);
+            bad(run.tool.driver.rules.some((r) => r.id === "MCP_INLINE_SECRET"), "rule missing");
+            const clean = JSON.parse(require("fs").readFileSync(process.argv[2], "utf8")).runs[0].results;
+            bad(!clean.some((r) => r.level === "error"), "clean fixture must have no error results");
+          ' "$RUNNER_TEMP/bad.sarif" "$RUNNER_TEMP/clean.sarif"

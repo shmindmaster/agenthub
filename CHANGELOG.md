@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- `--format sarif` prints SARIF 2.1.0: one rule per finding code, `high`/`warn`/`info` mapped to `error`/`warning`/`note`, the fix in each message, and repository-relative locations. Findings without a config file use the fixed location `agenthub-doctor`; nothing absolute or secret is written.
+- `--project <dir>` audits only the project-level agent configs in a directory (`.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`, `.codex/config.toml`, `CLAUDE.md`, `AGENTS.md`, `.claude/`, `.cursor/rules`, Copilot instructions) and never reads the home directory. The JSON report gains `scope`.
+- A composite GitHub Action (`action.yml`) that runs doctor on the repository, writes SARIF and, with `strict`, fails on high-severity findings. See `docs/ci.md` for an upload-sarif workflow. A self-test workflow exercises it against a planted fake secret.
 - `--format <text|markdown|json>`. `--format markdown` prints a GitHub-safe report to stdout: headline counts, findings grouped by severity, a per-agent table and the context-cost estimate with its method line. `--format json` is the same as `--json`.
 
 ### Changed

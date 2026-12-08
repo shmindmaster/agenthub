@@ -5,7 +5,7 @@
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { buildHostCatalog, createPathContext, packageRoot } from './hosts.js';
+import { buildHostCatalog, buildProjectCatalog, createPathContext, packageRoot } from './hosts.js';
 import { commandExists, isLoopback, readMcpSource, unpinnedPackage } from './mcp.js';
 import { listRuleFiles, listSkills, readInstructionFile } from './files.js';
 import { checkGrokMcp, inspectAutoClaw, inspectDevin, inspectZCode } from './native.js';
@@ -35,6 +35,7 @@ const MCP_CONFIG_OWNERS = { 'cursor-agent': 'cursor', 'opencode-desktop': 'openc
  * @property {NodeJS.ProcessEnv} [env]
  * @property {string | false} [registry] AgentHub checkout to compare against; false for host-vs-host only.
  * @property {string} [cwd]
+ * @property {string} [project]          Audit only the project-level agent configs in this directory; the home directory is not read.
  * @property {string[]} [hosts]          Limit the report to these host ids.
  * @property {boolean} [includeMissing]  Also list hosts that were not found.
  * @property {boolean} [probeRemote]     Send one unauthenticated MCP initialize to each remote server.
@@ -52,15 +53,19 @@ const MCP_CONFIG_OWNERS = { 'cursor-agent': 'cursor', 'opencode-desktop': 'openc
 export async function runDoctor(options = {}) {
   if (options.native && options.home) throw new Error('--native requires the current user profile. Remove --home.');
   if (options.nativeHealth && options.home) throw new Error('--native-health requires the current user profile. Remove --home.');
+  if (options.project && (options.home || options.native || options.nativeHealth)) {
+    throw new Error('--project audits one directory only. Remove --home, --native and --native-health.');
+  }
+  if (options.project && !isDirectory(resolve(options.project))) throw new Error(`--project ${options.project}: not a directory`);
   const env = options.env ?? process.env;
   const ctx = createPathContext({
     platform: options.platform,
-    home: options.home ? resolve(options.home) : undefined,
+    home: options.project ? resolve(options.project) : options.home ? resolve(options.home) : undefined,
     env,
-    homeOverridden: Boolean(options.home),
+    homeOverridden: Boolean(options.home || options.project),
   });
-  const catalog = buildHostCatalog(ctx, { agentsPath: options.agentsPath });
-  const registry = loadRegistry(options);
+  const catalog = options.project ? buildProjectCatalog(ctx) : buildHostCatalog(ctx, { agentsPath: options.agentsPath });
+  const registry = options.project ? null : loadRegistry(options);
   const wanted = options.hosts?.length ? new Set(options.hosts) : null;
 
   /** @type {Finding[]} */
@@ -68,14 +73,14 @@ export async function runDoctor(options = {}) {
   const hosts = [];
   // An installed CLI belongs to the machine, not to an alternate --home, so
   // PATH only counts towards detection when inspecting the real home.
-  const detectOnPath = !options.home;
+  const detectOnPath = !options.home && !options.project;
   for (const host of catalog) {
     if (wanted && !wanted.has(host.id)) continue;
     hosts.push(inspectHost(host, ctx, env, findings, detectOnPath));
   }
   const detected = hosts.filter((h) => h.detected);
 
-  compareHosts(detected, findings);
+  compareHosts(detected, findings, { instructions: !options.project });
   if (registry) compareWithRegistry(detected, registry, findings);
   const probes = options.probeRemote ? await probeRemoteServers(detected, findings, options) : null;
   /** @type {{ devin?: Awaited<ReturnType<typeof inspectDevin>>, autoclaw?: Awaited<ReturnType<typeof inspectAutoClaw>>, zcode?: Awaited<ReturnType<typeof inspectZCode>> } | undefined} */
@@ -103,6 +108,7 @@ export async function runDoctor(options = {}) {
       ? (nativeHealth ? 'probe-remote+native-health' : 'probe-remote')
       : nativeHealth ? 'native-health' : native && Object.keys(native).length ? 'native-cli' : 'none',
     platform: ctx.platform,
+    scope: options.project ? 'project' : 'home',
     home: ctx.home,
     registry: registry ? { mode: 'agenthub', path: registry.root } : { mode: 'host-vs-host', path: null },
     hosts: options.includeMissing ? hosts : detected,
@@ -409,8 +415,9 @@ function commandName(command) {
  * hosts that share a skill library but have drifted copies.
  * @param {HostReport[]} hosts
  * @param {Finding[]} findings
+ * @param {{ instructions: boolean }} [scope]  Project scope skips the global-instruction comparison.
  */
-function compareHosts(hosts, findings) {
+function compareHosts(hosts, findings, scope = { instructions: true }) {
   /** @type {Map<string, Map<string, string[]>>} */
   const byServer = new Map();
   /** @type {Map<string, string>} */
@@ -472,7 +479,7 @@ function compareHosts(hosts, findings) {
     set.add(host.id);
     versions.set(main.bodyHash, set);
   }
-  if (versions.size > 1) {
+  if (scope.instructions && versions.size > 1) {
     findings.push({
       severity: 'info',
       code: 'DRIFT_INSTRUCTIONS',

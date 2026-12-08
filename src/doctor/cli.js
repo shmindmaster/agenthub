@@ -4,6 +4,7 @@
 
 import { runDoctor } from './doctor.js';
 import { colorEnabled, renderMarkdown, renderText } from './render.js';
+import { renderSarif } from './sarif.js';
 
 export const DOCTOR_HELP = `agenthub doctor - see what every coding agent on this machine actually loads
 
@@ -16,11 +17,17 @@ Always-on context is an estimate: instruction file bytes plus skill name and
 description bytes, at ~4 bytes per token (MCP tool schemas are not measured).
 
 Options:
-  --format <name>     Output format: text (default), markdown, json (same as --json)
+  --format <name>     Output format: text (default), markdown, json (same as --json),
+                      sarif (SARIF 2.1.0 for GitHub code scanning)
   --json              Print the full report as JSON
   --host <id>         Only check these agents (repeatable or comma-separated)
   --all               Include agents that were not found in the report
   --home <dir>        Inspect <dir> as the home directory (fixtures, other users)
+  --project <dir>     Audit only the project-level agent configs in <dir> (.mcp.json,
+                      .cursor/mcp.json, .vscode/mcp.json, .codex/config.toml, CLAUDE.md,
+                      AGENTS.md, .claude/, .cursor/rules, Copilot instructions) and
+                      never read the home directory. For CI. Cannot be combined with
+                      --home, --native or --native-health.
   --registry <dir>    Compare with the AgentHub registry in <dir>
   --no-registry       Compare agents with each other even inside an AgentHub checkout
   --native            Read inventory from the installed Devin CLI or Windows
@@ -38,7 +45,8 @@ Options:
   -h, --help          Show this help
 
 Every finding prints a concrete fix: the file to open and the edit or command.
-The markdown format is a GitHub-safe report with findings grouped by severity,
+The sarif format reports one rule per finding code with repository-relative
+locations, and the fix in each message. The markdown format is a GitHub-safe report with findings grouped by severity,
 a per-agent table and the context-cost estimate. Secret values are never printed.
 
 Exit codes: 0 report printed; 1 --strict and high findings; 2 usage or runtime error.
@@ -48,7 +56,7 @@ Exit codes: 0 report printed; 1 --strict and high findings; 2 usage or runtime e
  * @param {string[]} argv
  */
 export function parseDoctorArgs(argv) {
-  /** @type {{ format: 'text' | 'markdown' | 'json', hosts: string[], all: boolean, home?: string, registry?: string | false, probeRemote: boolean, native: boolean, nativeHealth: boolean, nativeHealthTimeout?: number, timeout: number, strict: boolean, verbose: boolean, color?: boolean, help: boolean }} */
+  /** @type {{ format: 'text' | 'markdown' | 'json' | 'sarif', hosts: string[], all: boolean, home?: string, project?: string, registry?: string | false, probeRemote: boolean, native: boolean, nativeHealth: boolean, nativeHealthTimeout?: number, timeout: number, strict: boolean, verbose: boolean, color?: boolean, help: boolean }} */
   const opts = { format: 'text', hosts: [], all: false, probeRemote: false, native: false, nativeHealth: false, timeout: 5000, strict: false, verbose: false, help: false };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -62,7 +70,7 @@ export function parseDoctorArgs(argv) {
       case '--json': opts.format = 'json'; break;
       case '--format': {
         const v = value().toLowerCase();
-        if (v !== 'text' && v !== 'markdown' && v !== 'md' && v !== 'json') throw new UsageError(`--format needs text, markdown or json, not '${v}'`);
+        if (v !== 'text' && v !== 'markdown' && v !== 'md' && v !== 'json' && v !== 'sarif') throw new UsageError(`--format needs text, markdown, json or sarif, not '${v}'`);
         opts.format = v === 'md' ? 'markdown' : v;
         break;
       }
@@ -70,6 +78,7 @@ export function parseDoctorArgs(argv) {
       case '--hosts': opts.hosts.push(...value().split(',').map((s) => s.trim()).filter(Boolean)); break;
       case '--all': opts.all = true; break;
       case '--home': opts.home = value(); break;
+      case '--project': opts.project = value(); break;
       case '--registry': opts.registry = value(); break;
       case '--no-registry': opts.registry = false; break;
       case '--probe-remote': opts.probeRemote = true; break;
@@ -125,6 +134,7 @@ export async function main(argv, io = {}) {
   try {
     const report = await runDoctor({
       home: opts.home,
+      project: opts.project,
       env,
       cwd: io.cwd,
       registry: opts.registry,
@@ -137,6 +147,7 @@ export async function main(argv, io = {}) {
       probeTimeoutMs: opts.timeout,
     });
     if (opts.format === 'json') stdout.write(JSON.stringify(report, null, 2) + '\n');
+    else if (opts.format === 'sarif') stdout.write(renderSarif(report, { root: io.cwd ?? process.cwd() }));
     else if (opts.format === 'markdown') stdout.write(renderMarkdown(report));
     else stdout.write(renderText(report, { color: colorEnabled(stdout, env, opts.color), verbose: opts.verbose }));
     return opts.strict && report.summary.high > 0 ? 1 : 0;

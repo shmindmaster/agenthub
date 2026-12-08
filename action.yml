@@ -1,0 +1,69 @@
+name: AgentHub doctor
+description: Audit the coding-agent configs in a repository (MCP servers, skills, instruction files, secrets) and write SARIF for GitHub code scanning.
+author: Sarosh Hussain
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  strict:
+    description: Fail the step when doctor reports a high-severity finding (error level in SARIF).
+    required: false
+    default: 'false'
+  hosts:
+    description: Optional comma-separated agent ids to check, for example "claude,cursor". Empty checks every project-level config doctor knows.
+    required: false
+    default: ''
+  sarif-file:
+    description: Where to write the SARIF report, relative to the workspace.
+    required: false
+    default: agenthub-doctor.sarif
+  version:
+    description: Version of @shmindmaster/agenthub that npx runs. Pin it so the audit does not change under you.
+    required: false
+    default: '0.3.0'
+  project:
+    description: Directory to audit, relative to the workspace. Only project-level agent configs inside it are read; the runner's home directory is not.
+    required: false
+    default: '.'
+  cli:
+    description: '"npx" runs the published package. "local" runs scripts/agenthub-cli.mjs from this action checkout (used by the self-test).'
+    required: false
+    default: npx
+
+outputs:
+  sarif-file:
+    description: Path of the SARIF report that was written.
+    value: ${{ steps.doctor.outputs.sarif-file }}
+
+runs:
+  using: composite
+  steps:
+    - name: Run agenthub doctor
+      id: doctor
+      shell: bash
+      env:
+        AH_STRICT: ${{ inputs.strict }}
+        AH_HOSTS: ${{ inputs.hosts }}
+        AH_SARIF: ${{ inputs.sarif-file }}
+        AH_VERSION: ${{ inputs.version }}
+        AH_PROJECT: ${{ inputs.project }}
+        AH_CLI: ${{ inputs.cli }}
+        AH_ACTION_PATH: ${{ github.action_path }}
+      run: |
+        set -uo pipefail
+        args=(doctor --project "$AH_PROJECT" --format sarif --no-color)
+        if [ -n "$AH_HOSTS" ]; then args+=(--host "$AH_HOSTS"); fi
+        if [ "$AH_STRICT" = "true" ]; then args+=(--strict); fi
+        case "$AH_CLI" in
+          local) cmd=(node "$AH_ACTION_PATH/scripts/agenthub-cli.mjs") ;;
+          npx)   cmd=(npx -y "@shmindmaster/agenthub@$AH_VERSION") ;;
+          *) echo "::error::cli must be npx or local, not '$AH_CLI'"; exit 2 ;;
+        esac
+        mkdir -p "$(dirname "$AH_SARIF")"
+        "${cmd[@]}" "${args[@]}" > "$AH_SARIF"
+        rc=$?
+        echo "sarif-file=$AH_SARIF" >> "$GITHUB_OUTPUT"
+        if [ "$rc" -eq 2 ]; then echo "::error::agenthub doctor could not run (usage or runtime error)"; exit 2; fi
+        if [ "$rc" -ne 0 ]; then echo "::error::agenthub doctor found high-severity findings (strict mode). See $AH_SARIF"; exit "$rc"; fi
+        echo "agenthub doctor wrote $AH_SARIF"

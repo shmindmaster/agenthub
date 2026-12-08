@@ -283,3 +283,56 @@ function executableNames(executable) {
   if (!name || /\s/.test(name) || /^[A-Z]/.test(name)) return [];
   return [name];
 }
+
+/**
+ * Project-level agent config: the files a repository carries for each agent.
+ * Used by --project <dir>; nothing outside the project is read.
+ * @param {PathContext} ctx  A context whose home is the project directory.
+ * @returns {HostDescriptor[]}
+ */
+export function buildProjectCatalog(ctx) {
+  const sep = ctx.platform === 'windows' ? '\\' : '/';
+  const at = (/** @type {string} */ rel) => ctx.home + sep + rel.split('/').join(sep);
+  /** @type {(id: string, name: string, extra: Partial<HostDescriptor>) => HostDescriptor} */
+  const host = (id, name, extra) => ({
+    id,
+    name,
+    status: 'project',
+    markers: [],
+    executables: [],
+    mcp: [],
+    instructions: null,
+    instructionsOwnedBy: null,
+    skillsDirs: [],
+    sharedSkillsDir: null,
+    rulesDirs: [],
+    ...extra,
+  });
+  const json = (/** @type {string} */ rel, /** @type {string} */ key = 'mcpServers') => ({ path: at(rel), format: /** @type {'json'} */ ('json'), key, dialect: /** @type {'generic'} */ ('generic') });
+  return [
+    host('claude', 'Claude Code', {
+      mcp: [json('.mcp.json')],
+      instructions: at('CLAUDE.md'),
+      skillsDirs: [at('.claude/skills')],
+      markers: [at('.mcp.json'), at('CLAUDE.md'), at('.claude/skills'), at('.claude/settings.json'), at('.claude/CLAUDE.md')],
+    }),
+    host('cursor', 'Cursor', {
+      mcp: [json('.cursor/mcp.json')],
+      rulesDirs: [at('.cursor/rules')],
+      markers: [at('.cursor/mcp.json'), at('.cursor/rules')],
+    }),
+    host('vscode', 'VS Code', {
+      mcp: [json('.vscode/mcp.json', 'servers')],
+      markers: [at('.vscode/mcp.json')],
+    }),
+    host('codex', 'Codex', {
+      mcp: [{ path: at('.codex/config.toml'), format: 'toml', key: 'mcp_servers', dialect: 'codex' }],
+      instructions: at('AGENTS.md'),
+      markers: [at('.codex/config.toml'), at('AGENTS.md')],
+    }),
+    host('copilot', 'GitHub Copilot', {
+      instructions: at('.github/copilot-instructions.md'),
+      markers: [at('.github/copilot-instructions.md')],
+    }),
+  ];
+}

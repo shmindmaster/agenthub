@@ -99,6 +99,8 @@ npx @shmindmaster/agenthub doctor --strict --no-color
 
 Doctor inspects the home directory of the machine it runs on. In CI, point `--home` at a directory that holds the agent config files you want checked.
 
+To audit the agent configs in a repository and get GitHub code scanning alerts, use `--project <dir> --format sarif` or the `shmindmaster/agenthub` action: see [docs/ci.md](docs/ci.md).
+
 ## Going further: keep agents in sync
 
 Doctor finds problems; it does not fix them. For that, AgentHub has a sync engine: you keep one source of truth for instructions, skills and MCP servers, and it writes them into each agent's own config format. It never overwrites a file you wrote by hand, and it audits before it writes anything. It runs from a clone and needs PowerShell 7. Setup and details are in [docs/sync.md](docs/sync.md).
