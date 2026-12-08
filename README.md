@@ -58,6 +58,18 @@ By default Doctor reads files without starting a subprocess or connecting to the
 
 `agenthub doctor --help` lists the rest.
 
+## Use doctor from your agent (MCP)
+
+`agenthub mcp` serves the same check as one read-only MCP tool, `doctor`, over stdio. It never probes the network or runs another CLI, and secret values stay redacted.
+
+```json
+{
+  "mcpServers": {
+    "agenthub": { "command": "npx", "args": ["-y", "@shmindmaster/agenthub@0.2.0", "mcp"] }
+  }
+}
+```
+
 Matching your agents up is the other half of the repository: a sync engine that writes one canonical policy, skill set and MCP list into every host, so they stop disagreeing in the first place. It runs from a clone and needs PowerShell 7 — [jump to it](#keeping-them-in-sync).
 
 ## Keeping them in sync

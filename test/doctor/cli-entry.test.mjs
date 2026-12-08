@@ -47,9 +47,13 @@ const emptyPath = () => {
 test('the npm package does not ship the PowerShell engine', () => {
   const pkg = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8'));
   assert.equal(pkg.private, undefined);
-  assert.equal(pkg.name, 'agenthub');
+  assert.equal(pkg.name, '@shmindmaster/agenthub');
   assert.equal(pkg.bin.agenthub, './scripts/agenthub-cli.mjs');
-  assert.equal(pkg.version, '0.1.1');
+  assert.equal(pkg.version, '0.2.0');
+  const server = JSON.parse(readFileSync(join(repoRoot, 'server.json'), 'utf8'));
+  assert.equal(server.name, pkg.mcpName);
+  assert.equal(server.version, pkg.version);
+  assert.deepEqual([server.packages[0].identifier, server.packages[0].version], [pkg.name, pkg.version]);
   assert.ok(!pkg.files.some((f) => /AgentHub\.ps1|^scripts\/$/.test(f)));
 });
 

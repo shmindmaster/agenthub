@@ -1,6 +1,7 @@
 {
-  "name": "agenthub",
-  "version": "0.1.1",
+  "name": "@shmindmaster/agenthub",
+  "mcpName": "io.github.shmindmaster/agenthub",
+  "version": "0.2.0",
   "description": "See every MCP server, skill and instruction file your coding agents load, and what's broken. Read-only doctor plus a sync engine for Claude Code, Codex, Cursor, Copilot CLI and more.",
   "license": "Apache-2.0",
   "author": "Sarosh Hussain (https://saroshhussain.com)",
@@ -29,6 +30,9 @@
   "bin": {
     "agenthub": "./scripts/agenthub-cli.mjs"
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "files": [
     "scripts/agenthub-cli.mjs",
     "src/doctor/",
@@ -41,6 +45,7 @@
   "scripts": {
     "agenthub": "node ./scripts/agenthub-cli.mjs",
     "doctor": "node ./scripts/agenthub-cli.mjs doctor",
+    "mcp": "node ./scripts/agenthub-cli.mjs mcp",
     "init": "node ./scripts/agenthub-cli.mjs init",
     "validate": "node ./scripts/agenthub-cli.mjs validate",
     "sync": "node ./scripts/agenthub-cli.mjs sync",
