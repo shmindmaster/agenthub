@@ -1,13 +1,50 @@
-# AgentHub Product
+# AgentHub Product (`ah-product`)
 
-Audit, design, build, verify and demo product experiences on evidence, apply portfolio engineering rules, and route a checkout to one of those lanes. Seven skills plus one read-only reviewer agent, no MCP server and no hook.
+A product audit, design, build, verify and demo loop for coding agents. Seven skills plus one read-only reviewer agent:
 
-The reviewer agent issues verdicts; the context that wrote a change never does. Each skill is capped at 500 words, so the detail lives in `references/`: `agentic.md`, `authenticated-acceptance.md`, `demo-handoff.md`, `surfaces.md` and `ui-standard.md` (UI rules for `design`, `build` and `verify`; `scripts/check-ui-rules.mjs` is its static check).
+- **audit**: an evidence-labelled, prioritised assessment of an existing app.
+- **design**: a testable acceptance contract (states, keyboard behaviour, smallest slice) before code.
+- **build**: a tested implementation of a scoped UI or workflow change in the repository's own idiom.
+- **verify**: an independent Pass, Fail or Blocked verdict with command evidence.
+- **demo**: a validated demo-readiness handoff before anyone records a walkthrough.
+- **user-qa**: recorded representative-user QA across web and native mobile.
+- **engineer**: engineering rules for changes, refactors and reviews, with an offline repository scan.
+- **route**: picks which of the above fits the task in front of you.
 
-Load `references/portfolio-standard.md` for architecture, hosting, provider, storage or email work. It covers shared deployment patterns and the evidence needed before a provider cutover.
+The reviewer agent issues verdicts; the context that wrote a change never does. Each skill stays short; detail lives in `references/` (`agentic.md`, `architecture-checklist.md`, `authenticated-acceptance.md`, `demo-handoff.md`, `surfaces.md`, `ui-standard.md`).
 
-`kits/execution-controls` and `kits/demo-harness` are cross-portfolio contracts. Products vendor the first with `scripts/vendor-execution-controls.mjs` and check drift with `--check`. The first also builds as the `approval-capsule` package for npm and PyPI.
+## What it runs and fetches
 
-Root `plugin.json` is the version authority; bump it with `scripts/Bump-PackageVersion.ps1`, never by hand. Run `tests/run-all.ps1` after any change, then recompute this package's `contentHash`. See `docs/runbooks/plugin-deployment.md`.
+- **No MCP server, no hook, no background process.** The plugin starts nothing on its own.
+- **No network access by the plugin.** The skills are instructions; your agent may use its own tools (browser, shell) as the task needs.
+- **Scripts** are run only when a skill tells the agent to, from `scripts/` and `skills/engineer/scripts/`. All are Node.js (no dependencies to install) and read files in the repository you point them at:
+  - `scan-repo.mjs`: offline, read-only repository quality scan.
+  - `check-ui-rules.mjs`: static check of CSS and component files against `references/ui-standard.md`.
+  - `inventory-application-surfaces.mjs`, `detect-repository-profile.mjs`: read-only inventories of a checkout.
+  - `validate-artifact.mjs`, `validate-demo-readiness-handoff.mjs`, `validate-demo-harness.mjs`: validate audit, design, verify and demo documents.
+  - `vendor-execution-controls.mjs`: copies the bundled execution-controls kit into a repository you name; `--check` only reports drift.
+  - `demo-stack.mjs`: starts and supervises a product's own demo stack from its `demo/harness.json`, with state kept under `AGENTHUB_DEMO_STACK_ROOT` (default `~/.local/share/AgentHub/demo-stack`, or `%LOCALAPPDATA%\AgentHub\demo-stack` on Windows). It runs only the commands the product's harness file declares.
+- **Kits** (`kits/execution-controls`, `kits/demo-harness`) are reference contracts and tests you can copy into your own products; nothing imports them at runtime.
 
-`skills/engineer` carries the always-apply engineering rules, seven book-derived references adapted from ciembor/agent-rules-books (MIT, commit 893a88a, license in `references/`) and `scripts/scan-repo.mjs`, an offline read-only repository scan (`node --test skills/engineer/scripts/scan-repo.test.mjs`).
+## Install
+
+Claude Code:
+
+```sh
+claude plugin marketplace add shmindmaster/agenthub
+claude plugin install ah-product@agenthub
+```
+
+Cursor and Codex read the same package through `.cursor-plugin/plugin.json` and `.codex-plugin/plugin.json`. The catalogs that list it are `.claude-plugin/marketplace.json`, `.cursor-plugin/marketplace.json` and `.agents/plugins/marketplace.json` at the repository root.
+
+Then ask your agent for the loop, for example "audit this app", "design a fix for finding 3", "verify this change" or "is this ready to demo?".
+
+## Layout
+
+- `plugin.json`: the version authority. Every host manifest carries the same number.
+- `.claude-plugin/`, `.codex-plugin/`, `.cursor-plugin/`, `.antigravity-plugin/`: host manifests.
+- `skills/`, `agents/reviewer.agent.md`: the skills and the reviewer.
+- `references/`, `scripts/`, `kits/`: shared references, helper scripts and contracts.
+- `tests/`: `tests/run-all.ps1` runs the package checks (needs PowerShell 7 and Node.js).
+
+`skills/engineer` carries seven book-derived references adapted from ciembor/agent-rules-books (MIT, commit 893a88a, license in `references/`) and `scripts/scan-repo.mjs` (`node --test skills/engineer/scripts/scan-repo.test.mjs`).

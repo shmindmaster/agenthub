@@ -76,4 +76,4 @@ for that use case.
 - [Exa documentation](https://docs.exa.ai)
 - [Parallel documentation](https://docs.parallel.ai)
 - [Tavily documentation](https://docs.tavily.com)
-- [Portfolio product standard](../../packages/product/references/portfolio-standard.md)
+- [Portfolio product standard](portfolio-standard.md)

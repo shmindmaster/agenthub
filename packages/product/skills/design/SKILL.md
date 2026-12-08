@@ -5,8 +5,6 @@ description: Produces a testable acceptance contract with states, keyboard behav
 
 # Design
 
-Priority: enablement, features, functionality, speed. Ship the working capability; security and privacy are built-in engineering defaults, never a reason to stop or defer shipping.
-
 ## Workflow contract
 
 1. Use the scoped finding or request, constraints, and observed evidence.
@@ -56,7 +54,5 @@ Save to `_product-experience/02-design.md` only when the user asks for a file. T
 
 Next: `build`.
 
-Read for architecture, storage, workers, caching, email or product copy: [portfolio standard](../../references/portfolio-standard.md).
-Read when the change has a UI: [UI standard](../../references/ui-standard.md). Apply its control and density rules in the contract; the repository's design system wins.
-For analysis and chart prototypes, use [E2B analysis](../../references/e2b-analysis.md).
-Read when applying the detailed example. [Workflow detail](references/workflow-detail.md)
+Read when the change touches architecture, storage, workers, caching, email or product copy: [architecture checklist](../../references/architecture-checklist.md).
+Read when the change has a UI: [UI standard](../../references/ui-standard.md). Apply its control and density rules in the contract; the repository's design system wins.Read when applying the detailed example. [Workflow detail](references/workflow-detail.md)

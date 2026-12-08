@@ -5,7 +5,7 @@ description: Exercises web and native mobile apps as representative users, recor
 
 # Representative user QA
 
-Run this workflow when asked for user-experience QA, end-to-end testing or a recorded assessment. Invoke with `$ah-product:user-qa` and identify the app or portfolio. Assess each requested app separately. Use the app's instructions, actual release and available synthetic accounts to establish roles, intended journeys and device scope. Derive sensible scenarios when no specification exists and mark assumptions.
+Run this workflow when asked for user-experience QA, end-to-end testing or a recorded assessment. Invoke with `$ah-product:user-qa` and identify the app or apps. Assess each requested app separately. Use the app's instructions, actual release and available synthetic accounts to establish roles, intended journeys and device scope. Derive sensible scenarios when no specification exists and mark assumptions.
 
 Runs standalone from the requested app and its repository; no earlier files are needed.
 
@@ -16,7 +16,7 @@ Runs standalone from the requested app and its repository; no earlier files are 
 3. Preserve playable recordings, timestamped action logs, screenshots and measurements. Produce an evidence-linked remediation plan for each app.
 4. If a recorder, role, device, environment or journey is unavailable, capture the blocker and continue independent work.
 
-Use E2B browser and Android routes where supported and the existing iOS lab for native iOS. Use the repository's data and authentication boundaries. Report actual coverage and gaps.
+Use a remote sandbox or CI for browser and Android runs if you have one, and a local iOS lab for native iOS. Use the repository's data and authentication boundaries. Report actual coverage and gaps.
 
 ## Checklist
 

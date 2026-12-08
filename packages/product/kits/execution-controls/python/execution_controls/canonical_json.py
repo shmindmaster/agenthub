@@ -1,7 +1,7 @@
 """execution-controls kit: canonical JSON and hashing.
 
 The canonical form is the RFC 8785 (JCS) form restricted to values that
-serialize identically in every language the fleet uses: objects, arrays,
+serialize identically in every supported language: objects, arrays,
 strings, booleans, null, and integers within +/-(2**53 - 1). Non-integer
 numbers are refused, so money, scores and ratios travel as strings. That one
 restriction is what lets this module and the TypeScript one agree byte for

@@ -57,9 +57,9 @@ once signed in with a password do not prove the instance's current settings
 still expose password entry. Instance-wide authentication changes need their own
 authorized scope and a before-and-after readback.
 
-Where the fleet has a standard identity provider, use its official plugin, CLI
-and MCP rather than hand-rolled auth, and read that provider's own acceptance
-contract before claiming role coverage.
+Where the product uses a standard identity provider, use its official SDK or
+CLI rather than hand-rolled auth, and read that provider's own acceptance
+guidance before claiming role coverage.
 
 ## Reporting stages separately
 

@@ -61,7 +61,7 @@ Use these headings, in order:
 - `productFixes`, when any failure is `product-fix-required`
 - `shortestPathToReady`, when `verdict` is `FAIL`
 
-`media-studio` consumes this handoff and fails closed on a stale revision, a missing criterion or an open `product-fix-required` defect.
+The recording step consumes this handoff and must fail closed on a stale revision, a missing criterion or an open `product-fix-required` defect.
 
 ## Consulting handoff
 

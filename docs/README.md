@@ -35,7 +35,7 @@ stranger-safe first run. For this private fleet checkout, also use
   exact-head-SHA verdicts, reviewer independence, bounded iteration, no
   auto-merge; carries the `## Code Review Rules` block copied into each
   repo's `AGENTS.md`.
-- [Portfolio product and architecture standard](../packages/product/references/portfolio-standard.md) — production-grade apps, durable data, hosting, provider pilots and cutover evidence. Ships with `ah-product`.
+- [Portfolio product and architecture standard](architecture/portfolio-standard.md) — production-grade apps, durable data, hosting, provider pilots and cutover evidence. Ships with `ah-product`.
 - [development/agent-orientation.md](./development/agent-orientation.md), [agent-change-contract.md](./development/agent-change-contract.md) — agent reference loaded on demand from the triggers in `AGENTS.md`.
 - [development/chrome-cdp.md](./development/chrome-cdp.md) — browser MCP notes.
 

@@ -1,11 +1,9 @@
 ---
 name: demo
-description: Produces a validated demo-readiness handoff for a real workflow. Use when a product must be ready for a demo, screencast, sales walkthrough or launch before anyone records it. Not for producing the video; use media-studio after this passes.
+description: Produces a validated demo-readiness handoff for a real workflow. Use when a product must be ready for a demo, screencast, sales walkthrough or launch before anyone records it. Not for producing the video; hand the passed handoff to your recording step.
 ---
 
 # Demo
-
-Priority: enablement, features, functionality, speed. Ship the working capability; security and privacy are built-in engineering defaults, never a reason to stop or defer shipping.
 
 ## Workflow contract
 
@@ -40,7 +38,7 @@ Read when scoring or writing the handoff: [demo handoff](../../references/demo-h
 - Do not start capture before the handoff validates.
 - A missing harness item is a product fix, not an edit workaround.
 - Do not change another application repository, even for a shared defect.
-- Product-Readiness Feedback from `media-studio` is defect input: fix through `build` with independent review, then revalidate. Capture resumes only on a fresh `DEMO-READY`.
+- Readiness feedback from the recording step is defect input: fix through `build` with independent review, then revalidate. Capture resumes only on a fresh `DEMO-READY`.
 - When the hero moment is an approval or an AI decision, build it with [execution controls](../../kits/execution-controls/README.md), so the on-screen guardrail is real.
 
 ## Output
@@ -52,6 +50,6 @@ node ../../scripts/validate-artifact.mjs --type demo-handoff _product-experience
 node ../../scripts/validate-demo-readiness-handoff.mjs _product-experience/demo-readiness.json --current-revision <revision> --expected-handoff-path _product-experience/07-demo-readiness-handoff.md
 ```
 
-Next: `media-studio` (kind `product-screencast`), on `DEMO-READY` only.
+Next: the recording or walkthrough step, on `DEMO-READY` only.
 
 Read when applying the detailed final mapping, product fix or capture fix. [Workflow detail](references/workflow-detail.md)

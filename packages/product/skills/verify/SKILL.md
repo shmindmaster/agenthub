@@ -5,8 +5,6 @@ description: Produces an independent Pass, Fail or Blocked verdict with command 
 
 # Verify
 
-Priority: enablement, features, functionality, speed. Ship the working capability; security and privacy are built-in engineering defaults, never a reason to stop or defer shipping.
-
 ## Workflow contract
 
 1. Use the acceptance contract, candidate revision and independent evidence source.
@@ -56,5 +54,5 @@ Save to `_product-experience/05-verify.md` only when asked. Then run `node ../..
 Next: `build` on Fail, `demo` when a Pass is headed for a recording.
 
 Read when a change has a UI: [UI standard](../../references/ui-standard.md).
-Read when a change makes product or architecture claims: [portfolio standard](../../references/portfolio-standard.md). Prove each claim against the implementation; never report demo fixtures as production behaviour.
+Read when a change makes product or architecture claims: [architecture checklist](../../references/architecture-checklist.md). Prove each claim against the implementation; never report demo fixtures as production behaviour.
 Read when executing this skill for its detailed commands and gates. [Workflow detail](references/workflow-detail.md)

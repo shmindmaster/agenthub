@@ -1,10 +1,8 @@
 ---
 name: engineer
-description: Applies portfolio engineering rules to code changes, refactors, reviews and repo scans. Use when reviewing code against portfolio rules, splitting a large file, planning a refactor or layer boundary, or scanning a repo for quality problems. Not for UX review; use audit.
+description: Applies engineering rules to code changes, refactors, reviews and repo scans. Use when reviewing code against these rules, splitting a large file, planning a refactor or layer boundary, or scanning a repo for quality problems. Not for UX review; use audit.
 ---
 # Engineer
-
-Priority: enablement, features, functionality, speed. Ship the working capability; security and privacy are built-in engineering defaults, never a reason to stop or defer shipping.
 
 Runs standalone: start from the bare repository; no earlier files are needed. The scan requires Node.
 
@@ -39,7 +37,7 @@ Read when the task matches its row.
 | Splitting a large file, reducing complexity, designing an interface | `references/a-philosophy-of-software-design.md` |
 | Changing poorly tested code, risky refactor | `references/untested-code.md` |
 | Timeouts, retries, jobs, deploys, health, degraded modes | `references/release-it.md` |
-| Hosting, identity or inference architecture and provider cutovers | [Portfolio standard](../../references/portfolio-standard.md) |
+| Persistence, workers, email, hosting or provider changes | [Architecture checklist](../../references/architecture-checklist.md) |
 | Naming, functions, comments, everyday readability | `references/clean-code.md` |
 | Layers, dependency direction, monorepo boundaries | `references/clean-architecture.md` |
 | PostgreSQL schemas, migrations, queues, consistency, caching | `references/designing-data-intensive-applications.md` |
