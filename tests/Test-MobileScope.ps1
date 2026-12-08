@@ -423,6 +423,9 @@ function Test-RecordedIdentifiersMatchDisk {
     # it. What is permanent, and therefore what this behavior defends, is the
     # identifier itself.
 
+    if ($checked -eq 0 -and -not (Test-Path -LiteralPath $fleetRoot)) {
+        return @{ Passed = $true; Detail = "SKIP: no fleet checkouts at $fleetRoot, so there is no app config to compare" }
+    }
     if ($checked -eq 0) {
         return @{ Passed = $false; Detail = 'no product with a recorded mobileIdentity was found on disk, so this behavior proved nothing' }
     }

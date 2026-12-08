@@ -458,9 +458,9 @@ test('ASR parsing and script alignment give authored words real times', () => {
   const none = alignScriptToAsr('one two three', [], 3);
   assert.equal(none[2].end, 3);
   // number words match digits, a split word matches its joined form, punctuation stays on the authored words
-  const heard = parseAsrWords({ words: [{ word: '12', start: 0.5, end: 0.9 }, { word: 'days', start: 0.9, end: 1.3 }, { word: 'Example', start: 1.5, end: 1.8 }, { word: 'health', start: 1.8, end: 2.1 }] });
-  const a2 = alignScriptToAsr('Twelve days, Examplehealth.', heard, 2.4);
-  assert.deepEqual(a2.map((w) => w.word), ['Twelve', 'days,', 'Examplehealth.']);
+  const heard = parseAsrWords({ words: [{ word: '12', start: 0.5, end: 0.9 }, { word: 'days', start: 0.9, end: 1.3 }, { word: 'Ex', start: 1.5, end: 1.8 }, { word: 'ample', start: 1.8, end: 2.1 }] });
+  const a2 = alignScriptToAsr('Twelve days, Example.', heard, 2.4);
+  assert.deepEqual(a2.map((w) => w.word), ['Twelve', 'days,', 'Example.']);
   assert.ok(a2.every((w) => !w.estimated), JSON.stringify(a2));
   assert.equal(a2[2].start, 1.5);
   assert.equal(a2[2].end, 2.1);
