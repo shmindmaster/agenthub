@@ -11,6 +11,7 @@ $overlay = Join-Path $scratch 'overlay'
 $null = New-Item -ItemType Directory -Path (Join-Path $overlay 'privacy') -Force
 $oldOverlay = $env:AGENTHUB_OVERLAY
 $env:AGENTHUB_OVERLAY = $overlay
+'{"schemaVersion":1,"id":"personal","enabledCapabilityIds":[]}' | Set-Content -LiteralPath (Join-Path $overlay 'overlay.json') -Encoding UTF8
 function Save-Json($Path, $Value) { $Value | ConvertTo-Json -Depth 30 | Set-Content -LiteralPath $Path -Encoding UTF8 }
 try {
     $hosts = @(
