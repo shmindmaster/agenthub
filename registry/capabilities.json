@@ -1011,7 +1011,7 @@
       "managedSkillNames": [
         "audit-agents"
       ],
-      "contentHash": "4B7D292CFE92E15F19B3FAD03CA2E1F0E2E10C7D11B5C4DF21F7257E008A381A",
+      "contentHash": "0B3CF1B7A8B6A294DD9BA045995CE80486A745BD55B59B0BAAE255140C5443A5",
       "hashBasis": "packages/doctor",
       "status": "active-canonical",
       "notes": "Public distribution plugin (CORE-279): the audit-agents skill plus the pinned read-only doctor MCP server (npx -y @shmindmaster/agenthub@0.4.0 mcp), listed in the agenthub Claude, Codex and Cursor catalogs for outside users. Not deployed to the fleet: hostMappings is empty, so sync installs it nowhere; fleet hosts run the doctor CLI from this checkout.",

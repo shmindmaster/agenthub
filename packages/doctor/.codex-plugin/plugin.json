@@ -20,7 +20,7 @@
   ],
   "skills": "./skills/",
   "interface": {
-    "displayName": "AgentHub Doctor",
+    "displayName": "AH-Doctor",
     "shortDescription": "Audit what every coding agent on this machine loads.",
     "longDescription": "Audit every coding agent on this machine in one read-only pass: MCP servers, skills, instruction files, secrets written into configs, unpinned packages and drift between agents.",
     "developerName": "AgentHub contributors",

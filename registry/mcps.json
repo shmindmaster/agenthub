@@ -671,6 +671,32 @@
       "hostScopeNote": "One public index for every host that can store a remote MCP URL. No Devin key is stored. Private repository indexes remain on the devin server for Claude, Codex, Grok, and on Devin Desktop's native wiki. Kiro has the same public URL in its own MCP file and is outside pluginOnly.",
       "notes": "Official public server: https://docs.devin.ai/work-with-devin/deepwiki-mcp. Tools are read_wiki_structure, read_wiki_contents, and ask_wiki_question. Public GitHub repositories only. Wiki generation stays at the default Low effort, which is free. Do not add a Devin CLI install, a second plugin, or a persisted DEVIN_API_KEY to duplicate this.",
       "registryOwnershipNote": "Registry-owned: the free public DeepWiki endpoint needs no auth and is preserved per host by activationPolicy.pluginOnly. The plausible AgentHub owner, the research package, forbids bundled MCPs ('provider connections belong to the vendor or native host')."
+    },
+    {
+      "id": "agenthub-doctor",
+      "name": "AgentHub doctor",
+      "scope": "on-demand-desktop",
+      "transport": "stdio",
+      "activationMode": "on-demand-local",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@shmindmaster/agenthub@0.4.0",
+        "mcp"
+      ],
+      "credentialPolicy": "none-in-config; reads local agent config files only and redacts secret values. No account, token or API key.",
+      "protocol": {
+        "revision": "2025-11-25",
+        "verifiedOn": "2026-12-08",
+        "verification": "The server advertises 2025-11-25 first in src/doctor/mcp-server.js and negotiates down to 2024-11-05; covered by the repository's own MCP server tests. No separate live handshake was recorded for this registry row."
+      },
+      "owner": {
+        "type": "capability",
+        "id": "doctor"
+      },
+      "hosts": [],
+      "experimentalFlagsEnabled": [],
+      "notes": "Registered 2026-12-08 (CORE-279). Shipped only by packages/doctor for outside users of the agenthub catalogs. hosts is empty and scope is on-demand-desktop, so sync writes it to no fleet host. Pinned to the published CLI version; move the pin with the package's .mcp.json, mcp.json and audit-agents skill together."
     }
   ]
 }

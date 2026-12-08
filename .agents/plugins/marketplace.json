@@ -121,7 +121,7 @@
       },
       "category": "Developer Tools",
       "interface": {
-        "displayName": "AgentHub Doctor"
+        "displayName": "AH-Doctor"
       }
     }
   ]

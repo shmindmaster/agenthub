@@ -1,6 +1,6 @@
 {
   "name": "ah-doctor",
-  "displayName": "AgentHub Doctor",
+  "displayName": "AH-Doctor",
   "description": "Audit every coding agent on this machine in one read-only pass: MCP servers, skills, instruction files, secrets written into configs, unpinned packages and drift between agents.",
   "author": {
     "name": "AgentHub contributors"
