@@ -81,6 +81,31 @@ try {
         throw 'vendor --import-ext js did not rewrite relative imports.'
     }
 
+    # 2b. The published package: one version everywhere, and both demos refuse the
+    # swapped payload (each demo exits non-zero if any step behaves differently).
+    $kit = Join-Path $kits 'execution-controls'
+    $read = { param($relative) Get-Content -LiteralPath (Join-Path $kit $relative) -Raw -Encoding UTF8 }
+    $kitVersion = [regex]::Match((& $read 'ts/index.ts'), 'KIT_VERSION = "([^"]+)"').Groups[1].Value
+    $declared = @{
+        'package.json'          = (& $read 'package.json' | ConvertFrom-Json).version
+        'python/pyproject.toml' = [regex]::Match((& $read 'python/pyproject.toml'), '(?m)^version = "([^"]+)"').Groups[1].Value
+        '__init__.py'           = [regex]::Match((& $read 'python/execution_controls/__init__.py'), 'KIT_VERSION = "([^"]+)"').Groups[1].Value
+    }
+    foreach ($entry in $declared.GetEnumerator()) {
+        if ($entry.Value -ne $kitVersion) { throw "$($entry.Key) declares version '$($entry.Value)', ts/index.ts declares '$kitVersion'." }
+    }
+    Invoke-Checked 'Python payload-swap demo' $python @((Join-Path $kit 'examples/payload_swap.py')) -Expect 'REFUSED 409 proposal_hash_mismatch' | Out-Null
+    Invoke-Checked 'TypeScript payload-swap demo' $node @((Join-Path $kit 'examples/payload-swap.mjs')) -Expect 'REFUSED 409 proposal_hash_mismatch' | Out-Null
+    if ($env:EXECUTION_CONTROLS_TSC -and $env:EXECUTION_CONTROLS_TYPE_ROOTS) {
+        $built = Join-Path $temporary 'package'
+        Copy-Item -LiteralPath $kit -Destination $built -Recurse
+        Invoke-Checked 'package build' $node @($env:EXECUTION_CONTROLS_TSC, '-p', (Join-Path $built 'ts/tsconfig.build.json'), '--typeRoots', $env:EXECUTION_CONTROLS_TYPE_ROOTS) | Out-Null
+        if (-not (Test-Path -LiteralPath (Join-Path $built 'dist/index.js'))) { throw 'package build wrote no dist/index.js.' }
+        Invoke-Checked 'demo against the built package' $node @((Join-Path $built 'examples/payload-swap.mjs')) -Expect 'REFUSED 409 proposal_hash_mismatch' | Out-Null
+    } else {
+        'SKIP: package build (set EXECUTION_CONTROLS_TSC and EXECUTION_CONTROLS_TYPE_ROOTS to run it).'
+    }
+
     # 3. Demo-harness validator passes the valid fixture and reports each defect in the invalid one.
     $validator = Join-Path $pluginRoot 'scripts\validate-demo-harness.mjs'
     Invoke-Checked 'valid harness' $node @($validator, (Join-Path $PSScriptRoot 'fixtures\demo-harness-app')) -Expect 'PASS' | Out-Null

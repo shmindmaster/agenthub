@@ -1,0 +1,58 @@
+{
+  "name": "approval-capsule",
+  "version": "1.1.1",
+  "description": "Bind a person's approval to the exact change they reviewed: an agent that edits the payload afterwards is refused. Includes hash-chained receipts.",
+  "license": "Apache-2.0",
+  "author": "Sarosh Hussain (https://saroshhussain.com)",
+  "homepage": "https://github.com/shmindmaster/agenthub/tree/main/packages/product/kits/execution-controls#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shmindmaster/agenthub.git",
+    "directory": "packages/product/kits/execution-controls"
+  },
+  "bugs": {
+    "url": "https://github.com/shmindmaster/agenthub/issues"
+  },
+  "keywords": [
+    "ai-agents",
+    "human-in-the-loop",
+    "approval",
+    "guardrails",
+    "audit-log",
+    "idempotency",
+    "agentic",
+    "tool-calling"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "approval-capsule-demo": "examples/payload-swap.mjs"
+  },
+  "files": [
+    "dist/",
+    "examples/payload-swap.mjs",
+    "spec/",
+    "schemas/",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p ts/tsconfig.build.json",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "typescript": "5.9.3"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

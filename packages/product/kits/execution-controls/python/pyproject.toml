@@ -1,0 +1,38 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "approval-capsule"
+version = "1.1.1"
+description = "Bind a person's approval to the exact change they reviewed: an agent that edits the payload afterwards is refused. Includes hash-chained receipts."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "Sarosh Hussain" }]
+keywords = ["ai-agents", "human-in-the-loop", "approval", "guardrails", "audit-log", "idempotency"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3",
+  "Topic :: Security",
+  "Typing :: Typed",
+]
+dependencies = []
+
+[project.optional-dependencies]
+otel = ["opentelemetry-api>=1.20"]
+
+[project.urls]
+Homepage = "https://github.com/shmindmaster/agenthub/tree/main/packages/product/kits/execution-controls"
+Issues = "https://github.com/shmindmaster/agenthub/issues"
+
+# The source folder keeps the name products vendor it under; the installed
+# package is imported as approval_capsule.
+[tool.hatch.build.targets.wheel]
+only-include = ["execution_controls"]
+sources = { "execution_controls" = "approval_capsule" }
+
+[tool.hatch.build.targets.sdist]
+only-include = ["execution_controls", "pyproject.toml", "README.md", "LICENSE", "NOTICE"]
