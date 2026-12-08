@@ -108,6 +108,21 @@
       "interface": {
         "displayName": "AH-Browser Workflows"
       }
+    },
+    {
+      "name": "ah-doctor",
+      "source": {
+        "source": "local",
+        "path": "./packages/doctor"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Developer Tools",
+      "interface": {
+        "displayName": "AgentHub Doctor"
+      }
     }
   ]
 }

@@ -1,0 +1,40 @@
+{
+  "name": "ah-doctor",
+  "description": "Audit every coding agent on this machine in one read-only pass: MCP servers, skills, instruction files, secrets written into configs, unpinned packages and drift between agents.",
+  "author": {
+    "name": "AgentHub contributors"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/shmindmaster/agenthub",
+  "repository": "https://github.com/shmindmaster/agenthub",
+  "keywords": [
+    "agenthub",
+    "doctor",
+    "audit",
+    "mcp",
+    "skills",
+    "security",
+    "claude-code",
+    "codex",
+    "cursor"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "AgentHub Doctor",
+    "shortDescription": "Audit what every coding agent on this machine loads.",
+    "longDescription": "Audit every coding agent on this machine in one read-only pass: MCP servers, skills, instruction files, secrets written into configs, unpinned packages and drift between agents.",
+    "developerName": "AgentHub contributors",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Read"
+    ],
+    "defaultPrompt": [
+      "Audit my coding agents and show me anything HIGH."
+    ],
+    "brandColor": "#0F766E",
+    "composerIcon": "./assets/icon.svg",
+    "logo": "./assets/icon.svg",
+    "screenshots": []
+  },
+  "version": "0.1.0"
+}

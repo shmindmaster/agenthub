@@ -41,6 +41,11 @@
       "name": "ah-browser-workflows",
       "source": "packages/browser-workflows",
       "description": "Run end-to-end browser workflows for personal productivity, portfolio operations, product testing, structured extraction and recorded demonstrations."
+    },
+    {
+      "name": "ah-doctor",
+      "source": "packages/doctor",
+      "description": "Audit every coding agent on this machine in one read-only pass: MCP servers, skills, instruction files, secrets written into configs, unpinned packages and drift between agents."
     }
   ]
 }

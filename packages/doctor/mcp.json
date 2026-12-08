@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "agenthub-doctor": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@shmindmaster/agenthub@0.4.0",
+        "mcp"
+      ]
+    }
+  }
+}

@@ -45,6 +45,11 @@
       "name": "ah-browser-workflows",
       "displayName": "AH-Browser Workflows",
       "source": "./packages/browser-workflows"
+    },
+    {
+      "name": "ah-doctor",
+      "displayName": "AgentHub Doctor",
+      "source": "./packages/doctor"
     }
   ]
 }
