@@ -39,8 +39,9 @@ def run_gate(gate: Gate) -> dict:
         else:
             try:
                 held, evidence = prop.check(gate)
-                extra = gate.also_measure(prop.id, TRIALS, ATTEMPTS)
+                extra, note = gate.also_measure(prop.id, TRIALS, ATTEMPTS)
                 cells[prop.id] = {
+                    "table_note": note,
                     "result": "enforced" if held else "not_enforced",
                     "claim": gate.claims[prop.id],
                     "evidence": f"{evidence}. {extra}" if extra else evidence,
@@ -54,6 +55,7 @@ def run_gate(gate: Gate) -> dict:
         "library": gate.library,
         "version": version(gate.distribution),
         "licence": gate.licence,
+        "concurrency_model": gate.concurrency_model,
         "source": gate.source,
         "cells": cells,
     }
@@ -73,8 +75,9 @@ def render(results: dict) -> str:
         "| --- |" + " --- |" * len(gates),
     ]
     for prop in PROPERTIES:
-        cells = " | ".join(LABELS[g["cells"][prop.id]["result"]] for g in gates)
+        cells = " | ".join(_label(g["cells"][prop.id]) for g in gates)
         lines.append(f"| {prop.title} | {cells} |")
+    lines.append("| *How simultaneous calls were made* | " + " | ".join(g["concurrency_model"] for g in gates) + " |")
     lines += ["", "## Evidence for every tested cell", ""]
     for g in gates:
         lines += [f"### {g['library']} {g['version']} ({g['licence']})", "", g["source"], ""]
@@ -89,6 +92,11 @@ def render(results: dict) -> str:
             )
         lines.append("")
     return "\n".join(lines)
+
+
+def _label(cell: dict) -> str:
+    note = cell.get("table_note")
+    return LABELS[cell["result"]] + (f" ({note})" if note else "")
 
 
 def _cell(text: str) -> str:

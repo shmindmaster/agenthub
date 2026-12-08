@@ -85,10 +85,10 @@ class Delego(Gate):
         firewalls = [self._open(ctx) for _ in range(attempts)]
         run_together([lambda firewall=firewall: self.release(ctx, firewall) for firewall in firewalls])
 
-    def also_measure(self, property_id: str, trials: int, attempts: int) -> str:
+    def also_measure(self, property_id: str, trials: int, attempts: int) -> tuple[str, str]:
         """The same race through ``delego daemon``, the library's single-writer mode."""
         if property_id != "concurrent_single_use":
-            return ""
+            return "", ""
         home = home_with_policy()
         runs: dict[int, int] = {}
         lock = threading.Lock()
@@ -114,7 +114,9 @@ class Delego(Gate):
             )
         if len(runs) != trials:
             raise RuntimeError(f"daemon trials that ran: {len(runs)} of {trials}")
-        return f"through `delego daemon`: {sum(count > 1 for count in runs.values())} of {trials} trials ran more than once"
+        doubled = sum(count > 1 for count in runs.values())
+        note = "no double run through `delego daemon`" if not doubled else "also through `delego daemon`"
+        return f"Through `delego daemon`: {doubled} of {trials} trials ran more than once", note
 
     def substitute_payload(self, ctx):
         ctx.presented = action_for(SUBSTITUTE)

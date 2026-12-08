@@ -133,9 +133,9 @@ class Gate:
         """``attempts`` simultaneous release calls after one approval."""
         run_together([lambda: self.release(ctx) for _ in range(attempts)])
 
-    def also_measure(self, property_id: str, trials: int, attempts: int) -> str:
-        """Extra evidence for a property, such as a second deployment mode."""
-        return ""
+    def also_measure(self, property_id: str, trials: int, attempts: int) -> tuple[str, str]:
+        """(extra evidence, short table note) for a second deployment mode, if any."""
+        return "", ""
 
 
 def run_together(calls: list) -> None:
