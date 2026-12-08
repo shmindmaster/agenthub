@@ -203,8 +203,15 @@ jobs:
   doctor:
     needs: plan
     if: needs.plan.outputs.doctor == 'true' && !(vars.E2B_CI_ENABLED == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -214,6 +221,11 @@ jobs:
       - run: npm run typecheck
       - run: node --test test/doctor/*.test.mjs
       - run: node scripts/agenthub-cli.mjs doctor --no-registry --all
+      - name: doctor on a clean home
+        run: |
+          clean="$RUNNER_TEMP/clean-home"
+          mkdir -p "$clean"
+          HOME="$clean" USERPROFILE="$clean" APPDATA="$clean/AppData/Roaming" node scripts/agenthub-cli.mjs doctor
       - run: npm pack --dry-run
 
   doctor-e2b:
