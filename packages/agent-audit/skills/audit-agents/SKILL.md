@@ -2,7 +2,7 @@
 name: audit-agents
 description: Audits every coding agent on this machine and reports the headline plus each HIGH finding with its fix. Use when asked to audit or check my agents, find secrets in agent configs, or see which MCP servers and skills each agent loads.
 metadata:
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 # Audit my agents

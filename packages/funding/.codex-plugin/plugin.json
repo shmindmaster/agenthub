@@ -3,7 +3,7 @@
   "version": "1.1.1",
   "description": "Find, verify, rank and plan funding opportunities for a product portfolio, keeping one register of decisions.",
   "author": {
-    "name": "AgentHub contributors"
+    "name": "Sarosh Hussain"
   },
   "license": "Apache-2.0",
   "keywords": [
@@ -16,10 +16,10 @@
   ],
   "skills": "./skills/",
   "interface": {
-    "displayName": "AH-Funding",
+    "displayName": "AgentHub Funding",
     "shortDescription": "Find, verify and rank funding for your products.",
     "longDescription": "Find, verify, rank and plan funding opportunities for a product portfolio, keeping one register of decisions.",
-    "developerName": "AgentHub contributors",
+    "developerName": "Sarosh Hussain",
     "category": "Productivity",
     "capabilities": [
       "Read",

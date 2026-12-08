@@ -1,6 +1,6 @@
 # Privacy
 
-AgentHub doctor and the `ah-doctor` plugin collect no data. There is no account, no telemetry, no analytics and no server operated by AgentHub.
+AgentHub doctor and the `ah-agent-audit` plugin collect no data. There is no account, no telemetry, no analytics and no server operated by AgentHub.
 
 ## What doctor reads
 
@@ -18,7 +18,7 @@ Running `npx @shmindmaster/agenthub` downloads the package from the npm registry
 
 ## The plugin
 
-The `ah-doctor` plugin is one skill. It tells your agent how to run doctor and summarize the report. The agent you use, such as Claude Code, Codex or Cursor, handles the report under its own privacy terms.
+The `ah-agent-audit` plugin is one skill. It tells your agent how to run doctor and summarize the report. The agent you use, such as Claude Code, Codex or Cursor, handles the report under its own privacy terms.
 
 ## Contact
 

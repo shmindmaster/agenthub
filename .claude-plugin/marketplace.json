@@ -2,7 +2,7 @@
   "name": "agenthub",
   "description": "AgentHub shared capability catalog. Every plugin is named ah-<capability> so AgentHub plugins sort together in each host.",
   "owner": {
-    "name": "AgentHub contributors"
+    "name": "Sarosh Hussain"
   },
   "renames": {
     "product": "ah-product",
@@ -13,43 +13,43 @@
   "plugins": [
     {
       "name": "ah-product",
-      "displayName": "AH-Product",
+      "displayName": "AgentHub Product",
       "source": "./packages/product"
     },
     {
       "name": "ah-mobile-development",
-      "displayName": "AH-Mobile-Development",
+      "displayName": "AgentHub Mobile Development",
       "source": "./packages/mobile-development"
     },
     {
       "name": "ah-media-studio",
-      "displayName": "AH-Media-Studio",
+      "displayName": "AgentHub Media Studio",
       "source": "./packages/media-studio"
     },
     {
       "name": "ah-assemblyai",
-      "displayName": "AH-AssemblyAI",
+      "displayName": "AgentHub AssemblyAI",
       "source": "./packages/assemblyai"
     },
     {
       "name": "ah-coding-agent-dispatch",
-      "displayName": "AH-Coding-Agent-Dispatch",
+      "displayName": "AgentHub Coding Agent Dispatch",
       "source": "./packages/coding-agent-dispatch"
     },
     {
       "name": "ah-funding",
-      "displayName": "AH-Funding",
+      "displayName": "AgentHub Funding",
       "source": "./packages/funding"
     },
     {
       "name": "ah-browser-workflows",
-      "displayName": "AH-Browser Workflows",
+      "displayName": "AgentHub Browser Workflows",
       "source": "./packages/browser-workflows"
     },
     {
-      "name": "ah-doctor",
-      "displayName": "AH-Doctor",
-      "source": "./packages/doctor"
+      "name": "ah-agent-audit",
+      "displayName": "AgentHub Agent Audit",
+      "source": "./packages/agent-audit"
     }
   ]
 }

@@ -1,9 +1,9 @@
 {
   "name": "ah-product",
-  "displayName": "AH-Product",
+  "displayName": "AgentHub Product",
   "description": "Audit product experiences, turn findings into designs, build and verify scoped changes, and prepare reliable demos.",
   "author": {
-    "name": "AgentHub contributors"
+    "name": "Sarosh Hussain"
   },
   "keywords": [
     "product",

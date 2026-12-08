@@ -1,7 +1,7 @@
 {
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "ah-assemblyai",
-  "displayName": "AH-AssemblyAI",
+  "displayName": "AgentHub AssemblyAI",
   "description": "Transcribe audio, identify speakers, and analyze transcripts with the hosted AssemblyAI tools. Also speech in cloned voices configured for the account.",
   "disabled": true,
   "suggestedPrompts": [
@@ -9,7 +9,7 @@
     "Transcribe this public audio URL with AssemblyAI"
   ],
   "author": {
-    "name": "AgentHub contributors"
+    "name": "Sarosh Hussain"
   },
   "license": "Apache-2.0",
   "keywords": [

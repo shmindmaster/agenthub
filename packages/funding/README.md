@@ -1,4 +1,4 @@
-# AH-Funding
+# AgentHub Funding
 
 Find, verify, rank and plan funding for a product portfolio, against one set of records that every run reads and updates.
 

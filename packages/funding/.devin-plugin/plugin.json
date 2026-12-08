@@ -2,7 +2,7 @@
   "name": "ah-funding",
   "version": "1.1.1",
   "description": "Find, verify, rank and plan funding opportunities for a product portfolio, keeping one register of decisions.",
-  "displayName": "AH-Funding",
+  "displayName": "AgentHub Funding",
   "shortDescription": "Find, verify and rank funding for your products.",
   "logo": "assets/icon.svg"
 }
