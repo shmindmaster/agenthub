@@ -1,6 +1,8 @@
 // @ts-check
 // Human-readable doctor output. JSON output is the report object itself.
 
+import { agentGroups } from './doctor.js';
+
 const INFO_LIMIT = 8;
 
 /**
@@ -33,14 +35,16 @@ export function colorEnabled(stream, env, flag) {
 
 /**
  * @param {Awaited<ReturnType<typeof import('./doctor.js').runDoctor>>} report
- * @param {{ color?: boolean, verbose?: boolean }} [options]
+ * @param {{ color?: boolean, verbose?: boolean, all?: boolean, command?: string }} [options]
+ *   `all` lists the agents that were not found; `command` is the name the user ran (doctor or audit).
  */
 export function renderText(report, options = {}) {
   const c = palette(Boolean(options.color));
   const tilde = (/** @type {string} */ p) =>
     p && report.home && p.toLowerCase().startsWith(report.home.toLowerCase()) ? (report.scope === 'project' ? '.' : '~') + p.slice(report.home.length) : p;
+  const command = options.command ?? 'doctor';
   const lines = [];
-  lines.push(...headline(report, c));
+  lines.push(...headline(report, c, command));
   lines.push('');
 
   const network = {
@@ -51,7 +55,7 @@ export function renderText(report, options = {}) {
     'probe-remote+native-health': 'remote probes and native MCP connectivity checks',
   }[report.network];
   const nativeInventory = report.native?.devin || report.native?.autoclaw || report.native?.zcode || report.nativeHealth?.grok;
-  lines.push(`${c.bold('AgentHub doctor')} ${report.version} ${c.dim(`· read-only · ${network}`)}`);
+  lines.push(`${c.bold(`AgentHub ${command}`)} ${report.version} ${c.dim(`· read-only · ${network}`)}`);
   const registry =
     report.registry.mode === 'agenthub'
       ? `AgentHub registry at ${report.registry.path}`
@@ -63,8 +67,8 @@ export function renderText(report, options = {}) {
   if (found.length === 0) {
     lines.push(`No coding agents found under ${report.home}.`);
   } else {
-    const rows = found.map((h) => {
-      const issues = report.findings.filter((f) => f.hosts.includes(h.id) && f.severity !== 'info');
+    const rows = agentGroups(found).map(mergeGroup).map((h) => {
+      const issues = report.findings.filter((f) => f.hosts.some((id) => h.ids.includes(id)) && f.severity !== 'info');
       const high = issues.filter((f) => f.severity === 'high').length;
       const warn = issues.length - high;
       const issueText = [high ? c.red(`${high} high`) : '', warn ? c.yellow(`${warn} warn`) : ''].filter(Boolean).join(' · ') || c.green('ok');
@@ -78,7 +82,7 @@ export function renderText(report, options = {}) {
       'ISSUES',
     ];
     const widths = header.map((title, i) => Math.max(title.length, ...rows.map((r) => visible(r[i]).length)));
-    widths[0] = Math.min(widths[0], 26);
+    widths[0] = Math.min(widths[0], 36);
     const fmt = (/** @type {string[]} */ cells) =>
       cells
         .map((cell, i) => {
@@ -91,9 +95,7 @@ export function renderText(report, options = {}) {
     lines.push(c.bold(fmt(header)));
     for (const row of rows) lines.push(fmt(row));
   }
-  if (report.notFound.length) {
-    lines.push(c.dim(`Not found (${report.notFound.length}): ${report.notFound.join(', ')}`));
-  }
+  if (report.notFound.length) lines.push(c.dim(notFoundLine(report.notFound, Boolean(options.all), '')));
   lines.push('');
 
   const important = report.findings.filter((f) => f.severity !== 'info');
@@ -103,7 +105,7 @@ export function renderText(report, options = {}) {
     const label =
       finding.severity === 'high' ? c.red('HIGH') : finding.severity === 'warn' ? c.yellow('WARN') : c.cyan('INFO');
     lines.push(`${label}  ${report.home ? finding.message.split(report.home).join(report.scope === 'project' ? '.' : '~') : finding.message}`);
-    const where = [`agents: ${finding.hosts.join(', ')}`, finding.path ? tilde(finding.path) : ''].filter(Boolean).join(' · ');
+    const where = [`agents: ${displayAgents(report, finding.hosts)}`, finding.path ? tilde(finding.path) : ''].filter(Boolean).join(' · ');
     lines.push(c.dim(`      ${where}`));
     if (finding.fix) lines.push(c.dim(`      fix: ${report.home ? finding.fix.split(report.home).join(report.scope === 'project' ? '.' : '~') : finding.fix}`));
   }
@@ -175,16 +177,77 @@ export function renderText(report, options = {}) {
  * Two shareable lines that open the report.
  * @param {Awaited<ReturnType<typeof import('./doctor.js').runDoctor>>} report
  * @param {ReturnType<typeof palette>} c
+ * @param {string} command
  */
-function headline(report, c) {
+function headline(report, c, command) {
   const s = report.summary;
   const n = (/** @type {number} */ count, /** @type {string} */ noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
   const tokens = s.alwaysOnContext.estimatedTokens;
   const approx = tokens >= 1000 ? Math.round(tokens / 100) * 100 : tokens;
   return [
-    `${c.bold('AgentHub doctor:')} ${n(s.agents, 'agent')} · ${n(s.mcpServers, 'MCP server')} · ${n(s.skills, 'skill')} · ${n(s.instructionFiles, 'instruction file')}`,
+    `${c.bold(`AgentHub ${command}:`)} ${n(s.agents, 'agent')} · ${n(s.mcpServers, 'MCP server')} · ${n(s.skills, 'skill')} · ${n(s.instructionFiles, 'instruction file')}`,
     `Findings: ${s.high} high · ${s.warn} warn · ${s.info} info      Always-on context: ~${approx.toLocaleString('en-US')} tokens (estimate)`,
   ];
+}
+
+/**
+ * One row for agents that read the same config file: the agent names joined,
+ * and the servers, skills and instruction files counted once.
+ * @param {Array<Awaited<ReturnType<typeof import('./doctor.js').runDoctor>>['hosts'][number]>} members
+ */
+function mergeGroup(members) {
+  const [first] = members;
+  if (members.length === 1) return { ...first, ids: [first.id] };
+  const files = new Map(members.flatMap((m) => m.instructions.files).map((f) => [f.path, f]));
+  return {
+    ...first,
+    ids: members.map((m) => m.id),
+    name: members.map((m) => m.name).join(' + '),
+    mcp: { ...first.mcp, servers: [...new Map(members.flatMap((m) => m.mcp.servers).map((s) => [s.name, s])).values()] },
+    skills: { ...first.skills, items: [...new Map(members.flatMap((m) => m.skills.items).map((i) => [i.name, i])).values()] },
+    instructions: {
+      ...first.instructions,
+      ownedBy: members.map((m) => m.instructions.ownedBy).find(Boolean) ?? null,
+      files: [...files.values()],
+      estimatedTokens: [...files.values()].reduce((n, f) => n + f.estimatedTokens, 0),
+    },
+  };
+}
+
+/**
+ * Agent ids for a finding. Agents that share one config file are written as
+ * `cursor + cursor-agent` when the finding covers all of them.
+ * @param {Awaited<ReturnType<typeof import('./doctor.js').runDoctor>>} report
+ * @param {string[]} ids
+ */
+function displayAgents(report, ids) {
+  const groups = agentGroups(report.hosts.filter((h) => h.detected));
+  const shown = [];
+  const covered = new Set();
+  for (const id of ids) {
+    if (covered.has(id)) continue;
+    const group = groups.find((g) => g.some((h) => h.id === id));
+    if (group && group.length > 1 && group.every((h) => ids.includes(h.id))) {
+      for (const h of group) covered.add(h.id);
+      shown.push(group.map((h) => h.id).join(' + '));
+    } else {
+      covered.add(id);
+      shown.push(id);
+    }
+  }
+  return shown.join(', ');
+}
+
+/**
+ * The list of agents that were not found is the reader's business only when
+ * asked for; by default it is a count, which does not name anything.
+ * @param {string[]} notFound
+ * @param {boolean} all
+ * @param {string} end
+ */
+function notFoundLine(notFound, all, end) {
+  if (all) return `Not found (${notFound.length}): ${notFound.join(', ')}${end}`;
+  return `${notFound.length} other supported agent${notFound.length === 1 ? '' : 's'} not found (use --all to list)${end}`;
 }
 
 /** @param {number} n */
@@ -209,8 +272,9 @@ const SEVERITY_TITLES = { high: 'High', warn: 'Warnings', info: 'Info' };
  * Markdown report for pasting into an issue, PR or wiki. GitHub-safe: pipes
  * and newlines in cells are escaped, and the home directory is shown as ~.
  * @param {Awaited<ReturnType<typeof import('./doctor.js').runDoctor>>} report
+ * @param {{ all?: boolean, command?: string }} [options]
  */
-export function renderMarkdown(report) {
+export function renderMarkdown(report, options = {}) {
   const s = report.summary;
   const home = report.home;
   const tilde = (/** @type {string} */ text) => (home ? text.split(home).join(report.scope === 'project' ? '.' : '~') : text);
@@ -220,7 +284,7 @@ export function renderMarkdown(report) {
   const n = (/** @type {number} */ count, /** @type {string} */ noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
   const ctx = s.alwaysOnContext;
   const out = [];
-  out.push(`# AgentHub doctor ${report.version}`, '');
+  out.push(`# AgentHub ${options.command ?? 'doctor'} ${report.version}`, '');
   out.push(
     `**${n(s.agents, 'agent')}** · **${n(s.mcpServers, 'MCP server')}** · **${n(s.skills, 'skill')}** · **${n(s.instructionFiles, 'instruction file')}**`,
     '',
@@ -237,7 +301,7 @@ export function renderMarkdown(report) {
     if (!group.length) continue;
     out.push(`### ${SEVERITY_TITLES[severity]} (${group.length})`, '', '| Code | Agents | Finding | File | Fix |', '| --- | --- | --- | --- | --- |');
     for (const f of group) {
-      out.push(`| ${code(f.code)} | ${cell(f.hosts.join(', '))} | ${cell(f.message)} | ${code(f.path ?? '')} | ${cell(f.fix ?? '')} |`);
+      out.push(`| ${code(f.code)} | ${cell(displayAgents(report, f.hosts))} | ${cell(f.message)} | ${code(f.path ?? '')} | ${cell(f.fix ?? '')} |`);
     }
     out.push('');
   }
@@ -248,8 +312,8 @@ export function renderMarkdown(report) {
     out.push(`No coding agents found under ${code(home)}.`, '');
   } else {
     out.push('| Agent | MCP servers | Skills | Instructions | High | Warn |', '| --- | ---: | ---: | --- | ---: | ---: |');
-    for (const h of found) {
-      const issues = report.findings.filter((f) => f.hosts.includes(h.id));
+    for (const h of agentGroups(found).map(mergeGroup)) {
+      const issues = report.findings.filter((f) => f.hosts.some((id) => h.ids.includes(id)));
       const files = h.instructions.files;
       const instructions = files.length
         ? `${files.length === 1 ? baseName(files[0].path) : `${files.length} files`} ~${formatTokens(h.instructions.estimatedTokens)} tok`
@@ -260,7 +324,7 @@ export function renderMarkdown(report) {
     }
     out.push('');
   }
-  if (report.notFound.length) out.push(`Not found (${report.notFound.length}): ${report.notFound.join(', ')}.`, '');
+  if (report.notFound.length) out.push(notFoundLine(report.notFound, Boolean(options.all), '.'), '');
 
   out.push(
     '## Context cost',

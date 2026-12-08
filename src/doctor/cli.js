@@ -6,10 +6,11 @@ import { runDoctor } from './doctor.js';
 import { colorEnabled, renderMarkdown, renderText } from './render.js';
 import { renderSarif } from './sarif.js';
 
-export const DOCTOR_HELP = `agenthub doctor - see what every coding agent on this machine actually loads
+export const DOCTOR_HELP = `agenthub doctor (alias: agenthub audit) - see what every coding agent on this machine actually loads
 
 Usage:
   agenthub doctor [options]
+  agenthub audit [options]       same command, same options and exit codes
 
 Reads each agent's MCP servers, skills and global instruction files, compares
 them, and flags risky MCP configs. By default, it only reads files.
@@ -21,7 +22,7 @@ Options:
                       sarif (SARIF 2.1.0 for GitHub code scanning)
   --json              Print the full report as JSON
   --host <id>         Only check these agents (repeatable or comma-separated)
-  --all               Include agents that were not found in the report
+  --all               List the agents that were not found (default: a count only)
   --home <dir>        Inspect <dir> as the home directory (fixtures, other users)
   --project <dir>     Audit only the project-level agent configs in <dir> (.mcp.json,
                       .cursor/mcp.json, .vscode/mcp.json, .codex/config.toml, CLAUDE.md,
@@ -112,23 +113,33 @@ export function parseDoctorArgs(argv) {
 export class UsageError extends Error {}
 
 /**
+ * The help text with the name the user typed (doctor or audit).
+ * @param {string} command
+ */
+export function helpFor(command) {
+  return command === 'doctor' ? DOCTOR_HELP : DOCTOR_HELP.replace(/^agenthub doctor \(alias: agenthub audit\)/, 'agenthub audit (alias of agenthub doctor)').replace(/Run 'agenthub doctor/g, `Run 'agenthub ${command}`);
+}
+
+/**
  * @param {string[]} argv
- * @param {{ stdout?: NodeJS.WritableStream & { isTTY?: boolean }, stderr?: NodeJS.WritableStream, env?: NodeJS.ProcessEnv, cwd?: string }} [io]
+ * @param {{ stdout?: NodeJS.WritableStream & { isTTY?: boolean }, stderr?: NodeJS.WritableStream, env?: NodeJS.ProcessEnv, cwd?: string, command?: 'doctor' | 'audit' }} [io]
+ *   `command` is the name the user ran; audit is an alias of doctor and only changes the labels.
  * @returns {Promise<number>}
  */
 export async function main(argv, io = {}) {
   const stdout = io.stdout ?? process.stdout;
   const stderr = io.stderr ?? process.stderr;
   const env = io.env ?? process.env;
+  const command = io.command ?? 'doctor';
   let opts;
   try {
     opts = parseDoctorArgs(argv);
   } catch (error) {
-    stderr.write(`agenthub doctor: ${error instanceof Error ? error.message : String(error)}\nRun 'agenthub doctor --help' for options.\n`);
+    stderr.write(`agenthub ${command}: ${error instanceof Error ? error.message : String(error)}\nRun 'agenthub ${command} --help' for options.\n`);
     return 2;
   }
   if (opts.help) {
-    stdout.write(DOCTOR_HELP);
+    stdout.write(helpFor(command));
     return 0;
   }
   try {
@@ -148,11 +159,11 @@ export async function main(argv, io = {}) {
     });
     if (opts.format === 'json') stdout.write(JSON.stringify(report, null, 2) + '\n');
     else if (opts.format === 'sarif') stdout.write(renderSarif(report, { root: io.cwd ?? process.cwd() }));
-    else if (opts.format === 'markdown') stdout.write(renderMarkdown(report));
-    else stdout.write(renderText(report, { color: colorEnabled(stdout, env, opts.color), verbose: opts.verbose }));
+    else if (opts.format === 'markdown') stdout.write(renderMarkdown(report, { all: opts.all, command }));
+    else stdout.write(renderText(report, { color: colorEnabled(stdout, env, opts.color), verbose: opts.verbose, all: opts.all, command }));
     return opts.strict && report.summary.high > 0 ? 1 : 0;
   } catch (error) {
-    stderr.write(`agenthub doctor: ${error instanceof Error ? error.message : String(error)}\n`);
+    stderr.write(`agenthub ${command}: ${error instanceof Error ? error.message : String(error)}\n`);
     return 2;
   }
 }

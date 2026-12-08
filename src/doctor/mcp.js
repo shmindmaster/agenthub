@@ -181,6 +181,11 @@ export function normalizeServer(name, raw, dialect) {
       secrets.push({ where: `args[${index}]`, kind });
       return '[redacted]';
     }
+    const credential = urlCredential(arg);
+    if (credential) {
+      secrets.push({ where: `args[${index}]`, kind: credential.kind });
+      return credential.masked;
+    }
     return arg;
   });
   if (url) {
@@ -234,7 +239,31 @@ const TOKEN_PATTERNS = /** @type {Array<[string, RegExp]>} */ ([
 /** @param {string} value @returns {string | null} */
 export function tokenKind(value) {
   for (const [kind, pattern] of TOKEN_PATTERNS) if (pattern.test(value)) return kind;
+  const bearer = /\bBearer\s+([A-Za-z0-9._~+/=-]{20,})/.exec(value);
+  if (bearer && !isPlaceholder(bearer[1])) return 'Bearer token';
   return null;
+}
+
+// scheme://user:password@host, for any scheme (postgres, mongodb+srv, redis,
+// amqp, https ...). The user part may be empty; the password may not.
+const URL_CREDENTIAL = /\b([a-z][a-z0-9+.-]*):\/\/([^\s:/?#@'"]*):([^\s/?#@'"]+)@/gi;
+
+/**
+ * A password written into a URL anywhere inside a string. Returns the kind
+ * for the finding and the string with only the password masked, or null for
+ * references (${DB_PASSWORD}) and placeholders (<password>).
+ * @param {string} value
+ * @returns {{ kind: string, masked: string } | null}
+ */
+export function urlCredential(value) {
+  /** @type {string | null} */
+  let scheme = null;
+  const masked = value.replace(URL_CREDENTIAL, (match, found, user, password) => {
+    if (isReference(password) || isPlaceholder(password)) return match;
+    scheme ??= String(found).toLowerCase();
+    return `${found}://${user}:***@`;
+  });
+  return scheme ? { kind: `password in a ${scheme}:// URL`, masked } : null;
 }
 
 /**
@@ -273,7 +302,7 @@ function redactMap(map, label, secrets) {
       out[key] = value;
       continue;
     }
-    const kind = tokenKind(value) ?? (looksLikeLiteralSecret(key, value) ? `literal value for ${key}` : null);
+    const kind = tokenKind(value) ?? urlCredential(value)?.kind ?? (looksLikeLiteralSecret(key, value) ? `literal value for ${key}` : null);
     if (kind) {
       secrets.push({ where: `${label}.${key}`, kind });
       out[key] = '[redacted]';
@@ -305,8 +334,13 @@ function checkUrl(url) {
   try {
     parsed = new URL(url);
   } catch {
-    const kind = tokenKind(url);
+    const kind = tokenKind(url) ?? urlCredential(url)?.kind;
     return kind ? { redacted: '[redacted url]', hits: [{ where: 'url', kind }] } : { redacted: url, hits };
+  }
+  const userKind = parsed.username ? tokenKind(decodeURIComponent(parsed.username)) : null;
+  if (userKind) {
+    hits.push({ where: 'url', kind: userKind });
+    parsed.username = 'redacted';
   }
   if (parsed.password) {
     hits.push({ where: 'url', kind: 'password in URL' });

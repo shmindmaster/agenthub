@@ -24,6 +24,7 @@ Commands:
   doctor               Show every agent's MCP servers, skills and instructions,
                        and what's broken. Read-only, no PowerShell needed.
                        Run 'agenthub doctor --help' for options.
+  audit                Same as doctor.
   mcp                  Serve doctor as a read-only MCP tool over stdio.
 
   These need a clone of the repository and PowerShell 7+:
@@ -94,9 +95,9 @@ async function main() {
     process.stdout.write(`${pkg.version}\n`);
     return;
   }
-  if (argv[0] === "doctor") {
+  if (argv[0] === "doctor" || argv[0] === "audit") {
     const { main: doctor } = await import("../src/doctor/cli.js");
-    process.exitCode = await doctor(argv.slice(1));
+    process.exitCode = await doctor(argv.slice(1), { command: argv[0] });
     return;
   }
   if (argv.length === 1 && argv[0] === "mcp") {

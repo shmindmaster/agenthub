@@ -6,6 +6,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `agenthub audit` is an alias of `agenthub doctor`: same options, output and exit codes. The header reads "AgentHub audit" when invoked that way. The JSON report still says `tool: "agenthub doctor"`.
+- Each host in the JSON report gains `sharesConfigWith`: the other detected agents that read exactly the same MCP config files (for example `cursor` and `cursor-agent`).
+
+### Changed
+
+- `summary.agents` and the headline now count distinct configurations: agents that read the same config file are one agent, shown as one row ("Cursor + Cursor Agent CLI"). `summary.hostsFound` keeps the number of agent ids found, and `hosts` is unchanged. Drift findings count and name them as one agent.
+- The text and markdown reports print a count of the other supported agents that were not found. The list needs `--all`. The JSON `notFound` list is unchanged.
+- Drift fixes are manual edits. They no longer suggest `agenthub sync --apply`, which needs an AgentHub registry. Registry comparison findings (only produced inside an AgentHub checkout) still do.
+- A drift fix lists only the config files of the agents that define the server.
+
+### Fixed
+
+- A password inside a URL (`scheme://user:password@host` for any scheme, such as `postgresql://`, `mongodb+srv://`, `redis://`, `amqp://` or `https://`) is now a high `MCP_INLINE_SECRET` finding wherever it appears: arguments, `env` and header values, and `url`. Only the password is masked (`postgresql://admin:***@db.example.com/prod`) and the fix names the environment variable reference for the agent. Literal `Bearer <token>` strings are caught the same way.
+- The suggested variable name no longer doubles the server name (`GITHUB_PERSONAL_ACCESS_TOKEN` for server `github`, not `GITHUB_GITHUB_PERSONAL_ACCESS_TOKEN`).
+
 ## [0.4.0] - 2026-12-08
 
 ### Added
