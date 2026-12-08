@@ -510,7 +510,7 @@
         "browser-operate",
         "browser-verify"
       ],
-      "contentHash": "0878E2E8197710355175B8ABAB7F831F89B8274DD5140F09208885C2487E2880",
+      "contentHash": "18E9C5BEBD85B9656BFC4B9878CA9A7783273B6D5F9FA69D00B19A018BB6783A",
       "hashBasis": "packages/browser-workflows",
       "status": "active-canonical",
       "hostMappings": [
@@ -629,7 +629,7 @@
       "owner": "handoff",
       "capabilityType": "plugin+skills",
       "canonicalSource": "packages/product",
-      "contentHash": "2D6D51D30E93B5218EB5B1C66A2B5C8C4DDB39B4C6D2C9E653C82DA3CE99F2F0",
+      "contentHash": "4811CC8FB4620AE7C63084EC89519EFDA679B2F36C853DC816BDAB6F6E4F9EDC",
       "hashBasis": "packages/product",
       "status": "active-canonical",
       "notes": "Owns the product skills audit, design, build, verify, demo, engineer, route and user-qa, and the reviewer agent (2.1.2, no hooks). route reads the checkout instructions and docs/architecture/portfolio-routes.md, then picks one existing lane. Product names stay out of this package. design, build and verify (and the reviewer) load references/ui-standard.md, the UI rules (controls, density, layout, hero and 3D checks; the repository design system wins) with scripts/check-ui-rules.mjs as its static check. verify and demo load references/authenticated-acceptance.md, which carries the session, role, denial and data-boundary evidence an authenticated journey needs; the fleet's provider-specific contract stays in docs/runbooks/clerk-auth.md. Also owns the cross-portfolio execution-controls kit (kits/execution-controls: approval-capsule/v1 and receipt/v1 with OpenTelemetry GenAI span mapping; TypeScript and Python reference implementations held to shared vectors) and the demo-harness/v1 contract (kits/demo-harness: demo/harness.json, one-command reset, synthetic-data label, deployed-SHA endpoint, product-owned smoke spec; scripts/demo-stack.mjs windowless runner; scripts/validate-demo-harness.mjs). Products vendor the kit with scripts/vendor-execution-controls.mjs and check drift with --check. Capture code stays in media-studio, whose scaffold reads harness.json read-only.",
@@ -863,7 +863,7 @@
       "notes": "Canonical owner of the closed mobile-development contract, both recognizable loose skills, the source public contract at packages/mobile-development/mobile.ps1, the AgentHub-managed deployed runtime package, and registry/mcps.json#appium-mobile. Guest runtime expectations live in registry/mobile-development.json; product eligibility and identity remain solely in registry/mobile-scope.json.",
       "hostScopeNote": "All active coding hosts map both skills and the fleet-managed catalog. Claude, Codex, Cursor and Grok carry the pinned mobile MCPs in the native plugin, matching registry/mcps.json. No host persists a direct copy in its default MCP configuration.",
       "hostMappingsNote": "The MCP component records native plugin delivery for the four supported hosts. The host manages each enabled plugin connection and its lifetime. Skill and catalog consumers can use the remote Android worker without starting either mobile MCP.",
-      "contentHash": "D1717A7F6605715EDF397B63CF2A68DBB73E1DFC0D3FBC89DC34C916DBDD5156"
+      "contentHash": "EDDA0E123E48135B14074AEF37E4CBAE1A4C5B1BA9027711A0958DF6CBD51431"
     },
     {
       "id": "media-studio",
@@ -876,7 +876,7 @@
         "produce",
         "finish"
       ],
-      "contentHash": "EBD3E25E9A300472FB552DB2DD52C373852A59D4E81055A8993F1F0EC2735945",
+      "contentHash": "378BD6A19F67C8414E033040CF5F839A2CE6704FC4248640ABE75AED68F0BCA1",
       "hashBasis": "packages/media-studio",
       "status": "active-canonical",
       "hostMappings": [
@@ -1011,7 +1011,7 @@
       "managedSkillNames": [
         "audit-agents"
       ],
-      "contentHash": "31D5D2E51F05495436E7379ADDDA505142D2ED3F01DDFDD99E150C84CD3C04B1",
+      "contentHash": "58B8E2EAEF5163FE627F3A0C749F83BA2B885205F9E2954E62ACE47C8F861AEA",
       "hashBasis": "packages/doctor",
       "status": "active-canonical",
       "notes": "Public distribution plugin (CORE-279): the audit-agents skill, which runs the pinned doctor CLI (npx -y @shmindmaster/agenthub@0.4.0 doctor --json). Skill-only since 0.2.0: Anthropic's plugin directory accepts local MCP servers only from Verified organizations, so the MCP mode is offered through the MCP Registry listing instead. Listed in the agenthub Claude, Codex and Cursor catalogs for outside users. Not deployed to the fleet: hostMappings is empty, so sync installs it nowhere.",
@@ -1025,7 +1025,7 @@
       "managedSkillNames": [
         "dispatch"
       ],
-      "contentHash": "8ED3ECC8AA904A4753B8AE5FCAA462BA62805B70A377AB5ACF5C931453FAA4AF",
+      "contentHash": "480B033C5D9DFC15EF2FB373EE0C43894791387FE35DD687A2C728499CC04AAB",
       "hashBasis": "packages/coding-agent-dispatch",
       "status": "active-canonical",
       "hostMappings": [
@@ -1158,7 +1158,7 @@
       "managedSkillNames": [
         "assemblyai"
       ],
-      "contentHash": "D78942EAB18CB1223794D79870488AC6D34C0DD02A29ADF75D5D95902E5E9BDF",
+      "contentHash": "8CF5958AE8A1E47274FC87BA60A67DE00C1A8BCE83368C3FDDACB30056CB207F",
       "hashBasis": "packages/assemblyai",
       "status": "active-canonical",
       "hostMappings": [
@@ -1290,7 +1290,7 @@
         "plan-application",
         "reconcile-credits"
       ],
-      "contentHash": "0F666D6B5402FE2669D8E431227F623A8B65F6CDF87965BCD6DBC4A601DFB481",
+      "contentHash": "F6222858530D6619426D1E6F8920FE638C05860BAE397CE42C5EE760D880BB6E",
       "hashBasis": "packages/funding",
       "status": "active-canonical",
       "hostMappings": [
