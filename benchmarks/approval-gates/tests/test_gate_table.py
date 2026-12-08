@@ -4,10 +4,12 @@ The first two classes need only the standard library and the kit. The last one
 needs the pinned libraries and is skipped without them.
 """
 
+import asyncio
 import importlib.util
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -89,6 +91,34 @@ class Adapters(ReducedTrials):
         for gate in load_gates():
             with self.subTest(gate.key):
                 properties.control(gate)
+
+    def test_asyncio_race_checks_fail_with_a_store_that_is_not_atomic(self):
+        from gate_table.gates import countersign, hitl_handoff
+
+        class SpendTwice(countersign.YieldingStore):
+            async def mark_spent(self, jti, expires_at):
+                fresh = jti not in self._spent
+                await asyncio.sleep(0)  # another caller reads before this one writes
+                self._spent[jti] = expires_at
+                return fresh
+
+        class ClaimTwice(hitl_handoff.YieldingStore):
+            async def claim(self, approval_id, *, expected, new, patch=None):
+                record = self._records.get(approval_id)
+                await asyncio.sleep(0)  # another caller reads before this one writes
+                if record is None or record.status != expected:
+                    return None
+                updated = record.with_status(new)
+                self._records[approval_id] = patch(updated) if patch else updated
+                return self._records[approval_id]
+
+        for module, store, gate in (
+            (countersign, SpendTwice, countersign.CountersignGate),
+            (hitl_handoff, ClaimTwice, hitl_handoff.HitlHandoff),
+        ):
+            with self.subTest(gate.key), mock.patch.object(module, "YieldingStore", store):
+                held, evidence = BY_ID["concurrent_single_use"].check(gate())
+                self.assertFalse(held, evidence)
 
     def test_claims_name_known_properties_and_do_not_overlap(self):
         from gate_table.gates import load_gates

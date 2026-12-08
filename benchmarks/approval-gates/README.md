@@ -90,7 +90,9 @@ idempotency key for decisions. `approve_applies_once` is the control.
 [gate_table/reference.py](gate_table/reference.py) is a small gate built on the
 kit's `decide`, with a switch that breaks it one way at a time. The tests require
 the unbroken gate to hold every row and each broken copy to fail its row. It is a
-test fixture, not a column in the table.
+test fixture, not a column in the table. The two `asyncio` concurrency checks are
+also run with a deliberately non-atomic store inside each library, and must
+report a double run.
 
 ## Limits
 
