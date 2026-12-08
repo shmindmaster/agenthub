@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-08
+
 ### Added
 
 - `--format sarif` prints SARIF 2.1.0: one rule per finding code, `high`/`warn`/`info` mapped to `error`/`warning`/`note`, the fix in each message, and repository-relative locations. Findings without a config file use the fixed location `agenthub-doctor`; nothing absolute or secret is written.
@@ -16,6 +18,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - Every finding now carries a concrete fix naming the file to open and the edit or command to run, and the text report shows it for info findings too. Fixes never include secret values.
+
+### Fixed
+
+- AutoClaw marketplace staging works on Windows when `tar` resolves to GNU tar (Git Bash).
+- The native Devin and Grok CLI tests pass on macOS, where the temporary directory is a symlink.
 
 ## [0.3.0] - 2026-12-08
 
@@ -65,7 +72,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The sync engine and test suite run on macOS and Linux as well as Windows.
 - Published to npm as `@shmindmaster/agenthub`.
 
-[Unreleased]: https://github.com/shmindmaster/agenthub/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/shmindmaster/agenthub/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/shmindmaster/agenthub/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/shmindmaster/agenthub/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/shmindmaster/agenthub/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/shmindmaster/agenthub/releases/tag/v0.1.0
