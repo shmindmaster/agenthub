@@ -297,6 +297,39 @@ for untouched_model in ("qwen3.8-27b-unc-q8", "other-model"):
     assert kept["input"][1]["output"][1]["image_url"] == PROBE_URL
     assert len(kept["input"]) == 2, (untouched_model, kept)
 
+# Parallel calls: tool outputs stay adjacent; the lifted images follow the whole run.
+parallel = normalize_reasoning_payload(
+    {
+        "model": "qwen4-35b-uncensored",
+        "input": [
+            {"type": "function_call", "call_id": "call_a", "name": "look", "arguments": "{}"},
+            {"type": "function_call", "call_id": "call_b", "name": "look", "arguments": "{}"},
+            {"type": "function_call_output", "call_id": "call_a",
+             "output": [{"type": "input_image", "image_url": PROBE_URL}]},
+            {"type": "function_call_output", "call_id": "call_b", "output": "plain text"},
+            {"type": "function_call_output", "call_id": "call_c",
+             "output": [{"type": "input_image", "image_url": PROBE_URL + "?c"}]},
+            {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "next"}]},
+        ],
+    },
+    call_type="responses",
+)
+p_types = [(i.get("type"), i.get("call_id") or i.get("role")) for i in parallel["input"]]
+assert p_types == [
+    ("function_call", "call_a"),
+    ("function_call", "call_b"),
+    ("function_call_output", "call_a"),
+    ("function_call_output", "call_b"),
+    ("function_call_output", "call_c"),
+    ("message", "user"),
+    ("message", "user"),
+], p_types
+lifted_parts = parallel["input"][5]["content"]
+assert [p["type"] for p in lifted_parts] == ["input_text", "input_image", "input_text", "input_image"], lifted_parts
+assert "call_a" in lifted_parts[0]["text"] and "call_c" in lifted_parts[2]["text"], lifted_parts
+assert lifted_parts[3]["image_url"] == PROBE_URL + "?c", lifted_parts
+assert parallel["input"][6]["content"][0]["text"] == "next", parallel
+
 sys.path.insert(0, str(repo / "scripts/daytona-inference"))
 import gpu
 

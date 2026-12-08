@@ -307,8 +307,19 @@ def _lift_tool_result_images(data: dict[str, Any]) -> None:
         return
     rewritten: list[Any] = []
     changed = False
+    # Parallel tool calls return consecutive function_call_output items. A user
+    # turn between them would split the tool results, so lifted images wait
+    # until the run of outputs ends and then go out as one user message.
+    pending: list[dict[str, Any]] = []
+
+    def flush_pending() -> None:
+        if pending:
+            rewritten.append({"type": "message", "role": "user", "content": list(pending)})
+            pending.clear()
+
     for item in items:
         if not isinstance(item, dict) or str(item.get("type") or "") != "function_call_output":
+            flush_pending()
             rewritten.append(item)
             continue
         output = item.get("output")
@@ -334,6 +345,7 @@ def _lift_tool_result_images(data: dict[str, Any]) -> None:
             ):
                 text_parts.append(_kept_text_part(part))
                 continue
+            # Other part types (input_file and the like) stay in the tool output as before.
             text_parts.append(part)
         if removed == 0:
             rewritten.append(item)
@@ -348,13 +360,11 @@ def _lift_tool_result_images(data: dict[str, Any]) -> None:
             continue
         call_id = item.get("call_id")
         call_label = call_id if isinstance(call_id, str) and call_id else "unknown"
-        content: list[dict[str, Any]] = [
-            {"type": "input_text", "text": f"Tool image from call {call_label}."},
-            *images,
-        ]
+        pending.append({"type": "input_text", "text": f"Tool image from call {call_label}."})
+        pending.extend(images)
         for caption in captions:
-            content.append({"type": "input_text", "text": caption})
-        rewritten.append({"type": "message", "role": "user", "content": content})
+            pending.append({"type": "input_text", "text": caption})
+    flush_pending()
     if changed:
         data["input"] = rewritten
 
