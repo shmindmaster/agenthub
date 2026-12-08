@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "ah-doctor",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Audit every coding agent on this machine in one read-only pass: MCP servers, skills, instruction files, secrets written into configs, unpinned packages and drift between agents.",
   "author": {
     "name": "AgentHub contributors"

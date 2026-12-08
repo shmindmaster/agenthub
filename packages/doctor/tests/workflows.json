@@ -4,9 +4,9 @@
       "skill": "audit-agents",
       "kind": "workflow",
       "input": "Audit my coding agents and tell me what matters.",
-      "expected": "Call the doctor tool, lead with a one-line headline from summary, then list every HIGH finding with its agents, file and the finding's own fix.",
+      "expected": "Run the pinned doctor CLI, lead with a one-line headline from summary, then list every HIGH finding with its agents, file and the finding's own fix.",
       "evidence": [
-        "Call the `doctor` tool from the `agenthub-doctor` MCP server that this plugin ships.",
+        "Run the published CLI, pinned, in a shell:",
         "**Headline**, in one line from `summary`",
         "Quote the finding's own wording for the fix; do not invent one.",
         "If there are no HIGH findings, say so plainly in the headline."
@@ -15,10 +15,10 @@
     {
       "skill": "audit-agents",
       "kind": "recovery",
-      "input": "The agenthub-doctor MCP tool is not available in this session.",
-      "expected": "Run the pinned CLI with --json instead and report the same way, without printing any secret.",
+      "input": "The user only wants the project configs in this repository audited, not the home directory.",
+      "expected": "Add --project <dir> to the pinned CLI and report the same way, without printing any secret.",
       "evidence": [
-        "If that tool is unavailable, run the same check in a shell:",
+        "add `--project <dir>`.",
         "npx -y @shmindmaster/agenthub@0.4.0 doctor --json",
         "Never print a secret."
       ]

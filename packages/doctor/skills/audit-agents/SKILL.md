@@ -2,7 +2,7 @@
 name: audit-agents
 description: Audits every coding agent on this machine and reports the headline plus each HIGH finding with its fix. Use when asked to audit or check my agents, find secrets in agent configs, or see which MCP servers and skills each agent loads.
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 # Audit my agents
@@ -11,14 +11,15 @@ AgentHub doctor reads the config files of the coding agents on this machine (Cla
 
 ## Run it
 
-1. Call the `doctor` tool from the `agenthub-doctor` MCP server that this plugin ships. Pass `{"hosts": ["claude", "codex"]}` only when the user names specific agents. Pass `{"all": true}` only when they ask which agents were not found.
-2. If that tool is unavailable, run the same check in a shell:
+Run the published CLI, pinned, in a shell:
 
-   ```sh
-   npx -y @shmindmaster/agenthub@0.4.0 doctor --json
-   ```
+```sh
+npx -y @shmindmaster/agenthub@0.4.0 doctor --json
+```
 
-   To audit one repository's project-level configs (`.mcp.json`, `AGENTS.md`, `.cursor/rules` and similar) instead of the home directory, add `--project <dir>`.
+- Add `--host claude,codex` only when the user names specific agents, and `--all` only when they ask which agents were not found.
+- To audit one repository's project-level configs (`.mcp.json`, `AGENTS.md`, `.cursor/rules` and similar) instead of the home directory, add `--project <dir>`.
+- If the session already has the AgentHub MCP server configured (`npx -y @shmindmaster/agenthub mcp`), you can call its `doctor` tool instead. It returns the same report.
 
 ## Report it
 
