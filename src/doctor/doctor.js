@@ -92,6 +92,7 @@ export async function runDoctor(options = {}) {
   const order = { high: 0, warn: 1, info: 2 };
   findings.sort((a, b) => order[a.severity] - order[b.severity] || a.code.localeCompare(b.code) || a.subject.localeCompare(b.subject));
 
+  const alwaysOn = measureAlwaysOn(detected);
   const servers = new Set(detected.flatMap((h) => h.mcp.servers.map((s) => `${s.source}::${s.name}`)));
   return {
     schemaVersion: REPORT_SCHEMA_VERSION,
@@ -118,6 +119,49 @@ export async function runDoctor(options = {}) {
       high: findings.filter((f) => f.severity === 'high').length,
       warn: findings.filter((f) => f.severity === 'warn').length,
       info: findings.filter((f) => f.severity === 'info').length,
+      agents: detected.length,
+      instructionFiles: alwaysOn.instructionFiles,
+      alwaysOnContext: alwaysOn.context,
+    },
+  };
+}
+
+/** Prefixes "a" or "an" by the first letter's sound ("an Anthropic key", "a password").
+ * @param {string} phrase */
+export function withArticle(phrase) {
+  return `${/^[aeiox]/i.test(phrase) ? 'an' : 'a'} ${phrase}`;
+}
+
+export const BYTES_PER_TOKEN = 4;
+
+/**
+ * Always-on context a user pays for in every session, from files only:
+ * instruction files in full plus each skill's frontmatter name and description
+ * (hosts load descriptions up front, not skill bodies). MCP tool schemas are
+ * not measured because doctor never starts servers. Shared files count once.
+ * @param {HostReport[]} detected
+ */
+function measureAlwaysOn(detected) {
+  /** @type {Map<string, number>} */
+  const instructions = new Map();
+  /** @type {Map<string, number>} */
+  const skills = new Map();
+  for (const host of detected) {
+    for (const file of host.instructions.files) instructions.set(file.path, file.bytes);
+    for (const skill of host.skills.items) skills.set(skill.dir, skill.descriptionBytes);
+  }
+  const sum = (/** @type {Map<string, number>} */ m) => [...m.values()].reduce((n, b) => n + b, 0);
+  const instructionBytes = sum(instructions);
+  const skillDescriptionBytes = sum(skills);
+  return {
+    instructionFiles: instructions.size,
+    context: {
+      instructionBytes,
+      skillDescriptionBytes,
+      bytesPerToken: BYTES_PER_TOKEN,
+      estimatedTokens: Math.round((instructionBytes + skillDescriptionBytes) / BYTES_PER_TOKEN),
+      estimate: true,
+      method: 'instruction file bytes + skill name/description bytes, at ~4 bytes per token; MCP tool schemas not measured',
     },
   };
 }
@@ -270,7 +314,7 @@ function inspectHost(host, ctx, env, findings, detectOnPath) {
     },
     skills: {
       dirs: listed.map((l) => ({ path: l.dir, exists: l.exists, count: l.skills.length })),
-      items: items.map((s) => ({ name: s.name, source: s.source, valid: s.declaredName !== null && s.hasDescription })),
+      items: items.map((s) => ({ name: s.name, source: s.source, dir: s.dir, descriptionBytes: s.descriptionBytes, valid: s.declaredName !== null && s.hasDescription })),
     },
     instructions: {
       ownedBy: host.instructionsOwnedBy,
@@ -303,7 +347,7 @@ function checkServer(host, server, ctx, env, findings) {
     add(
       'high',
       'MCP_INLINE_SECRET',
-      `MCP server '${subject}' has a ${hit.kind} written into ${hit.where}. Anything that reads, backs up or syncs this file can copy it.`,
+      `MCP server '${subject}' has ${withArticle(hit.kind)} written into ${hit.where}. Anything that reads, backs up or syncs this file can copy it.`,
       'Move it to an environment variable or the OS keychain and reference it, then rotate the exposed value.',
     );
   }

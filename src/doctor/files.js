@@ -15,6 +15,7 @@ export const MANAGED_MARKER = '<!-- agenthub:managed -->';
  * @property {string} dir
  * @property {string} source      The skills directory it was found in.
  * @property {string} hash        Hash of SKILL.md with line endings normalised.
+ * @property {number} descriptionBytes  UTF-8 bytes of the frontmatter name and description, the part hosts load up front.
  */
 
 /**
@@ -51,6 +52,9 @@ export function listSkills(dir) {
       dir: skillDir,
       source: dir,
       hash: hashText(text),
+      descriptionBytes:
+        Buffer.byteLength(typeof fm.name === 'string' ? fm.name : '', 'utf8') +
+        Buffer.byteLength(typeof fm.description === 'string' ? fm.description : '', 'utf8'),
     });
   }
   return { exists: true, skills };

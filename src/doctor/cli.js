@@ -12,6 +12,8 @@ Usage:
 
 Reads each agent's MCP servers, skills and global instruction files, compares
 them, and flags risky MCP configs. By default, it only reads files.
+Always-on context is an estimate: instruction file bytes plus skill name and
+description bytes, at ~4 bytes per token (MCP tool schemas are not measured).
 
 Options:
   --json              Print the full report as JSON

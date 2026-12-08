@@ -8,7 +8,7 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { bindPath, buildHostCatalog, createPathContext } from '../../src/doctor/hosts.js';
 import { isReference, normalizeServer, readMcpSource, unpinnedPackage } from '../../src/doctor/mcp.js';
-import { probeOne, runDoctor } from '../../src/doctor/doctor.js';
+import { probeOne, runDoctor, withArticle } from '../../src/doctor/doctor.js';
 import { renderText } from '../../src/doctor/render.js';
 import { fake, makeHome, platform, roamingRoot, snapshot } from './fixtures.mjs';
 
@@ -582,6 +582,63 @@ test('CLI prints a table and summary, JSON on --json, and honours --strict and b
   assert.equal(bad.status, 2);
   assert.match(bad.stderr, /unknown option '--bogus'/);
   assert.match(runCli(['--help'], h).stdout, /--probe-remote/);
+});
+
+test('summary: headline counts, always-on estimate and JSON key', async () => {
+  const h = newHome();
+  h.command('node');
+  h.write('.claude/CLAUDE.md', `# Claude\n\n${'x'.repeat(1000)}\n`);
+  h.write('.codex/AGENTS.md', '# Codex\n\nhi\n');
+  h.skill('.claude/skills', 'alpha', { name: 'alpha', description: 'Use when testing alpha.' });
+  h.skill('.claude/skills', 'beta', { name: 'beta', description: 'Use when testing beta.' });
+  h.write('.claude.json', { mcpServers: { leaky: { command: 'node', env: { GITHUB_TOKEN: fake.github } } } });
+  const report = await runDoctor({ home: h.home, env: h.env(), registry: false });
+  const s = report.summary;
+  const detected = report.hosts.filter((x) => x.detected);
+  const files = new Map(detected.flatMap((x) => x.instructions.files).map((f) => [f.path, f.bytes]));
+  const instructionBytes = [...files.values()].reduce((n, b) => n + b, 0);
+  const skillBytes = Buffer.byteLength('alpha' + 'Use when testing alpha.' + 'beta' + 'Use when testing beta.');
+  assert.equal(s.agents, detected.length);
+  assert.equal(s.agents, s.hostsFound);
+  assert.equal(s.instructionFiles, files.size);
+  assert.ok(files.size >= 2);
+  assert.equal(s.skills, 2);
+  assert.equal(s.mcpServers, 1);
+  assert.equal(s.high, 1);
+  assert.equal(s.alwaysOnContext.instructionBytes, instructionBytes);
+  assert.equal(s.alwaysOnContext.skillDescriptionBytes, skillBytes);
+  assert.equal(s.alwaysOnContext.bytesPerToken, 4);
+  assert.equal(s.alwaysOnContext.estimate, true);
+  assert.equal(s.alwaysOnContext.estimatedTokens, Math.round((instructionBytes + skillBytes) / 4));
+  assert.ok(!JSON.stringify(s).includes(fake.github));
+  for (const key of ['hostsChecked', 'hostsFound', 'mcpServers', 'skills', 'high', 'warn', 'info']) assert.equal(typeof s[key], 'number');
+
+  const [line1, line2] = renderText(report, { color: false }).split('\n');
+  assert.equal(line1, `AgentHub doctor: ${s.agents} agents · 1 MCP server · 2 skills · ${s.instructionFiles} instruction files`);
+  assert.match(line2, /^Findings: 1 high · \d+ warn · \d+ info {6}Always-on context: ~[\d,]+ tokens \(estimate\)$/);
+
+  const out = runCli(['--home', h.home, '--json'], h);
+  assert.equal(JSON.parse(out.stdout).summary.alwaysOnContext.estimatedTokens, s.alwaysOnContext.estimatedTokens);
+  assert.equal(runCli(['--home', h.home, '--strict'], h).status, 1);
+});
+
+test('generated finding text picks a/an correctly and the footer does not repeat the headline', async () => {
+  assert.equal(withArticle('Anthropic/OpenAI-style API key'), 'an Anthropic/OpenAI-style API key');
+  assert.equal(withArticle('AWS access key'), 'an AWS access key');
+  assert.equal(withArticle('xAI/Groq/Perplexity key'), 'an xAI/Groq/Perplexity key');
+  assert.equal(withArticle('GitHub token'), 'a GitHub token');
+  assert.equal(withArticle('password in URL'), 'a password in URL');
+  assert.equal(withArticle('literal value for TOKEN'), 'a literal value for TOKEN');
+  const h = newHome();
+  h.command('node');
+  h.write('.claude.json', { mcpServers: { leaky: { command: 'node', env: { OPENAI_API_KEY: fake.openai } } } });
+  const report = await runDoctor({ home: h.home, env: h.env(), registry: false });
+  const messages = report.findings.map((f) => f.message).join(' ');
+  assert.match(messages, /has an Anthropic\/OpenAI-style API key written/);
+  assert.doesNotMatch(messages, /has a [aeiou]/i);
+  const text = renderText(report, { color: false });
+  assert.doesNotMatch(text, /Summary:|server entries/);
+  assert.match(text, /Nothing was written\./);
 });
 
 test('CLI colours output when forced', () => {

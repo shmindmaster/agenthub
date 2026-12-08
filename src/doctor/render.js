@@ -40,6 +40,8 @@ export function renderText(report, options = {}) {
   const tilde = (/** @type {string} */ p) =>
     p && report.home && p.toLowerCase().startsWith(report.home.toLowerCase()) ? '~' + p.slice(report.home.length) : p;
   const lines = [];
+  lines.push(...headline(report, c));
+  lines.push('');
 
   const network = {
     none: 'no network',
@@ -152,16 +154,10 @@ export function renderText(report, options = {}) {
   }
   if (report.findings.length || report.probes?.length || nativeInventory) lines.push('');
 
-  const s = report.summary;
-  const inventoryType = nativeInventory ? ' from files' : '';
-  const writeStatus = nativeInventory ? 'Doctor did not write any files.' : 'Nothing was written.';
-  const counts = [
-    s.high ? c.red(`${s.high} high`) : `${s.high} high`,
-    s.warn ? c.yellow(`${s.warn} warn`) : `${s.warn} warn`,
-    `${s.info} info`,
-  ].join(', ');
   lines.push(
-    `${c.bold('Summary:')} ${s.hostsFound} of ${s.hostsChecked} agents found, ${s.mcpServers} MCP server entries, ${s.skills} skills${inventoryType}. ${counts}. ${writeStatus}`,
+    nativeInventory
+      ? c.dim('Counts come from files. Doctor did not write any files.')
+      : c.dim('Nothing was written.'),
   );
   return lines.join('\n') + '\n';
 
@@ -173,6 +169,22 @@ export function renderText(report, options = {}) {
     if (files.length === 1) return `${baseName(files[0].path)} ~${tokens} tok`;
     return `${files.length} files ~${tokens} tok`;
   }
+}
+
+/**
+ * Two shareable lines that open the report.
+ * @param {Awaited<ReturnType<typeof import('./doctor.js').runDoctor>>} report
+ * @param {ReturnType<typeof palette>} c
+ */
+function headline(report, c) {
+  const s = report.summary;
+  const n = (/** @type {number} */ count, /** @type {string} */ noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
+  const tokens = s.alwaysOnContext.estimatedTokens;
+  const approx = tokens >= 1000 ? Math.round(tokens / 100) * 100 : tokens;
+  return [
+    `${c.bold('AgentHub doctor:')} ${n(s.agents, 'agent')} · ${n(s.mcpServers, 'MCP server')} · ${n(s.skills, 'skill')} · ${n(s.instructionFiles, 'instruction file')}`,
+    `Findings: ${s.high} high · ${s.warn} warn · ${s.info} info      Always-on context: ~${approx.toLocaleString('en-US')} tokens (estimate)`,
+  ];
 }
 
 /** @param {number} n */
