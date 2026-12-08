@@ -4,7 +4,7 @@
 // so a hang fails the test instead of stalling it.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { after, test } from 'node:test';
@@ -96,7 +96,7 @@ test('doctor runs from the npm package with no PowerShell on PATH', () => {
 
 test('native Devin inventory refuses a fixture home and reports an absent CLI explicitly', () => {
   const root = packageShapedCopy();
-  const home = mkdtempSync(join(tmpdir(), 'agenthub-native-home-'));
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'agenthub-native-home-'))); // macOS: /var -> /private/var, and the stubs compare $PWD with $HOME
   dirs.push(home);
   const env = { ...emptyPath(), HOME: home, USERPROFILE: home };
   const r = runCli(root, ['doctor', '--native', '--host', 'devin', '--json'], env);
@@ -109,7 +109,7 @@ test('native Devin inventory refuses a fixture home and reports an absent CLI ex
 
 test('native Devin discovery is opt-in and returns only inventory fields', { skip: process.platform === 'win32' && 'needs an executable POSIX CLI stub' }, () => {
   const root = packageShapedCopy();
-  const home = mkdtempSync(join(tmpdir(), 'agenthub-native-home-'));
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'agenthub-native-home-'))); // macOS: /var -> /private/var, and the stubs compare $PWD with $HOME
   dirs.push(home);
   const env = { ...emptyPath(), HOME: home, USERPROFILE: home };
   const cli = join(env.PATH, 'devin');
@@ -159,7 +159,7 @@ esac
 
 test('Grok MCP health refuses a fixture home and reports an absent CLI explicitly', () => {
   const root = packageShapedCopy();
-  const home = mkdtempSync(join(tmpdir(), 'agenthub-native-home-'));
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'agenthub-native-home-'))); // macOS: /var -> /private/var, and the stubs compare $PWD with $HOME
   dirs.push(home);
   const env = { ...emptyPath(), HOME: home, USERPROFILE: home };
   const args = ['doctor', '--native-health', '--host', 'grok', '--json'];
@@ -173,7 +173,7 @@ test('Grok MCP health refuses a fixture home and reports an absent CLI explicitl
 
 test('Grok native MCP health handles exit 1, preserves outcomes, and drops raw diagnostics', { skip: process.platform === 'win32' && 'needs an executable POSIX CLI stub' }, () => {
   const root = packageShapedCopy();
-  const home = mkdtempSync(join(tmpdir(), 'agenthub-native-home-'));
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'agenthub-native-home-'))); // macOS: /var -> /private/var, and the stubs compare $PWD with $HOME
   dirs.push(home);
   const env = { ...emptyPath(), HOME: home, USERPROFILE: home };
   const cli = join(env.PATH, 'grok');

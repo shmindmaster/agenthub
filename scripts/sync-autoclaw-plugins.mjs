@@ -59,7 +59,8 @@ function stageMarketplace(market) {
     const contents = join(temporary, 'marketplace');
     mkdirSync(contents);
     run('git', ['archive', '--format=tar', `--output=${archive}`, 'HEAD', '--', ...sourcePaths], market.root);
-    run('tar', ['-xf', archive, '-C', contents], temporary);
+    // Relative paths: GNU tar (Git Bash) reads 'C:\...' as a remote host; bsdtar accepts both.
+    run('tar', ['-xf', basename(archive), '-C', basename(contents)], temporary);
     rmSync(archive);
     renameSync(temporary, target);
   } finally {
