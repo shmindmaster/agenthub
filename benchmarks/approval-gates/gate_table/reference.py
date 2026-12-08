@@ -59,14 +59,16 @@ class ReferenceGate(Gate):
     def setup(self, *, short_ttl: bool = False) -> Context:
         now = datetime.now(timezone.utc)
         proposal = create_proposal(
-            proposal_id="p-1",
-            tenant_id="tenant-a",
-            subject={"type": "invoice", "id": ACTION["invoice"], "revision": "1"},
-            action="invoice.pay",
-            payload=dict(ACTION),
-            proposed_by={"type": "user", "id": "agent-user"},
-            created_at=_stamp(now),
-            expires_at=_stamp(now + timedelta(minutes=5)),
+            {
+                "capsuleId": "capsule-1",
+                "tenantId": "tenant-a",
+                "subject": {"type": "invoice", "id": ACTION["invoice"], "revision": "1"},
+                "action": "invoice.pay",
+                "payload": dict(ACTION),
+                "proposedBy": {"kind": "user", "id": "agent-user"},
+                "createdAt": _stamp(now),
+                "expiresAt": _stamp(now + timedelta(minutes=5)),
+            }
         )
         return Context(
             proposal=proposal,
@@ -90,7 +92,7 @@ class ReferenceGate(Gate):
         result = decide(
             proposal=ctx.proposal,
             request={
-                "proposalId": ctx.proposal["id"],
+                "capsuleId": ctx.proposal["capsuleId"],
                 "proposalHash": proposal_hash,
                 "decision": decision,
                 "idempotencyKey": f"{actor}-{decision}-{len(ctx.decisions)}",
