@@ -1,5 +1,13 @@
 # E2B CI and Kubernetes checks
 
+## Private repositories: ephemeral self-hosted runners
+
+Private repositories run their Linux jobs with `runs-on: [self-hosted, e2b]`. A GitHub App webhook for `workflow_job` reaches a dispatcher, which registers a repository-scoped just-in-time runner and starts it in a disposable E2B sandbox built from a runner template. The runner takes one job, and the dispatcher kills the sandbox when that job completes. A periodic sweep and a hard sandbox lifetime cover lost webhooks and cancelled jobs. The job itself runs in E2B, so no GitHub-hosted minutes are used. The dispatcher, template and operating notes live in the private overlay (`packages/e2b-gha-runners`). Install the App only on private repositories; the dispatcher also refuses jobs from public ones.
+
+`e2b-reusable.yml` below keeps a controller job on a GitHub-hosted runner. It suits public repositories, whose hosted minutes are free; private repositories should use the self-hosted runners instead. Public repositories never use the self-hosted runners, so fork pull requests cannot reach them.
+
+## Reusable workflow
+
 `e2b-reusable.yml` runs a caller's committed checkout in a disposable E2B Linux sandbox. The controller is checked out separately at a reviewed AgentHub commit. It transfers a source archive by default, runs the requested command in the sandbox, propagates its exit status, and terminates the sandbox. Set `git_history: true` for jobs that need a Git worktree or history, including AgentHub registry validation. That mode fetches history and transfers a Git bundle. The E2B key is available to the controller and is not passed to the sandbox. Call the workflow from a trusted, pinned AgentHub revision. Fork pull requests cannot access the caller's repository secrets.
 
 A caller must provide its authorized E2B workspace credential through its existing CI secret provider as `E2B_API_KEY`. The workflow requires that secret and cannot silently report success without it. A Linux job can use it as follows, replacing `PINNED_COMMIT` with the reviewed commit containing the workflow:

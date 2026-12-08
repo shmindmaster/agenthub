@@ -1,0 +1,26 @@
+name: Bug report
+description: Report a reproducible problem with AgentHub.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Do not include credentials, real configuration files, customer data, or private paths. Report vulnerabilities using SECURITY.md.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the command and a minimal synthetic example.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: AgentHub version, operating system, Node and host
+    validations:
+      required: true
