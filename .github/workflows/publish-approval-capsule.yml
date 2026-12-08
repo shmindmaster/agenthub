@@ -1,0 +1,58 @@
+name: Publish approval-capsule to PyPI
+
+# Pushing an approval-capsule-v<version> tag builds the Python package from
+# packages/product/kits/execution-controls and publishes it through PyPI trusted
+# publishing (GitHub Actions OIDC, no stored token). The PyPI project needs this
+# repository, this workflow file and the environment "pypi" as its publisher.
+
+on:
+  push:
+    tags: ['approval-capsule-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: packages/product/kits/execution-controls
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Tag matches the package version
+        run: grep -qx "version = \"${GITHUB_REF_NAME#approval-capsule-v}\"" python/pyproject.toml
+      - name: Tests and the payload-swap demo
+        run: |
+          python -m unittest discover -s python/tests
+          python examples/payload_swap.py
+      - name: Build
+        run: |
+          python -m pip install --disable-pip-version-check build twine
+          python -m build --outdir "$RUNNER_TEMP/dist" python
+          python -m twine check --strict "$RUNNER_TEMP"/dist/*
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: ${{ runner.temp }}/dist/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
