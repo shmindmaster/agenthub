@@ -1,0 +1,57 @@
+AgentHub doctor: 8 agents · 25 MCP servers · 37 skills · 6 instruction files
+Findings: 4 high · 3 warn · 35 info      Always-on context: ~4,100 tokens (estimate)
+
+AgentHub doctor 0.2.0 · read-only · no network
+Home: /home/demo   Registry: none, comparing agents with each other
+
+AGENT               MCP  SKILLS  INSTRUCTIONS         ISSUES
+Claude Code           6      37  CLAUDE.md ~1.4k tok  2 high · 2 warn
+OpenAI Codex          4      34  AGENTS.md ~796 tok   1 high · 2 warn
+OpenCode              4      34  AGENTS.md ~467 tok   2 warn
+OpenCode Desktop      4       0  AGENTS.md ~467 tok   ok
+GitHub Copilot CLI    3      34  via vscode-insiders  ok
+Google Antigravity    3      34  GEMINI.md ~214 tok   1 high · 1 warn
+Cursor                5      34  2 files ~408 tok     3 warn
+Cursor Agent CLI      5      34  -                    1 warn
+Not found (21): zcode, autoclaw, grokbot, manus, antigravity-desktop, antigravity-ide, grok, cline, amp, devin, factory, vscode-insiders, kilo, windsurf, mimo-desktop, coderabbit, mimo-code, qwen, warp, claude-desktop, vscode
+
+HIGH  MCP server 'evals-runner' has an Anthropic/OpenAI-style API key written into env.ANTHROPIC_API_KEY. Anything that reads, backs up or syncs this file can copy it.
+      agents: claude · ~/.claude.json
+      fix: Move it to an environment variable or the OS keychain and reference it, then rotate the exposed value.
+HIGH  MCP server 'github' has a GitHub token written into env.GITHUB_PERSONAL_ACCESS_TOKEN. Anything that reads, backs up or syncs this file can copy it.
+      agents: claude · ~/.claude.json
+      fix: Move it to an environment variable or the OS keychain and reference it, then rotate the exposed value.
+HIGH  MCP server 'slack' has a Slack token written into env.SLACK_BOT_TOKEN. Anything that reads, backs up or syncs this file can copy it.
+      agents: codex · ~/.codex/config.toml
+      fix: Move it to an environment variable or the OS keychain and reference it, then rotate the exposed value.
+HIGH  MCP server 'internal-docs' talks to a remote host over plain http://, so requests and any credentials travel unencrypted.
+      agents: antigravity · ~/.gemini/config/mcp_config.json
+      fix: Use the https:// endpoint.
+WARN  MCP server 'filesystem' is configured differently across agents: claude, codex, opencode, antigravity -> stdio:npx -y @modelcontextprotocol/server-filesystem ~/code; cursor -> stdio:npx -y @modelcontextprotocol/server-filesystem ~/projects.
+      agents: claude, codex, opencode, antigravity, cursor
+      fix: Pick one definition and use it everywhere (AgentHub sync can write it to every host).
+WARN  MCP server 'github' is configured differently across agents: claude -> stdio:npx -y @modelcontextprotocol/server-github; codex -> stdio:docker run -i --rm -e GITHUB_PERSONAL_ACCESS_TOKEN ghcr.io/github/github-mcp-server; opencode -> http:https://api.githubcopilot.com/mcp; cursor -> stdio:npx -y @modelcontextprotocol/server-github@2025.4.8.
+      agents: claude, codex, opencode, cursor
+      fix: Pick one definition and use it everywhere (AgentHub sync can write it to every host).
+WARN  MCP server 'figma' will not start: '~/.local/bin/figma-mcp' is not on PATH or does not exist.
+      agents: cursor, cursor-agent · ~/.cursor/mcp.json
+      fix: Install it, or use the full path to the command.
+INFO  Global instruction files exist in 5 agents with 5 different bodies: claude | codex | opencode | antigravity | cursor.
+      agents: claude, codex, opencode, antigravity, cursor
+INFO  MCP server 'aws-docs' is set up in 1 of 8 agents; missing from claude, codex, opencode, opencode-desktop, antigravity, cursor, cursor-agent.
+      agents: claude, codex, opencode, opencode-desktop, antigravity, cursor, cursor-agent
+INFO  MCP server 'context7' is set up in 5 of 8 agents; missing from codex, copilot, antigravity.
+      agents: codex, copilot, antigravity
+INFO  MCP server 'evals-runner' is set up in 1 of 8 agents; missing from codex, opencode, opencode-desktop, copilot, antigravity, cursor, cursor-agent.
+      agents: codex, opencode, opencode-desktop, copilot, antigravity, cursor, cursor-agent
+INFO  MCP server 'fetch' is set up in 1 of 8 agents; missing from claude, opencode, opencode-desktop, copilot, antigravity, cursor, cursor-agent.
+      agents: claude, opencode, opencode-desktop, copilot, antigravity, cursor, cursor-agent
+INFO  MCP server 'figma' is set up in 2 of 8 agents; missing from claude, codex, opencode, opencode-desktop, copilot, antigravity.
+      agents: claude, codex, opencode, opencode-desktop, copilot, antigravity
+INFO  MCP server 'filesystem' is set up in 7 of 8 agents; missing from copilot.
+      agents: copilot
+INFO  MCP server 'github' is set up in 6 of 8 agents; missing from copilot, antigravity.
+      agents: copilot, antigravity
+      …and 27 more info finding(s); run with --verbose to list them.
+
+Nothing was written.
