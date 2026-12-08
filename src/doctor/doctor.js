@@ -533,7 +533,7 @@ function loadRegistry(options) {
  * deploys to each host. `agenthub sync` (PowerShell) remains the full audit:
  * it also accounts for gateways, overlays and per-host overrides.
  * @param {HostReport[]} hosts
- * @param {{ mcps: any, activeHosts: Set<string> }} registry
+ * @param {{ root: string, mcps: any, activeHosts: Set<string> }} registry
  * @param {Finding[]} findings
  */
 function compareWithRegistry(hosts, registry, findings) {
