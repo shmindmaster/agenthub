@@ -36,7 +36,7 @@ above 90,000 tokens (2.5 characters per token) is refused before every attempt, 
 
 The key is read by NAME from ANTHROPIC_API_KEY (or --key-env) and passed explicitly in the request header. It is
 never printed or stored. ANTHROPIC_ADMIN_KEY only reports cost and is refused here, as is any name containing ADMIN, anything that is not a
-variable name (never echoed back) and, at --run, an Admin key value; ANTHROPIC_API_KEY_ABACARE_HIPAA (ABACare's key) is refused too, and there is no fallback to it. Direct HTTPS to the Messages API with the standard library; no SDK and no CLI.
+variable name (never echoed back) and, at --run, an Admin key value; any name containing HIPAA (a key reserved for protected health data) is refused too, and there is no fallback to one. Direct HTTPS to the Messages API with the standard library; no SDK and no CLI.
 """
 from __future__ import annotations
 
@@ -64,7 +64,6 @@ DEFAULT_MODEL = "claude-haiku-5-5"
 DEFAULT_KEY_ENV = "ANTHROPIC_API_KEY"
 REFUSED_KEY_ENVS = {
     "ANTHROPIC_ADMIN_KEY": "the Admin key only reports what a run cost and never generates",
-    "ANTHROPIC_API_KEY_ABACARE_HIPAA": "it is the ABACare HIPAA key; this lane uses the non-HIPAA key",
 }
 KEY_ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 ADMIN_KEY_PREFIX = "sk" + "-ant-admin"   # an Admin key's value; such a key reports cost and never generates
@@ -403,6 +402,8 @@ def check_key_name(name):
     canonical_name = name.upper()
     if canonical_name in REFUSED_KEY_ENVS:
         raise SpecsError(f"--key-env {canonical_name} is refused: {REFUSED_KEY_ENVS[canonical_name]}. Use {DEFAULT_KEY_ENV}.")
+    if "HIPAA" in canonical_name:
+        raise SpecsError(f"--key-env is refused: a name containing HIPAA points at a key reserved for protected health data. Use {DEFAULT_KEY_ENV}.")
     if "ADMIN" in canonical_name:
         raise SpecsError(f"--key-env is refused: a name containing ADMIN points at an Admin key, which only reports cost. Use {DEFAULT_KEY_ENV}.")
 

@@ -58,7 +58,7 @@ text (cursor-agent flags verified 2026-11-25, the rest on 2026-11-11).
 
 - Cursor Agent, Amp, OpenCode: account login; confirm with the host's own status command before the first dispatch.
 - Gemini CLI is retired (2026-11-10) and has no dispatch contract. Dispatch Google work to Antigravity.
-- Copilot: runs on the `sh-pendoah` GitHub account; the dispatcher reads that token from gh's keyring into the child environment only.
+- Copilot: runs on the GitHub account named by `ghUser` in `privacy/copilot-account.json` of the private overlay (`AGENTHUB_OVERLAY`); the dispatcher reads that token from gh's keyring into the child environment only, and refuses when no account is configured.
 - Codex reads the task from stdin (`exec --skip-git-repo-check -`) and does not initialize Git. Antigravity gets `--print=<prompt>` after its permissions flag.
 - Long, quoted or multiline argument prompts go through a temporary UTF-8 file; the file is removed on completion. OpenCode attaches pointer files with `--file` rather than asking the agent to read outside the checkout, preserving its strict read/glob allowlist.
 - Claude's current account eligibility comes from `dispatchPolicy`, not this

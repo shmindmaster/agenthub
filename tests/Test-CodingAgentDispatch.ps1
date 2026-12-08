@@ -32,9 +32,10 @@ function PassNote([string]$HostName, [string]$ModelId) {
     return ('note: {0} model ''{1}'' is not in the smoke-verified list; passing it through' -f [regex]::Escape($HostName), [regex]::Escape($ModelId))
 }
 $oldRoot = $env:AGENTHUB_ROOT; $oldLocal = $env:LOCALAPPDATA
+$oldOverlay = $env:AGENTHUB_OVERLAY; $oldPath = $env:PATH
 $oldWindowsHome = $env:USERPROFILE; $oldPosixHome = $env:HOME
 $oldApiKeyVars = @{}
-foreach ($name in @('ANTHROPIC_API_KEY','ANTHROPIC_API_KEY_ABACARE_HIPAA','ANTHROPIC_BASE_URL','DEVIN_API_KEY','DEVIN_CLOUD_API_KEY','GOOGLE_API_KEY','GEMINI_API_KEY','GOOGLE_GENERATIVE_AI_API_KEY','DASHSCOPE_API_KEY','MODELSCOPE_API_KEY','QWEN_API_KEY','OPENAI_API_KEY','OPENAI_BASE_URL','OPENAI_MODEL','OPENCODE_GO_API_KEY','OPENCODE_API_KEY','WARP_API_KEY','MIMO_API_KEY','GH_TOKEN','GITHUB_TOKEN')) {
+foreach ($name in @('ANTHROPIC_API_KEY','ANTHROPIC_API_KEY_SYNTHETIC_HIPAA','ANTHROPIC_API_KEY_SYNTHETIC_OTHER','ANTHROPIC_BASE_URL','DEVIN_API_KEY','DEVIN_CLOUD_API_KEY','GOOGLE_API_KEY','GEMINI_API_KEY','GOOGLE_GENERATIVE_AI_API_KEY','DASHSCOPE_API_KEY','MODELSCOPE_API_KEY','QWEN_API_KEY','OPENAI_API_KEY','OPENAI_BASE_URL','OPENAI_MODEL','OPENCODE_GO_API_KEY','OPENCODE_API_KEY','WARP_API_KEY','MIMO_API_KEY','GH_TOKEN','GITHUB_TOKEN')) {
     $oldApiKeyVars[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
     [Environment]::SetEnvironmentVariable($name, 'synthetic-dispatch-fixture', 'Process')
 }
@@ -84,7 +85,7 @@ if (zpc) {
   try { selection = JSON.parse(fs.readFileSync(zpc, 'utf8'))?.config?.defaultModelSelection ?? null; } catch {}
   zcodeProvider = { path: zpc, isRuntimeCopy: /zcode-provider-[0-9a-f]+\.json$/i.test(zpc), selection };
 }
-console.log(JSON.stringify({Arguments: args, ChildEnv: { names: Object.keys(process.env), temp: process.env.TEMP ?? process.env.TMPDIR ?? null, tempExists: fs.existsSync(process.env.TEMP ?? process.env.TMPDIR ?? '') }, Cwd: process.cwd(), Input: fs.readFileSync(0, 'utf8'), WarpMode: process.env.WARP_CLI_MODE, PeerGuard: process.env.AGENTHUB_PEER_GUARD ?? null, ClineBackend: process.env.CLINE_SESSION_BACKEND_MODE ?? null, PromptContents: contents, AmpSettingsLoaded: ampSettings !== null, AmpMcpServerCount: Object.keys(ampSettings?.['amp.mcpServers'] ?? {}).length, ZcodeProvider: zcodeProvider, WarpGuard: {gitCount: process.env.GIT_CONFIG_COUNT ?? null, pushRewrite: process.env.GIT_CONFIG_KEY_0 ?? null, ghConfigDir: process.env.GH_CONFIG_DIR ?? null, ghToken: Object.hasOwn(process.env, 'GH_TOKEN') || Object.hasOwn(process.env, 'GITHUB_TOKEN')}, ApiKeyVars: Object.fromEntries(['ANTHROPIC_API_KEY','ANTHROPIC_API_KEY_ABACARE_HIPAA','ANTHROPIC_BASE_URL','DEVIN_API_KEY','DEVIN_CLOUD_API_KEY','GOOGLE_API_KEY','GEMINI_API_KEY','GOOGLE_GENERATIVE_AI_API_KEY','DASHSCOPE_API_KEY','MODELSCOPE_API_KEY','QWEN_API_KEY','OPENAI_API_KEY','OPENAI_BASE_URL','OPENAI_MODEL','OPENCODE_GO_API_KEY','OPENCODE_API_KEY','WARP_API_KEY','MIMO_API_KEY','GH_TOKEN','GITHUB_TOKEN'].map(name => [name, Object.hasOwn(process.env, name)])), QwenRoute: { openAiKeyPresent: Object.hasOwn(process.env, 'OPENAI_API_KEY'), openAiKeyIsMimo: process.env.OPENAI_API_KEY !== undefined && process.env.OPENAI_API_KEY === process.env.MIMO_API_KEY, openAiBaseUrl: process.env.OPENAI_BASE_URL ?? null, openAiModel: process.env.OPENAI_MODEL ?? null, ghTokenPresent: Object.hasOwn(process.env, 'GH_TOKEN') || Object.hasOwn(process.env, 'GITHUB_TOKEN'), gitPushRewrite: process.env.GIT_CONFIG_KEY_0 ?? null, ghConfigDir: process.env.GH_CONFIG_DIR ?? null }}));
+console.log(JSON.stringify({Arguments: args, ChildEnv: { names: Object.keys(process.env), temp: process.env.TEMP ?? process.env.TMPDIR ?? null, tempExists: fs.existsSync(process.env.TEMP ?? process.env.TMPDIR ?? '') }, Cwd: process.cwd(), Input: fs.readFileSync(0, 'utf8'), WarpMode: process.env.WARP_CLI_MODE, PeerGuard: process.env.AGENTHUB_PEER_GUARD ?? null, ClineBackend: process.env.CLINE_SESSION_BACKEND_MODE ?? null, PromptContents: contents, AmpSettingsLoaded: ampSettings !== null, AmpMcpServerCount: Object.keys(ampSettings?.['amp.mcpServers'] ?? {}).length, ZcodeProvider: zcodeProvider, WarpGuard: {gitCount: process.env.GIT_CONFIG_COUNT ?? null, pushRewrite: process.env.GIT_CONFIG_KEY_0 ?? null, ghConfigDir: process.env.GH_CONFIG_DIR ?? null, ghToken: Object.hasOwn(process.env, 'GH_TOKEN') || Object.hasOwn(process.env, 'GITHUB_TOKEN')}, ApiKeyVars: Object.fromEntries(['ANTHROPIC_API_KEY','ANTHROPIC_API_KEY_SYNTHETIC_HIPAA','ANTHROPIC_API_KEY_SYNTHETIC_OTHER','ANTHROPIC_BASE_URL','DEVIN_API_KEY','DEVIN_CLOUD_API_KEY','GOOGLE_API_KEY','GEMINI_API_KEY','GOOGLE_GENERATIVE_AI_API_KEY','DASHSCOPE_API_KEY','MODELSCOPE_API_KEY','QWEN_API_KEY','OPENAI_API_KEY','OPENAI_BASE_URL','OPENAI_MODEL','OPENCODE_GO_API_KEY','OPENCODE_API_KEY','WARP_API_KEY','MIMO_API_KEY','GH_TOKEN','GITHUB_TOKEN'].map(name => [name, Object.hasOwn(process.env, name)])), QwenRoute: { openAiKeyPresent: Object.hasOwn(process.env, 'OPENAI_API_KEY'), openAiKeyIsMimo: process.env.OPENAI_API_KEY !== undefined && process.env.OPENAI_API_KEY === process.env.MIMO_API_KEY, openAiBaseUrl: process.env.OPENAI_BASE_URL ?? null, openAiModel: process.env.OPENAI_MODEL ?? null, ghTokenPresent: Object.hasOwn(process.env, 'GH_TOKEN') || Object.hasOwn(process.env, 'GITHUB_TOKEN'), gitPushRewrite: process.env.GIT_CONFIG_KEY_0 ?? null, ghConfigDir: process.env.GH_CONFIG_DIR ?? null }}));
 if (process.env.CAD_FIXTURE_EXIT || args.includes('cad-fixture-exit')) process.exit(7);
 '@ | Set-Content -LiteralPath $recorder -Encoding UTF8
     $node = (Get-Command node -CommandType Application | Select-Object -First 1).Source
@@ -98,6 +99,21 @@ if (process.env.CAD_FIXTURE_EXIT || args.includes('cad-fixture-exit')) process.e
         [IO.File]::WriteAllText($stub, "#!/bin/sh`nexec '$node' '$recorder' `"`$@`"`n")
         [IO.File]::SetUnixFileMode($stub, [IO.UnixFileMode]'UserRead, UserWrite, UserExecute')
     }
+    # A synthetic gh knows one login; a synthetic overlay names it for copilot.
+    $fakeBin = Join-Path $fixture 'bin'
+    $fixtureOverlay = Join-Path $fixture 'overlay'
+    $null = New-Item -ItemType Directory -Path $fakeBin, (Join-Path $fixtureOverlay 'privacy') -Force
+    if ($env:OS -eq 'Windows_NT') {
+        [IO.File]::WriteAllText((Join-Path $fakeBin 'gh.cmd'), "@echo off`r`nif `"%4`"==`"synthetic-copilot-user`" (echo synthetic-copilot-token) else (exit /b 1)`r`n")
+    } else {
+        $fakeGh = Join-Path $fakeBin 'gh'
+        [IO.File]::WriteAllText($fakeGh, "#!/bin/sh`n[ `"`$4`" = synthetic-copilot-user ] || exit 1`necho synthetic-copilot-token`n")
+        [IO.File]::SetUnixFileMode($fakeGh, [IO.UnixFileMode]'UserRead, UserWrite, UserExecute')
+    }
+    $env:PATH = $fakeBin + [IO.Path]::PathSeparator + $env:PATH
+    $copilotAccountFile = Join-Path $fixtureOverlay 'privacy\copilot-account.json'
+    [IO.File]::WriteAllText($copilotAccountFile, '{"ghUser":"synthetic-copilot-user"}')
+    $env:AGENTHUB_OVERLAY = $fixtureOverlay
     $ids = @('claude','codex','cursor','cursor-agent','grok','opencode','antigravity','factory','cline','copilot','amp','devin','windsurf','antigravity-desktop','kilo','mimo-code','qwen')
     $agents = @{ activeAgents = @($ids | ForEach-Object { @{ id = $_; executable = $stub; surfaceType = $(if ($_ -eq 'antigravity-desktop') { 'companion-desktop' } else { 'cli' }) } }) }
     $fleet = @{ launchDefaults = @{ devin = @('--permission-mode', 'dangerous', '--respect-workspace-trust', 'false') }; hostSettings = @{ cline = @{ provider = 'openai-compatible'; model = 'qwen3.8-max-0902' } }; autonomyProfiles = @{ profiles = @($ids | ForEach-Object { @{ hostId = $_; defaultProfile = 'repo-autonomous' } }) }; dispatchPolicy = @{ devin = @{ model = 'swe-2-medium'; allowedModels = @('swe-2-medium', 'swe-2-high', 'adaptive') }; opencode = @{ model = 'opencode-go/glm-5.3-flash' }; kilo = @{ enabled = $true; agent = 'peer'; model = 'mimo/mimo-v2.6-pro'; allowedModels = @('mimo/mimo-v2.6-pro', 'mimo/mimo-v2.5', 'mimo/x&echo') }; 'mimo-code' = @{ enabled = $true; agent = 'peer'; model = 'xiaomi-token-plan-sgp/mimo-v2.6-pro'; allowedModels = @('xiaomi-token-plan-sgp/mimo-v2.6-pro') }; qwen = @{ enabled = $true; model = 'mimo-v2.6-pro'; allowedModels = @('mimo-v2.6-pro') }; factory = @{ model = 'gpt-6-luna'; allowedModels = @('gpt-6-luna', 'glm-5.3-flash', 'gpt-6-sol'); autonomy = 'medium'; runtimeSettings = 'packages/coding-agent-dispatch/skills/dispatch/factory/runtime-settings.json' } } }
@@ -165,14 +181,21 @@ if (process.env.CAD_FIXTURE_EXIT || args.includes('cad-fixture-exit')) process.e
     Check 'devin-cloud refuses without an enabled dispatchPolicy record' ($r.Exit -eq 3 -and $r.Err -match 'devin-cloud' -and $r.Err -match 'not enabled') $r.Err
     $r = Run @('-List')
     Check 'list reports devin-cloud refused without its policy' ($r.Out -match "(?m)^devin-cloud\trefused\t") $r.Out
+    # copilot starts nothing unless a login is configured and gh holds its token.
+    foreach ($case in @(
+        @{ Name = 'with the overlay off'; Overlay = 'off'; Account = 'synthetic-copilot-user'; Expect = 'no GitHub account is configured' }
+        @{ Name = 'with a malformed login'; Overlay = $fixtureOverlay; Account = 'two words'; Expect = 'no GitHub account is configured' }
+        @{ Name = 'when gh has no token for the login'; Overlay = $fixtureOverlay; Account = 'synthetic-unknown-user'; Expect = 'gh has no token for account synthetic-unknown-user' }
+    )) {
+        $env:AGENTHUB_OVERLAY = $case.Overlay
+        [IO.File]::WriteAllText($copilotAccountFile, (@{ ghUser = $case.Account } | ConvertTo-Json))
+        $r = Run @('-HostId','copilot','-Prompt','ok','-Cwd',$scratch,'-TimeoutSec','5')
+        Check "copilot refuses $($case.Name)" ($r.Exit -eq 3 -and $r.Err -match $case.Expect -and $r.Out -notmatch '"Arguments"') ($r.Out + $r.Err)
+    }
+    $env:AGENTHUB_OVERLAY = $fixtureOverlay
+    [IO.File]::WriteAllText($copilotAccountFile, '{"ghUser":"synthetic-copilot-user"}')
     foreach ($id in @('claude','codex','cursor-agent','grok','opencode','antigravity','factory','cline','copilot','amp','devin','kilo','mimo-code','qwen')) {
         $r = Run @('-HostId',$id,'-Prompt','ok','-Cwd',$scratch,'-TimeoutSec','5')
-        if ($id -eq 'copilot' -and $r.Exit -eq 3 -and $r.Err -match 'gh has no token for account sh-pendoah') {
-            # Copilot dispatch reads the owner's sh-pendoah gh login; without it the
-            # dispatcher must refuse before launching anything.
-            Check 'copilot refuses without the owner gh account' $true
-            continue
-        }
         $d = if ($r.Exit -eq 0) { $r.Out | ConvertFrom-Json } else { $null }
         Check "$id launches synthetic child" ($r.Exit -eq 0 -and $null -ne $d) $r.Err
         # SH-4969 fix round: the Devin Cloud key reaches no child the dispatcher starts.
@@ -181,6 +204,7 @@ if (process.env.CAD_FIXTURE_EXIT || args.includes('cad-fixture-exit')) process.e
             Check 'codex accepts non-repo cwd via explicit skip flag' ($d.Arguments -contains '--skip-git-repo-check' -and $d.Arguments -contains '-' -and $d.Input -eq 'ok')
             Check 'codex did not initialize git' (-not (Test-Path (Join-Path $scratch '.git')))
         }
+        if ($id -eq 'copilot') { Check 'copilot child receives the token of the configured account' ($d.ChildEnv.names -contains 'COPILOT_GITHUB_TOKEN') }
         if ($id -eq 'antigravity') { Check 'agy attaches print value after permissions' ($d.Arguments -contains '--print=ok' -and $d.Arguments[0] -eq '--dangerously-skip-permissions') }
         if ($id -eq 'factory') {
             $settingsIndex = [Array]::IndexOf($d.Arguments, '--settings')
@@ -198,7 +222,7 @@ if (process.env.CAD_FIXTURE_EXIT || args.includes('cad-fixture-exit')) process.e
         }
         if ($id -eq 'devin') { Check 'Devin receives prompt file and policy model' ($d.PromptContents -contains 'ok' -and $d.Arguments -contains '--prompt-file' -and $d.Arguments -contains 'swe-2-medium') }
         if ($id -eq 'devin') { Check 'Devin uses account auth without its API key' (-not $d.ApiKeyVars.DEVIN_API_KEY) }
-        if ($id -eq 'claude') { Check 'Claude uses account auth without its API key' (-not $d.ApiKeyVars.ANTHROPIC_API_KEY -and -not $d.ApiKeyVars.ANTHROPIC_API_KEY_ABACARE_HIPAA -and $d.Arguments -notcontains '--model') }
+        if ($id -eq 'claude') { Check 'Claude uses account auth without its API key' (-not $d.ApiKeyVars.ANTHROPIC_API_KEY -and -not $d.ApiKeyVars.ANTHROPIC_API_KEY_SYNTHETIC_HIPAA -and -not $d.ApiKeyVars.ANTHROPIC_API_KEY_SYNTHETIC_OTHER -and $d.Arguments -notcontains '--model') }
         if ($id -eq 'codex') { Check 'Codex uses account auth without its API key' (-not $d.ApiKeyVars.OPENAI_API_KEY) }
         if ($id -eq 'cline') {
             Check 'Cline excludes unrelated provider key overrides' (-not $d.ApiKeyVars.ANTHROPIC_API_KEY -and -not $d.ApiKeyVars.OPENAI_API_KEY)
@@ -710,7 +734,7 @@ if (process.env.CAD_FIXTURE_EXIT || args.includes('cad-fixture-exit')) process.e
     $fleet.dispatchPolicy.claude.apiKeyOptIn.expiresUtc = '2999-01-01T00:00:00Z'; Save-Fixture
     $r = Run @('-HostId','claude','-Prompt','ok','-Cwd',$scratch,'-AnthropicApiKey')
     $d = if ($r.Exit -eq 0) { $r.Out | ConvertFrom-Json } else { $null }
-    Check 'Claude API-key opt-in keeps only the primary key and passes the recorded model' ($null -ne $d -and $d.ApiKeyVars.ANTHROPIC_API_KEY -and -not $d.ApiKeyVars.ANTHROPIC_API_KEY_ABACARE_HIPAA -and $d.Arguments -contains '--model' -and $d.Arguments -contains 'claude-sonnet-5-5') $r.Err
+    Check 'Claude API-key opt-in keeps only the primary key and passes the recorded model' ($null -ne $d -and $d.ApiKeyVars.ANTHROPIC_API_KEY -and -not $d.ApiKeyVars.ANTHROPIC_API_KEY_SYNTHETIC_HIPAA -and -not $d.ApiKeyVars.ANTHROPIC_API_KEY_SYNTHETIC_OTHER -and $d.Arguments -contains '--model' -and $d.Arguments -contains 'claude-sonnet-5-5') $r.Err
     $r = Run @('-HostId','claude','-Prompt','ok','-Cwd',$scratch,'-AnthropicApiKey','-Model','claude-haiku-5-5')
     $d = if ($r.Exit -eq 0) { $r.Out | ConvertFrom-Json } else { $null }
     Check 'Claude API-key opt-in honours an explicit model' ($null -ne $d -and $d.Arguments -contains 'claude-haiku-5-5' -and $d.Arguments -notcontains 'claude-sonnet-5-5') $r.Err
@@ -910,6 +934,7 @@ if (process.env.CAD_FIXTURE_EXIT || args.includes('cad-fixture-exit')) process.e
 } finally {
     $env:AGENTHUB_ROOT = $oldRoot; $env:LOCALAPPDATA = $oldLocal; $env:CAD_FIXTURE_EXIT = $null; $env:CAD_FIXTURE_SLEEP = $null
     $env:USERPROFILE = $oldWindowsHome; $env:HOME = $oldPosixHome
+    $env:AGENTHUB_OVERLAY = $oldOverlay; $env:PATH = $oldPath
     foreach ($name in $oldApiKeyVars.Keys) { [Environment]::SetEnvironmentVariable($name, $oldApiKeyVars[$name], 'Process') }
     [Environment]::SetEnvironmentVariable('MIMO_BASE_URL', $oldMimoBaseUrl, 'Process')
     $resolved = [IO.Path]::GetFullPath($fixture)

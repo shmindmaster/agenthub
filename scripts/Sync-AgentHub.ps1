@@ -213,8 +213,15 @@ if (@($capReg.capabilities).Count -eq 0) {
 
 $script:mcpMigrationAliases = @{
     'github-shmindmaster' = 'github'
-    'github-sh-pendoah' = 'github'
-    'github-sarosh-pendoah' = 'github'
+}
+# Aliases that name private accounts live in the private overlay, in the same shape as
+# registry/mcps.json migrationAliases.
+$overlayAliasFile = if ($overlayRoot) { Join-Path $overlayRoot 'privacy\mcp-migration-aliases.json' } else { $null }
+if ($overlayAliasFile -and (Test-Path -LiteralPath $overlayAliasFile -PathType Leaf)) {
+    foreach ($alias in (Read-JsonFile $overlayAliasFile).PSObject.Properties) {
+        if ([string]$alias.Value -in $retiredMcpKeys -or $alias.Name -in $retiredMcpKeys) { throw "Retired MCP id cannot be aliased: $($alias.Name)" }
+        $script:mcpMigrationAliases[[string]$alias.Name] = [string]$alias.Value
+    }
 }
 if ($mcpsReg.PSObject.Properties['migrationAliases'] -and $mcpsReg.migrationAliases) {
     foreach ($alias in $mcpsReg.migrationAliases.PSObject.Properties) {

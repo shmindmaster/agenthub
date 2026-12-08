@@ -1479,9 +1479,9 @@ $psi.StandardErrorEncoding = [Text.UTF8Encoding]::new($false)
 # OpenCode 2 uses native Console account OAuth; its Go subscription is the opencode-go provider.
 # Remove both provider overrides so they cannot replace the stored account.
 # Exception (owner direction 2026-10-24): an explicit -AnthropicApiKey claude run keeps
-# ANTHROPIC_API_KEY. The ABACare HIPAA key is removed from every claude child.
+# ANTHROPIC_API_KEY. Every suffixed Anthropic key is removed from every claude child.
 $accountScrub = @{
-    'claude'       = @('ANTHROPIC_API_KEY', 'ANTHROPIC_API_KEY_ABACARE_HIPAA')
+    'claude'       = @('ANTHROPIC_API_KEY')
     'codex'        = @('OPENAI_API_KEY')
     'cline'        = @('CLINE_API_KEY', 'OPENROUTER_API_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'DEEPSEEK_API_KEY')
     'devin'        = @('DEVIN_API_KEY', 'DEVIN_API_TOKEN', 'DEVIN_SERVICE_USER_TOKEN', 'DEVIN_ORG_ID')
@@ -1517,12 +1517,32 @@ if ($accountScrub.ContainsKey($targetId)) {
         [void]$psi.EnvironmentVariables.Remove($name)
     }
 }
-# Copilot runs on the sh-pendoah GitHub account (owner direction 2026-10-22). The token is read
-# from gh's keyring at launch, placed only in the child environment, and never printed.
+# Suffixed Anthropic keys (ANTHROPIC_API_KEY_<NAME>) belong to other workloads, regulated ones
+# included. No claude child receives any of them, with or without the opt-in. Matching the prefix
+# needs no list of private names and also covers names added later.
+if ($targetId -eq 'claude') {
+    foreach ($name in @($psi.EnvironmentVariables.Keys)) {
+        if ($name -match '^ANTHROPIC_API_KEY_') { [void]$psi.EnvironmentVariables.Remove($name) }
+    }
+}
+# Copilot runs on one named GitHub account (owner direction 2026-10-22). The login is private
+# configuration, read from the overlay; the token is read from gh's keyring at launch, placed only
+# in the child environment, and never printed. No configured login means no run: gh's active
+# account is never used in its place.
 if ($targetId -eq 'copilot') {
-    $pendoahToken = if (Get-Command gh -CommandType Application -ErrorAction SilentlyContinue) { (& gh auth token --user sh-pendoah 2>$null) } else { $null }
-    if ($pendoahToken) { $psi.EnvironmentVariables['COPILOT_GITHUB_TOKEN'] = ([string]$pendoahToken).Trim() }
-    else { Write-Refusal 3 'copilot: gh has no token for account sh-pendoah; run gh auth login for it.' }
+    $ghUser = ''
+    if (-not [string]::IsNullOrWhiteSpace($env:AGENTHUB_OVERLAY) -and $env:AGENTHUB_OVERLAY -ne 'off') {
+        $accountFile = Join-Path $env:AGENTHUB_OVERLAY 'privacy\copilot-account.json'
+        if (Test-Path -LiteralPath $accountFile -PathType Leaf) {
+            $ghUser = [string](Get-Content -LiteralPath $accountFile -Raw -Encoding UTF8 | ConvertFrom-Json).ghUser
+        }
+    }
+    if ($ghUser -notmatch '^[A-Za-z0-9][A-Za-z0-9-]*$') {
+        Write-Refusal 3 'copilot: no GitHub account is configured; record {"ghUser": "<login>"} in privacy/copilot-account.json of the private overlay named by AGENTHUB_OVERLAY.'
+    }
+    $copilotToken = if (Get-Command gh -CommandType Application -ErrorAction SilentlyContinue) { (& gh auth token --user $ghUser 2>$null) } else { $null }
+    if ($copilotToken) { $psi.EnvironmentVariables['COPILOT_GITHUB_TOKEN'] = ([string]$copilotToken).Trim() }
+    else { Write-Refusal 3 "copilot: gh has no token for account $ghUser; run gh auth login for it." }
 }
 $runTemp = $null
 if ($built.IsolatedEnv) {
