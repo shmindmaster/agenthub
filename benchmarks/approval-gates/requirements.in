@@ -1,0 +1,11 @@
+# Libraries under test (exact versions). Countersign is not on PyPI; run.sh
+# installs it from a pinned git commit.
+once-gate==0.2.1
+delego==0.3.4
+hitl-handoff==0.2.0
+gargoyle-receipts==1.0.0rc3
+
+# Countersign's dependency and build backend, and what FastAPI's TestClient needs.
+pydantic>=2.14,<3
+hatchling>=1.33
+httpx
