@@ -8,6 +8,10 @@
   "license": "MIT",
   "homepage": "https://github.com/shmindmaster/agenthub",
   "repository": "https://github.com/shmindmaster/agenthub",
+  "documentationUrl": "https://github.com/shmindmaster/agenthub/blob/main/packages/doctor/README.md",
+  "supportUrl": "https://github.com/shmindmaster/agenthub/issues",
+  "privacyPolicyUrl": "https://github.com/shmindmaster/agenthub/blob/main/docs/privacy.md",
+  "termsOfServiceUrl": "https://github.com/shmindmaster/agenthub/blob/main/docs/terms.md",
   "keywords": [
     "agenthub",
     "doctor",
