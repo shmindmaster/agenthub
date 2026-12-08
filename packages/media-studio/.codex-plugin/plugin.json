@@ -2,7 +2,7 @@
   "name": "ah-media-studio",
   "description": "Develop a creative brief, storyboard and narration, then capture, compose and review video or audio deliverables.",
   "author": {
-    "name": "AgentHub contributors"
+    "name": "Sarosh Hussain"
   },
   "license": "Apache-2.0",
   "keywords": [
@@ -19,10 +19,10 @@
   ],
   "skills": "./skills/",
   "interface": {
-    "displayName": "AH-Media-Studio",
+    "displayName": "AgentHub Media Studio",
     "shortDescription": "Plan and produce videos, screencasts and audio.",
     "longDescription": "Develop a creative brief, storyboard and narration, then capture, compose and review video or audio deliverables.",
-    "developerName": "AgentHub contributors",
+    "developerName": "Sarosh Hussain",
     "category": "Productivity",
     "capabilities": [
       "Interactive",

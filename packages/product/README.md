@@ -1,4 +1,4 @@
-# AH-Product
+# AgentHub Product
 
 Audit, design, build, verify and demo product experiences on evidence, apply portfolio engineering rules, and route a checkout to one of those lanes. Seven skills plus one read-only reviewer agent, no MCP server and no hook.
 

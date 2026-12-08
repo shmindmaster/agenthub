@@ -2,7 +2,7 @@
   "name": "ah-product",
   "description": "Audit product experiences, turn findings into designs, build and verify scoped changes, and prepare reliable demos.",
   "author": {
-    "name": "AgentHub contributors"
+    "name": "Sarosh Hussain"
   },
   "keywords": [
     "product",
@@ -16,10 +16,10 @@
   "skills": "./skills/",
   "agents": "./agents/",
   "interface": {
-    "displayName": "AH-Product",
+    "displayName": "AgentHub Product",
     "shortDescription": "Audit, design, build and verify product experiences.",
     "longDescription": "Audit product experiences, turn findings into designs, build and verify scoped changes, and prepare reliable demos.",
-    "developerName": "AgentHub contributors",
+    "developerName": "Sarosh Hussain",
     "category": "Developer Tools",
     "capabilities": [
       "Interactive",

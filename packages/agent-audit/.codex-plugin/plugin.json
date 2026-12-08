@@ -1,8 +1,8 @@
 {
-  "name": "ah-doctor",
+  "name": "ah-agent-audit",
   "description": "Audit every coding agent on this machine in one read-only pass: MCP servers, skills, instruction files, secrets written into configs, unpinned packages and drift between agents.",
   "author": {
-    "name": "AgentHub contributors"
+    "name": "Sarosh Hussain"
   },
   "license": "Apache-2.0",
   "homepage": "https://github.com/shmindmaster/agenthub",
@@ -20,10 +20,10 @@
   ],
   "skills": "./skills/",
   "interface": {
-    "displayName": "AH-Doctor",
+    "displayName": "AgentHub Agent Audit",
     "shortDescription": "Audit your coding agents",
     "longDescription": "Audit every coding agent on this machine in one read-only pass: MCP servers, skills, instruction files, secrets written into configs, unpinned packages and drift between agents.",
-    "developerName": "AgentHub contributors",
+    "developerName": "Sarosh Hussain",
     "category": "Developer Tools",
     "capabilities": [
       "Read"
@@ -40,5 +40,5 @@
     "logo": "./assets/icon.svg",
     "screenshots": []
   },
-  "version": "0.2.0"
+  "version": "0.3.0"
 }

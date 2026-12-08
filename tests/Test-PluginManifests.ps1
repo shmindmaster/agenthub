@@ -337,8 +337,10 @@ $iconFieldsByHost = @{
     '.cursor-plugin' = @('logo')
     '.devin-plugin' = @('logo')
 }
-# The single author identity every manifest must declare.
-$expectedAuthor = 'AgentHub contributors'
+# The single author identity every manifest must declare. Owner decision 2026-12-08:
+# listings publish under the maintainer's own name, which directories match against
+# a verified publisher identity (supersedes 'AgentHub contributors', 2026-11-25).
+$expectedAuthor = 'Sarosh Hussain'
 
 $catalogLabels = @{}
 foreach ($catalogPath in '.agents/plugins/marketplace.json', '.claude-plugin/marketplace.json') {
@@ -377,9 +379,13 @@ foreach ($pkgDir in $packageDirs) {
         if (-not $hostDisplayName) { $hostDisplayName = [string]$hostManifest.interface.displayName }
         if (-not $hostDisplayName -and -not $iconFieldsByHost.ContainsKey($hostDir)) { continue }
         if (-not $displayName) { $displayName = $hostDisplayName }
+        # Public plugins are listed in directories, so they spell the brand out
+        # ("AgentHub Product"); private overlay plugins keep the short AH- prefix.
+        $isPublicPkg = $pkgDir.FullName.StartsWith($publicPackages, [StringComparison]::OrdinalIgnoreCase)
+        $displayPrefix = if ($isPublicPkg) { 'AgentHub *' } else { 'AH-*' }
         Report "$($pkgDir.Name) $hostDir/plugin.json uses the package display name" `
-            ($hostDisplayName -clike 'AH-*' -and $hostDisplayName -ceq $displayName) `
-            "Expected a consistent display name with the AH- prefix. Found '$hostDisplayName' and '$displayName'."
+            ($hostDisplayName -clike $displayPrefix -and $hostDisplayName -ceq $displayName) `
+            "Expected a consistent display name with the '$($displayPrefix.TrimEnd('*'))' prefix. Found '$hostDisplayName' and '$displayName'."
         foreach ($field in $iconFieldsByHost[$hostDir]) {
             $asset = if ($hostDir -eq '.codex-plugin') { $hostManifest.interface.$field } else { $hostManifest.$field }
             $bundled = $asset -cmatch '^(\./)?assets/[a-z0-9-]+\.(svg|png)$' -and

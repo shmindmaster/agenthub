@@ -51,8 +51,8 @@ foreach ($other in @(
     Assert-True ($other.Manifest.version -eq $manifest.version) "$($other.Label) plugin version must match Codex."
     Assert-True ($other.Manifest.description -eq $manifest.description) "$($other.Label) plugin description must match Codex."
 }
-Assert-True ($manifest.author.name -eq 'AgentHub contributors') 'Author must be AgentHub contributors.'
-Assert-True ($manifest.interface.displayName -eq 'AH-Product') 'Incorrect display name.'
+Assert-True ($manifest.author.name -eq 'Sarosh Hussain') 'Author must be Sarosh Hussain.'
+Assert-True ($manifest.interface.displayName -eq 'AgentHub Product') 'Incorrect display name.'
 Assert-True ($manifest.interface.capabilities.Count -ge 3) 'Capabilities metadata is incomplete.'
 Assert-True ($manifest.interface.defaultPrompt.Count -eq 3) 'Exactly three starter prompts are required.'
 Assert-True (@($portableManifest.PSObject.Properties.Name | Where-Object { $_ -notin @('$schema', 'name', 'version', 'description', 'author', 'license', 'keywords') }).Count -eq 0) 'Portable manifest must stay compatible with the Agent Plugins floor.'

@@ -1,7 +1,7 @@
 {
   "name": "ah-media-studio",
   "description": "Develop a creative brief, storyboard and narration, then capture, compose and review video or audio deliverables.",
-  "displayName": "AH-Media-Studio",
+  "displayName": "AgentHub Media Studio",
   "shortDescription": "Plan and produce videos, screencasts and audio.",
   "logo": "assets/icon.svg",
   "version": "4.9.4"

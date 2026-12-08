@@ -1,10 +1,10 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-  "name": "ah-doctor",
-  "version": "0.2.0",
+  "name": "ah-agent-audit",
+  "version": "0.3.0",
   "description": "Audit every coding agent on this machine in one read-only pass: MCP servers, skills, instruction files, secrets written into configs, unpinned packages and drift between agents.",
   "author": {
-    "name": "AgentHub contributors"
+    "name": "Sarosh Hussain"
   },
   "license": "Apache-2.0",
   "homepage": "https://github.com/shmindmaster/agenthub",

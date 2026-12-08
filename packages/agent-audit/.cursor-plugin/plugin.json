@@ -1,17 +1,13 @@
 {
-  "name": "ah-doctor",
-  "displayName": "AH-Doctor",
+  "name": "ah-agent-audit",
+  "displayName": "AgentHub Agent Audit",
   "description": "Audit every coding agent on this machine in one read-only pass: MCP servers, skills, instruction files, secrets written into configs, unpinned packages and drift between agents.",
   "author": {
-    "name": "AgentHub contributors"
+    "name": "Sarosh Hussain"
   },
   "license": "Apache-2.0",
   "homepage": "https://github.com/shmindmaster/agenthub",
   "repository": "https://github.com/shmindmaster/agenthub",
-  "documentationUrl": "https://github.com/shmindmaster/agenthub/blob/main/packages/doctor/README.md",
-  "supportUrl": "https://github.com/shmindmaster/agenthub/issues",
-  "privacyPolicyUrl": "https://github.com/shmindmaster/agenthub/blob/main/docs/privacy.md",
-  "termsOfServiceUrl": "https://github.com/shmindmaster/agenthub/blob/main/docs/terms.md",
   "keywords": [
     "agenthub",
     "doctor",
@@ -24,6 +20,6 @@
     "cursor"
   ],
   "skills": "./skills/",
-  "version": "0.2.0",
-  "icon": "./assets/icon.svg"
+  "version": "0.3.0",
+  "logo": "assets/icon.svg"
 }

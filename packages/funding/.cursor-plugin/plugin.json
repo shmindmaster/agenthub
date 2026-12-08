@@ -1,9 +1,9 @@
 {
   "name": "ah-funding",
-  "displayName": "AH-Funding",
+  "displayName": "AgentHub Funding",
   "description": "Find, verify, rank and plan funding opportunities for a product portfolio, keeping one register of decisions.",
   "author": {
-    "name": "AgentHub contributors"
+    "name": "Sarosh Hussain"
   },
   "license": "Apache-2.0",
   "keywords": [

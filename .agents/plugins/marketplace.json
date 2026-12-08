@@ -16,7 +16,7 @@
       },
       "category": "Developer Tools",
       "interface": {
-        "displayName": "AH-Product"
+        "displayName": "AgentHub Product"
       }
     },
     {
@@ -31,7 +31,7 @@
       },
       "category": "Developer Tools",
       "interface": {
-        "displayName": "AH-Mobile-Development"
+        "displayName": "AgentHub Mobile Development"
       }
     },
     {
@@ -46,7 +46,7 @@
       },
       "category": "Productivity",
       "interface": {
-        "displayName": "AH-Media-Studio"
+        "displayName": "AgentHub Media Studio"
       }
     },
     {
@@ -61,7 +61,7 @@
       },
       "category": "Developer Tools",
       "interface": {
-        "displayName": "AH-AssemblyAI"
+        "displayName": "AgentHub AssemblyAI"
       }
     },
     {
@@ -76,7 +76,7 @@
       },
       "category": "Developer Tools",
       "interface": {
-        "displayName": "AH-Coding-Agent-Dispatch"
+        "displayName": "AgentHub Coding Agent Dispatch"
       }
     },
     {
@@ -91,7 +91,7 @@
       },
       "category": "Productivity",
       "interface": {
-        "displayName": "AH-Funding"
+        "displayName": "AgentHub Funding"
       }
     },
     {
@@ -106,14 +106,14 @@
       },
       "category": "Productivity",
       "interface": {
-        "displayName": "AH-Browser Workflows"
+        "displayName": "AgentHub Browser Workflows"
       }
     },
     {
-      "name": "ah-doctor",
+      "name": "ah-agent-audit",
       "source": {
         "source": "local",
-        "path": "./packages/doctor"
+        "path": "./packages/agent-audit"
       },
       "policy": {
         "installation": "AVAILABLE",
@@ -121,7 +121,7 @@
       },
       "category": "Developer Tools",
       "interface": {
-        "displayName": "AH-Doctor"
+        "displayName": "AgentHub Agent Audit"
       }
     }
   ]

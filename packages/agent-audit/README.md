@@ -1,4 +1,4 @@
-# AgentHub Doctor plugin (`ah-doctor`)
+# AgentHub Agent Audit plugin (`ah-agent-audit`)
 
 One skill, **audit-agents**. Ask your agent to "audit my agents" and it checks every coding agent on the machine: the MCP servers, skills and instruction files each one loads, secrets written into configs, unpinned packages, and drift between agents. It leads with the headline and every HIGH finding with its fix.
 
@@ -10,7 +10,7 @@ Claude Code:
 
 ```sh
 claude plugin marketplace add shmindmaster/agenthub
-claude plugin install ah-doctor@agenthub
+claude plugin install ah-agent-audit@agenthub
 ```
 
 Cursor and Codex read the same package through `.cursor-plugin/plugin.json` and `.codex-plugin/plugin.json`. The catalogs that list it are `.cursor-plugin/marketplace.json` and `.agents/plugins/marketplace.json` at the repository root.

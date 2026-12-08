@@ -3,7 +3,7 @@
   "version": "1.0.7",
   "description": "Run end-to-end browser workflows for personal productivity, portfolio operations, product testing, structured extraction and recorded demonstrations.",
   "author": {
-    "name": "AgentHub contributors"
+    "name": "Sarosh Hussain"
   },
   "license": "Apache-2.0",
   "keywords": [
@@ -15,10 +15,10 @@
   ],
   "skills": "./skills/",
   "interface": {
-    "displayName": "AH-Browser Workflows",
+    "displayName": "AgentHub Browser Workflows",
     "shortDescription": "Automate and verify browser workflows.",
     "longDescription": "Run end-to-end browser workflows for personal productivity, portfolio operations, product testing, structured extraction and recorded demonstrations.",
-    "developerName": "AgentHub contributors",
+    "developerName": "Sarosh Hussain",
     "category": "Productivity",
     "capabilities": [
       "Read",

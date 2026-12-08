@@ -1,9 +1,9 @@
 {
   "name": "ah-assemblyai",
-  "displayName": "AH-AssemblyAI",
+  "displayName": "AgentHub AssemblyAI",
   "description": "Transcribe audio, identify speakers, and analyze transcripts with the hosted AssemblyAI tools. Also speech in cloned voices configured for the account.",
   "author": {
-    "name": "AgentHub contributors"
+    "name": "Sarosh Hussain"
   },
   "license": "Apache-2.0",
   "keywords": [

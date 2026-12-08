@@ -1,7 +1,7 @@
 {
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "ah-funding",
-  "displayName": "AH-Funding",
+  "displayName": "AgentHub Funding",
   "version": "1.1.1",
   "description": "Find, verify, rank and plan funding opportunities for a product portfolio, keeping one register of decisions.",
   "suggestedPrompts": [
@@ -9,7 +9,7 @@
     "Rank the open funding opportunities."
   ],
   "author": {
-    "name": "AgentHub contributors"
+    "name": "Sarosh Hussain"
   },
   "license": "Apache-2.0",
   "keywords": [

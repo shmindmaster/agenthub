@@ -89,14 +89,14 @@ npx @shmindmaster/agenthub doctor --format markdown > doctor-report.md
 }
 ```
 
-In Claude Code, the `ah-doctor` plugin adds an "audit my agents" skill that runs doctor and leads with the headline and every HIGH finding:
+In Claude Code, the `ah-agent-audit` plugin adds an "audit my agents" skill that runs doctor and leads with the headline and every HIGH finding:
 
 ```bash
 claude plugin marketplace add shmindmaster/agenthub
-claude plugin install ah-doctor@agenthub
+claude plugin install ah-agent-audit@agenthub
 ```
 
-Cursor and Codex can install the same plugin from this repository's catalogs. Details are in [packages/doctor](packages/doctor/README.md).
+Cursor and Codex can install the same plugin from this repository's catalogs. Details are in [packages/agent-audit](packages/agent-audit/README.md).
 
 ## Use it in CI
 
