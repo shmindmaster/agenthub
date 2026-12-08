@@ -92,7 +92,7 @@
           "devin": "No vendor plugin carries the official Devin MCP server. Owner-configured remote entry whose native headersHelper runs packages/coding-agent-dispatch/skills/dispatch/Get-DevinMcpHeaders.ps1, which reads the key with op read through the 1Password service account at connect time; no key or key-bearing variable is stored in the config.",
           "browse": "Owner-configured OpenCode Browse local relay for signed-in Chrome/Edge. Preserve the direct registration; fleet sync must not prune it.",
           "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it.",
-          "cua-driver": "Owner-configured Cua Driver desktop automation MCP. Preserve the direct registration; fleet sync must not prune it.",
+          "cua-driver": "Owner-configured Cua Driver desktop MCP. Preserve registration; fleet sync must not prune it. Local interactive sessions must keep foreground tools and agent-cursor overlays off; operators may disable this MCP until a background-only allowlist is proven. A windowless launcher does not prove non-interference.",
           "higgsfield": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
           "opencode_console": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
           "runway": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
@@ -108,7 +108,7 @@
           "devin": "No vendor plugin carries the official Devin MCP server. Preserve the owner-configured remote entry using the native Codex http_headers_helper. On Windows the live command is Get-DevinMcpHeadersForStrippedHost.ps1, which copies the User-scope 1Password token into the process and then runs Get-DevinMcpHeaders.ps1, because the helper child drops OP_SERVICE_ACCOUNT_TOKEN (openai/codex issue 46244). Fleet sync never generates this entry.",
           "browse": "Owner-configured OpenCode Browse local relay for signed-in Chrome/Edge. Preserve the direct registration; fleet sync must not prune it.",
           "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it.",
-          "cua-driver": "Owner-configured Cua Driver desktop automation MCP. Preserve the direct registration; fleet sync must not prune it.",
+          "cua-driver": "Owner-configured Cua Driver desktop MCP. Preserve registration; fleet sync must not prune it. Local interactive sessions must keep foreground tools and agent-cursor overlays off; operators may disable this MCP until a background-only allowlist is proven. A windowless launcher does not prove non-interference.",
           "cloudflare": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
           "1password": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
           "opencode_console": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
@@ -123,7 +123,7 @@
           "aws-mcp": "AWS documents a direct hosted OAuth endpoint for Cursor. Use its native remote MCP configuration and consent flow, with no local proxy.",
           "browse": "Owner-configured OpenCode Browse local relay for signed-in Chrome/Edge. Preserve the direct registration; fleet sync must not prune it.",
           "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it.",
-          "cua-driver": "Owner-configured Cua Driver desktop automation MCP. Preserve the direct registration; fleet sync must not prune it."
+          "cua-driver": "Owner-configured Cua Driver desktop MCP. Preserve registration; fleet sync must not prune it. Local interactive sessions must keep foreground tools and agent-cursor overlays off; operators may disable this MCP until a background-only allowlist is proven. A windowless launcher does not prove non-interference."
         },
         "grok": {
           "docwise-remote": "Native hosted DocWise in the Grok Build terminal. The personal Grok Bot connector is configured separately.",
@@ -135,7 +135,7 @@
           "devin": "No vendor plugin carries the official Devin MCP server. Owner-configured remote entry whose headers_helper is Get-DevinMcpHeadersForStrippedHost.ps1. That script copies the User-scope 1Password token into the process, because Grok's headers_helper starts with a cleaned environment, and then runs Get-DevinMcpHeaders.ps1. No key or key-bearing variable is stored in the config.",
           "browse": "Owner-configured OpenCode Browse local relay for signed-in Chrome/Edge. Preserve the direct registration; fleet sync must not prune it.",
           "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it.",
-          "cua-driver": "Owner-configured Cua Driver desktop automation MCP. Preserve the direct registration; fleet sync must not prune it."
+          "cua-driver": "Owner-configured Cua Driver desktop MCP. Preserve registration; fleet sync must not prune it. Local interactive sessions must keep foreground tools and agent-cursor overlays off; operators may disable this MCP until a background-only allowlist is proven. A windowless launcher does not prove non-interference."
         },
         "factory": {
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. Shared repository index for public repos.",
@@ -147,7 +147,7 @@
           "zread": "Preserve the existing Z.ai Coding Plan hosted repository documentation connection in Droid's native HTTP configuration. Sync does not provision credentials or register the server.",
           "browse": "Owner-configured OpenCode Browse local relay for signed-in Chrome/Edge. Preserve the direct registration; fleet sync must not prune it.",
           "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it.",
-          "cua-driver": "Owner-configured Cua Driver desktop automation MCP. Preserve the direct registration; fleet sync must not prune it."
+          "cua-driver": "Owner-configured Cua Driver desktop MCP. Preserve registration; fleet sync must not prune it. Local interactive sessions must keep foreground tools and agent-cursor overlays off; operators may disable this MCP until a background-only allowlist is proven. A windowless launcher does not prove non-interference."
         },
         "zcode": {
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. Shared repository index for public repos.",
@@ -156,21 +156,24 @@
           "parallel-research": "Preserve the optional native OAuth registration for Parallel research. Keep it disabled while consent and account attribution are pending.",
           "tavily": "Use ZCode’s native hosted MCP with OAuth enabled in its MCP settings.",
           "browse": "Owner-configured OpenCode Browse local relay for signed-in Chrome/Edge. Preserve the direct registration; fleet sync must not prune it.",
-          "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it."
+          "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it.",
+          "cua-driver": "Owner-configured Cua Driver desktop MCP. Preserve registration; fleet sync must not prune it. Local interactive sessions must keep foreground tools and agent-cursor overlays off; operators may disable this MCP until a background-only allowlist is proven. A windowless launcher does not prove non-interference."
         },
         "antigravity": {
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. Antigravity stores the remote as serverUrl.",
           "parallel-research": "Preserve the optional native OAuth registration for Parallel research. Keep it disabled while consent and account attribution are pending.",
           "tavily": "Preserve Antigravity’s native serverUrl entry and native OAuth for the hosted Tavily endpoint.",
           "browse": "Owner-configured OpenCode Browse local relay for signed-in Chrome/Edge. Preserve the direct registration; fleet sync must not prune it.",
-          "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it."
+          "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it.",
+          "cua-driver": "Owner-configured Cua Driver desktop MCP. Preserve registration; fleet sync must not prune it. Local interactive sessions must keep foreground tools and agent-cursor overlays off; operators may disable this MCP until a background-only allowlist is proven. A windowless launcher does not prove non-interference."
         },
         "copilot": {
           "docwise-remote": "Native hosted DocWise with an environment-backed bearer token.",
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. Shared repository index for public repos.",
           "tavily": "Preserve the Copilot CLI user-level HTTP registration. Check OAuth support in the installed CLI before relying on tools.",
           "browse": "Owner-configured OpenCode Browse local relay for signed-in Chrome/Edge. Preserve the direct registration; fleet sync must not prune it.",
-          "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it."
+          "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it.",
+          "cua-driver": "Owner-configured Cua Driver desktop MCP. Preserve registration; fleet sync must not prune it. Local interactive sessions must keep foreground tools and agent-cursor overlays off; operators may disable this MCP until a background-only allowlist is proven. A windowless launcher does not prove non-interference."
         },
         "vscode-insiders": {
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. Shared repository index for public repos.",
@@ -200,7 +203,9 @@
           "google-drive": "Preserve the existing Google-hosted Drive MCP in Cline's native remote configuration. Google Workspace OAuth is independent.",
           "tavily": "Preserve the Tavily-hosted Streamable HTTP entry and native OAuth state in Cline CLI and the extension. Authorize each surface in Cline.",
           "browse": "Owner-configured OpenCode Browse local relay for signed-in Chrome/Edge. Preserve the direct registration; fleet sync must not prune it.",
-          "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it."
+          "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it.",
+          "cua-driver": "Owner-configured Cua Driver desktop MCP. Preserve registration; fleet sync must not prune it. Local interactive sessions must keep foreground tools and agent-cursor overlays off; operators may disable this MCP until a background-only allowlist is proven. A windowless launcher does not prove non-interference.",
+          "desktop-commander": "Existing local device entry. Keep it disabled. Fleet sync must not prune it and must not enable it."
         },
         "opencode": {
           "docwise-remote": "Native hosted DocWise with an environment-backed bearer token.",
@@ -222,7 +227,7 @@
           "gcp-storage": "Preserve the existing Google-hosted Cloud Storage MCP in OpenCode's native remote configuration. Google Cloud authorization is independent.",
           "google-drive": "Preserve the existing Google-hosted Drive MCP in OpenCode's native remote configuration. Google Workspace OAuth is independent.",
           "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it.",
-          "cua-driver": "Owner-configured Cua Driver desktop automation MCP. Preserve the direct registration; fleet sync must not prune it.",
+          "cua-driver": "Owner-configured Cua Driver desktop MCP. Preserve registration; fleet sync must not prune it. Local interactive sessions must keep foreground tools and agent-cursor overlays off; operators may disable this MCP until a background-only allowlist is proven. A windowless launcher does not prove non-interference.",
           "context7": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
           "github": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
           "opencode-console": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it."
@@ -260,7 +265,7 @@
           "parallel": "Use kilo mcp add to register the vendor hosted anonymous HTTP endpoint in kilo.jsonc.",
           "browse": "Owner-configured OpenCode Browse local relay for signed-in Chrome/Edge. Preserve the direct registration; fleet sync must not prune it.",
           "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it.",
-          "cua-driver": "Owner-configured Cua Driver desktop automation MCP. Preserve the direct registration; fleet sync must not prune it.",
+          "cua-driver": "Owner-configured Cua Driver desktop MCP. Preserve registration; fleet sync must not prune it. Local interactive sessions must keep foreground tools and agent-cursor overlays off; operators may disable this MCP until a background-only allowlist is proven. A windowless launcher does not prove non-interference.",
           "docwise-remote": "Native hosted DocWise with an environment-backed bearer token."
         },
         "mimo-code": {
