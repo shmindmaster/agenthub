@@ -3,7 +3,7 @@
   "displayName": "AH-Product",
   "description": "Audit product experiences, turn findings into designs, build and verify scoped changes, and prepare reliable demos.",
   "author": {
-    "name": "MahumTech"
+    "name": "AgentHub contributors"
   },
   "keywords": [
     "product",
@@ -18,6 +18,6 @@
   "agents": [
     "./agents/reviewer.agent.md"
   ],
-  "version": "2.8.0",
+  "version": "2.8.1",
   "icon": "./assets/product-logo.svg"
 }

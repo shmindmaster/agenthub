@@ -107,8 +107,6 @@ Optimise for: production readiness, exceptional UX, durable data, secure archite
 
 ## 12. GitHub repository portfolio ceiling
 
-Owner direction, 27 November 2026 (portfolio compliance mission).
-
 - Keep **no more than 20** GitHub repositories owned by `shmindmaster`, counting public, private, archived and forked repositories. Twenty is a ceiling; retain fewer when justified.
 - Keep standalone repositories for meaningful software with continuing product, operational, reusable engineering or maintained open-source value.
 - Remove standalone non-code collections, completed one-time work, redundant projects and low-value experiments after preserving what matters (mirrors/bundles + consolidation into a suitable existing repository).

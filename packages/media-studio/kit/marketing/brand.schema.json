@@ -10,7 +10,7 @@
     "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,40}$" },
     "product": { "type": "string" },
     "label": { "type": "string" },
-    "entity": { "enum": ["abacare", "mahumtech", "personal"], "description": "The entity this brand's films are made for. Imported narration and stills that name a different entity fail unless an entityException is recorded." },
+    "entity": { "enum": ["example-health", "example-labs", "personal"], "description": "The entity this brand's films are made for. Imported narration and stills that name a different entity fail unless an entityException is recorded." },
     "logo": { "type": "string", "description": "Absolute path to the logo lockup (SVG or PNG) drawn on the end card." },
     "colors": {
       "type": "object",

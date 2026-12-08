@@ -3,7 +3,7 @@
   "displayName": "AH-Coding-Agent-Dispatch",
   "description": "Dispatch a task to another coding-agent host through the windowless fleet dispatcher, under registry policy and per-host guards.",
   "author": {
-    "name": "MahumTech"
+    "name": "AgentHub contributors"
   },
   "license": "MIT",
   "keywords": [
@@ -19,6 +19,6 @@
   "agents": [
     "./agents/claude/coding-agent.md"
   ],
-  "version": "0.13.24",
+  "version": "0.13.25",
   "icon": "./assets/icon.svg"
 }

@@ -2,14 +2,14 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "ah-assemblyai",
   "displayName": "AH-AssemblyAI",
-  "description": "Transcribe audio, identify speakers, and analyze transcripts with the hosted AssemblyAI tools. Also speech in the owner's cloned voices for personal and ABACare work.",
+  "description": "Transcribe audio, identify speakers, and analyze transcripts with the hosted AssemblyAI tools. Also speech in cloned voices configured for the account.",
   "disabled": true,
   "suggestedPrompts": [
     "Look up the current AssemblyAI transcript parameters",
     "Transcribe this public audio URL with AssemblyAI"
   ],
   "author": {
-    "name": "MahumTech"
+    "name": "AgentHub contributors"
   },
   "license": "MIT",
   "keywords": [
@@ -19,6 +19,6 @@
     "asr",
     "mcp"
   ],
-  "version": "1.3.5",
+  "version": "1.3.6",
   "logo": "assets/icon.svg"
 }

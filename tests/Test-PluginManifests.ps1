@@ -337,8 +337,8 @@ $iconFieldsByHost = @{
     '.cursor-plugin' = @('logo')
     '.devin-plugin' = @('logo')
 }
-# The single author identity every manifest must declare (owner decision 2026-11-25).
-$expectedAuthor = 'MahumTech'
+# The single author identity every manifest must declare.
+$expectedAuthor = 'AgentHub contributors'
 
 $catalogLabels = @{}
 foreach ($catalogPath in '.agents/plugins/marketplace.json', '.claude-plugin/marketplace.json') {

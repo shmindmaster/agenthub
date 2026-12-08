@@ -13,7 +13,7 @@ try {
     # A stale copy of a retired local-AI owner-voice helper left by an earlier sync is removed, not reported unmanaged.
     New-Item -ItemType Directory -Force -Path $shared | Out-Null
     foreach ($name in $retiredOwnerVoice) { Set-Content -LiteralPath (Join-Path $shared $name) -Value '# stale' -Encoding ascii }
-    # CORE-136: the Azure render job and the Qwen queue clock left by an earlier sync are removed too.
+    # the Azure render job and the Qwen queue clock left by an earlier sync are removed too.
     $retiredKit = @('cloud-render.mjs', 'blob.mjs', 'worker.mjs', 'recast-run.mjs', 'chunk-render.mjs', 'Provision-CloudRender.ps1' | ForEach-Object { Join-Path (Join-Path $runtimeKit 'cloud') $_ }) +
         @((Join-Path (Join-Path $runtimeKit 'screencast') 'queue-qwen-alignment-clock.mjs'), (Join-Path $shared 'queue-qwen-alignment-clock.mjs'))
     foreach ($path in $retiredKit) {

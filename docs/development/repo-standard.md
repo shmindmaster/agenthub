@@ -86,10 +86,10 @@ The existing flat-doc `docsExemptions` are unchanged.
 
 ## Tracker authority
 
-Each repo names one tracker: `linear` (ABACARE team issue IDs),
+Each repo names one tracker: `linear` (the team's issue IDs),
 `github-issues` (OSS repos), or `none` (small sites and tools can use
 `docs/plans/` for complex work). AgentHub uses the
-AgentHub project in ABACARE (the tracker named in that repository's AGENTS.md).
+AgentHub project in its tracker (the tracker named in that repository's AGENTS.md).
 Plans reference tracker IDs and keep status in the tracker.
 
 ## Fleet exceptions and deferred items (2026-08-30)
@@ -100,7 +100,6 @@ reasoned, and machine-visible; they are not failures.
 
 | Repo | Failure | Owner | Evidence / remediation |
 | --- | --- | --- | --- |
-| abacare | Intentional flat ten-document layout | AgentHub registry | Explicit, reasoned `docsExemptions`; no placeholder taxonomy is generated. |
 | crewscore | Intentional flat OSS documentation layout | AgentHub registry | Explicit, reasoned `docsExemptions`; code examples are not treated as links. |
 | lexalign | Generated `apps\web\AGENTS.md` | AgentHub registry | Exact `agentsExemptions` entry; Next.js recreates the file and identifies its generator in the file. |
 

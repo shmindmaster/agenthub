@@ -418,7 +418,7 @@ Report 'both loose skills enumerate noNative and fail closed to exact include el
 Report 'platform skill resolves mutable product identity and account facts instead of copying them' (
     $platformSkillText -match 'sole product identity authority' -and
     $platformSkillText -match 'do not persist a second table in a skill' -and
-    $platformSkillText -notmatch '9V6CGU625U|app\.shmindmaster\.rexa|ai\.abacare\.app|@shmindmaster/recallforge'
+    $platformSkillText -notmatch '9V6CGU625U|app\.shmindmaster\.rexa|@shmindmaster/recallforge'
 ) 'The skill still carries a copied bundle ID, Apple team ID, provider identity, or product exception.'
 $gatedNoNative = Invoke-MobileJson @('sync','agenthub')
 $gatedEvaluate = Invoke-MobileJson @('metro','lawli')

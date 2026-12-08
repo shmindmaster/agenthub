@@ -106,23 +106,17 @@ foreach ($name in $policyFiles) {
 Report 'tracked policy files carry no owner identity, personal paths, or owner-voice rules' ($policyHits.Count -eq 0) "found in: $($policyHits -join ', ')"
 
 # Stranger-facing prose must read as a product, not as a maintainer's private
-# operations log: no dated "owner direction" tags and no internal tracker IDs.
-# Legacy exemptions below are docs whose exact text another test still asserts;
-# shrink this list as those tests move off the literal tracker strings.
+# operations log: no dated maintainer-direction tags and no internal tracker IDs.
+# No file is exempt: operator runbooks live in the private overlay.
 $strangerFacing = '^(README\.md|AGENTS\.md|CONTRIBUTING\.md|global-agent-policy\.md|policy-core\.md|docs/.+\.md)$'
-$strangerExempt = @(
-    'docs/runbooks/pr-review.md',        # Test-PrReview.ps1 asserts the literal "Automatic triggering is still not wired (SH-4411)"
-    'docs/runbooks/codebuild-pr-ci.md',  # Test-CodeBuildPrCi.ps1 requires literal company-name and tracker-ID needles
-    'docs/runbooks/do-interim-release.md' # Test-MobileLaneRetirement.ps1 requires its CORE-107 pointer
-)
 $strangerRules = @(
-    @{ Name = 'no dated owner-direction tags'; Pattern = '(?i)owner direction' }
+    @{ Name = 'no dated owner-direction tags'; Pattern = '(?i)owner\s+direction' }
     @{ Name = 'no internal tracker IDs'; Pattern = '\b(SH|CORE)-\d{2,}\b' }
 )
 foreach ($rule in $strangerRules) {
     $regex = [regex]::new($rule.Pattern)
     $hits = foreach ($f in $files) {
-        if ($f.Relative -notmatch $strangerFacing -or $strangerExempt -contains $f.Relative) { continue }
+        if ($f.Relative -notmatch $strangerFacing) { continue }
         if ($regex.IsMatch($f.Text)) { $f.Relative }
     }
     Report "stranger-facing files: $($rule.Name)" (@($hits).Count -eq 0) "found in: $(@($hits) -join ', ')"

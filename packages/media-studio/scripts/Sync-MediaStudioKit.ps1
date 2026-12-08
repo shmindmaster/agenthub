@@ -181,7 +181,7 @@ $gateScripts = @('derived-audio-clock.mjs', 'hosted-alignment-clock.mjs', 'valid
     'validate-narration.mjs', 'marketing-cut.mjs', 'validate-capture-preflight.mjs', 'validate-pointer-path.mjs', 'validate-frame-integrity.mjs', 'validate-finished-film.mjs', 'validate-picture-integrity.mjs', 'validate-marketing-readiness.mjs', 'speech-only-readiness.mjs', 'build-contact-sheet.mjs',
     'check_visual_variety.py', 'check_picture_relevance.py', 'check_requirements.py',
     'picture-gates.mjs', 'piecewise-capture-clock.mjs', 'physical-result-observations.mjs', 'final-encoder-transform.mjs', 'product-panel-geometry.mjs', 'action-result-review.mjs', 'validate-picture-inputs.mjs', 'render-program.mjs', 'lock-facts.mjs', 'write-captions.mjs', 'merge-designed-cuts.mjs',
-    # model-written layers (SH-4317): the gate and its resolver; the gate reads the model-facing schemas from model-specs-schemas beside it
+    # model-written layers: the gate and its resolver; the gate reads the model-facing schemas from model-specs-schemas beside it
     'validate-model-specs.mjs', 'model-specs-resolve.mjs',
     # public, no-key model catalogue and price quotation, shared with all media hosts
     'quote-runware-models.mjs',
@@ -220,7 +220,7 @@ foreach ($name in @('compose-screencast.mjs', 'campaign-contract.mjs', 'render-o
 Copy-Item -LiteralPath (Join-Path $packageKit 'screencast\campaign-contract.mjs') -Destination (Join-Path $sharedTools 'campaign-contract.mjs') -Force
 # Finishing helpers and the ffmpeg speech-integrity gate. Narration is hosted (governed Azure/ElevenLabs adapters); the
 # retired local owner-voice generator, re-gate and take-reuse scripts are no longer deployed.
-$mediaHelpers = @('narration-preflight.mjs', 'narration-deepgram-policy.json', 'governed_deepgram.py', 'content_runtime.py', 'Finish-Media.ps1', 'Finish-BriefingStems.ps1', 'Test-SpeechIntegrity.ps1')
+$mediaHelpers = @('narration-preflight.mjs', 'narration-deepgram-policy.json', 'narration-entities.json', 'overlay-privacy.mjs', 'governed_deepgram.py', 'content_runtime.py', 'Finish-Media.ps1', 'Finish-BriefingStems.ps1', 'Test-SpeechIntegrity.ps1')
 foreach ($name in $mediaHelpers) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination (Join-Path $sharedTools $name) -Force
 }
@@ -239,18 +239,18 @@ if (-not (Test-Path -LiteralPath $demoStack)) { throw "Canonical demo-stack runn
 Copy-Item -LiteralPath $demoStack -Destination (Join-Path $sharedTools 'demo-stack.mjs') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\plugin.json') -Destination (Join-Path $sharedTools 'plugin.json') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\RELEASE-EVIDENCE.md') -Destination (Join-Path $sharedTools 'RELEASE-EVIDENCE.md') -Force
-# animate-stills.mjs turned screenshots into "footage" for the 2026-08/09 ABACare cuts. It has no place in a
+# animate-stills.mjs turned screenshots into "footage" for the 2026-08/09 Example Health cuts. It has no place in a
 # product-screencast; the receipt requirement already rejects its output, and the file is removed from the kit.
 $stills = Join-Path $sharedTools 'animate-stills.mjs'
 if (Test-Path -LiteralPath $stills) { Remove-Item -LiteralPath $stills -Force; Write-Host "Removed $stills (stills animation is not product footage)" }
-# Local AI is retired (owner direction 2026-10-29): the owner-voice generator, re-gate and take-reuse helpers started a
+# Local AI is retired: the owner-voice generator, re-gate and take-reuse helpers started a
 # local TTS/ASR runtime. Earlier syncs deployed them here; their source lives on in git history, so the deployed copies
 # are retired rather than reported as unmanaged.
 foreach ($retired in @('Generate-OwnerVoice.ps1', 'ReGate-OwnerVoice.ps1', 'OwnerVoice-TakeReuse.ps1')) {
     $retiredPath = Join-Path $sharedTools $retired
     if (Test-Path -LiteralPath $retiredPath) { Remove-Item -LiteralPath $retiredPath -Force; Write-Host "Removed $retiredPath (local AI runtime is retired)" }
 }
-# CORE-136: the Azure render job (Daytona replaced it) and the Qwen queue clock were deployed by earlier syncs.
+# the Azure render job (Daytona replaced it) and the Qwen queue clock were deployed by earlier syncs.
 $retiredKit = @('cloud-render.mjs', 'blob.mjs', 'worker.mjs', 'recast-run.mjs', 'chunk-render.mjs', 'Provision-CloudRender.ps1' | ForEach-Object { Join-Path (Join-Path $RuntimeKit 'cloud') $_ }) +
     @((Join-Path (Join-Path $RuntimeKit 'screencast') 'queue-qwen-alignment-clock.mjs'), (Join-Path $sharedTools 'queue-qwen-alignment-clock.mjs'))
 foreach ($retiredPath in $retiredKit) {

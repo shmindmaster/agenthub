@@ -56,7 +56,7 @@ $agentHubRuntimeRoot = Join-AgentHubPlatformPath -Platform (Get-AgentHubPlatform
 $runtimeRoot = Join-Path $agentHubRuntimeRoot 'sync'
 $statePath = Join-Path $runtimeRoot 'managed-skills.json'
 $capabilities = Get-Content (Join-Path $root 'registry\capabilities.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-# Owner direction 2026-10-30: deploy plugins only. Loose skills are not copied
+# Policy: deploy plugins only. Loose skills are not copied
 # into host skill libraries, and -Apply -Prune removes the copies already there,
 # including unmanaged ones. Installer-verified third-party skills stay in
 # the shared library. Absent keeps the historical deploy-loose-skills

@@ -2,7 +2,7 @@
 """youtube_publish.py: publish and manage a YouTube channel through the YouTube Data API v3.
 
 Replaces browser automation of YouTube Studio. Nothing here is channel-specific: a profile
-(--profile, default "abacare") selects the credential directory
+(--profile, default "default") selects the credential directory
 %LOCALAPPDATA%\\AgentHub\\youtube\\<profile>\\ holding client_secret.json and token.json.
 
 Commands: auth, whoami, inventory, publish, playlist-order, update-meta, delete, verify, stats,
@@ -28,7 +28,7 @@ from pathlib import Path
 SCOPE_DATA = "https://www.googleapis.com/auth/youtube.force-ssl"
 SCOPE_ANALYTICS = "https://www.googleapis.com/auth/yt-analytics.readonly"
 SCOPES = [SCOPE_DATA, SCOPE_ANALYTICS]
-DEFAULT_PROFILE = "abacare"
+DEFAULT_PROFILE = "default"
 PRIVACY = ("public", "unlisted", "private")
 OLD_ACTIONS = ("delete", "unlist", "keep")
 DAILY_SHARED = 10000
@@ -1697,7 +1697,7 @@ def write_flags(p):
 
 def build_parser():
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("--profile", default=DEFAULT_PROFILE, help="credential profile (default: abacare)")
+    common.add_argument("--profile", default=DEFAULT_PROFILE, help="credential profile (default: default)")
     common.add_argument("--profile-dir", help="override the credential directory")
     common.add_argument("--json", action="store_true", help="machine-readable output")
     ap = argparse.ArgumentParser(prog="youtube_publish.py", description=__doc__.split("\n")[0])

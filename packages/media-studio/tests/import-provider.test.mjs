@@ -310,11 +310,11 @@ test('the clone slugs are exactly the private voices narration-preflight.mjs wil
 });
 
 test('entity: brand and manifest must agree unless an exception is recorded, and the ledger row names the entity', async () => {
-  const entityBrand = { ...brand, entity: 'abacare' };
+  const entityBrand = { ...brand, entity: 'example-health' };
   const f = fixture();
   const clash = lintSpec(f.spec, entityBrand, { adSchema, brandSchema, specDir: f.dir });
-  assert.ok(clash.errors.some((e) => e.code === 'entity' && /personal.*abacare/.test(e.message)), JSON.stringify(clash.errors));
-  await assert.rejects(voiceStage(ctxFor(f, {}, { brand: entityBrand })), /entity.*personal.*abacare/);
+  assert.ok(clash.errors.some((e) => e.code === 'entity' && /personal.*example-health/.test(e.message)), JSON.stringify(clash.errors));
+  await assert.rejects(voiceStage(ctxFor(f, {}, { brand: entityBrand })), /entity.*personal.*example-health/);
   const excepted = structuredClone(f.spec);
   excepted.voice.entityException = { reason: 'Owner approved cross-entity use', approvedBy: 'Fixture Owner' };
   assert.deepEqual(lintSpec(excepted, entityBrand, { adSchema, brandSchema, specDir: f.dir }).errors.filter((e) => e.code === 'entity'), []);
@@ -382,12 +382,12 @@ test('b-roll receipt entity follows the same rule', () => {
   const still = png(2);
   writeFileSync(join(f.dir, 'e.png'), still);
   const s = structuredClone(f.spec);
-  s.beats.push({ id: 'B3', kind: 'broll', broll: { provider: 'import', file: 'e.png', sha256: sha(still), source: 'runware', aiGenerated: true, prompt: 'an abstract field of soft light', receipt: { provider: 'runware', requestId: 'r', outputSha256: sha(still), entity: 'mahumtech' } } });
+  s.beats.push({ id: 'B3', kind: 'broll', broll: { provider: 'import', file: 'e.png', sha256: sha(still), source: 'runware', aiGenerated: true, prompt: 'an abstract field of soft light', receipt: { provider: 'runware', requestId: 'r', outputSha256: sha(still), entity: 'example-labs' } } });
   const entityErrors = (b) => lintSpec(s, b, { adSchema, brandSchema, specDir: f.dir }).errors.filter((e) => e.code === 'entity' && e.where === 'main/B3');
-  assert.deepEqual(entityErrors({ ...brand, entity: 'mahumtech' }), []);
-  assert.ok(entityErrors({ ...brand, entity: 'abacare' }).length > 0);
+  assert.deepEqual(entityErrors({ ...brand, entity: 'example-labs' }), []);
+  assert.ok(entityErrors({ ...brand, entity: 'example-health' }).length > 0);
   s.beats[2].broll.entityException = { reason: 'Owner approved cross-entity use', approvedBy: 'Fixture Owner' };
-  assert.deepEqual(entityErrors({ ...brand, entity: 'abacare' }), []);
+  assert.deepEqual(entityErrors({ ...brand, entity: 'example-health' }), []);
 });
 
 test('imported rows stay zero-cost but record what was paid elsewhere', async () => {

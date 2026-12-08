@@ -147,7 +147,7 @@ export async function transcribeWords() {
 }
 
 /**
- * Azure OpenAI speech-to-text through the MahumTech resource (mt-foundary-resource), deployment gpt-transcribe. It returns
+ * Azure OpenAI speech-to-text through the Example Labs resource (example-azure-resource), deployment gpt-transcribe. It returns
  * text, not word timestamps, so word timing stays on the forced aligner. Endpoint and key come from
  * AZURE_OPENAI_ENDPOINT and AZURE_OPENAI_API_KEY by name; neither is printed.
  */

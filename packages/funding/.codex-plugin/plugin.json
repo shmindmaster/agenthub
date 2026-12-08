@@ -1,9 +1,9 @@
 {
   "name": "ah-funding",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Find, verify, rank and plan funding opportunities for a product portfolio, keeping one register of decisions.",
   "author": {
-    "name": "MahumTech"
+    "name": "AgentHub contributors"
   },
   "license": "MIT",
   "keywords": [
@@ -19,7 +19,7 @@
     "displayName": "AH-Funding",
     "shortDescription": "Find, verify and rank funding for your products.",
     "longDescription": "Find, verify, rank and plan funding opportunities for a product portfolio, keeping one register of decisions.",
-    "developerName": "MahumTech",
+    "developerName": "AgentHub contributors",
     "category": "Productivity",
     "capabilities": [
       "Read",

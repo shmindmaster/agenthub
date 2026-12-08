@@ -96,7 +96,7 @@ film. Keep the final review specific to its declared purpose.
 - Do not narrate visible chrome. Name the result after it appears.
 - If the voice names a config or integration, a scene shows it.
 - A line names only what the cursor will move to: one target per beat.
-- One voice per film or series, from `skills/produce/references/voice-recipes.md`. Clones are for ABACare films, or a job where the owner asks for one.
+- One voice per film or series, from `skills/produce/references/voice-recipes.md`. Clones are for Example Health films, or a job where the owner asks for one.
 - Stakeholder Q&A: `speaker` `ryan`, `vivian` or `aiden` on a labeled question card. The host carries most lines.
 
 ## No fluff

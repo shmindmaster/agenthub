@@ -12,14 +12,14 @@ import { executeAssembly, inspectElevenLabs, eligibleAssemblyVoice, makeBatches,
 const now = Date.parse('2026-11-22T18:30:00Z');
 const env = { ASSEMBLYAI_API_KEY: 'fixture-key', OPENAI_API_KEY: 'openai-fixture', DEEPGRAM_API_KEY: 'dg-fixture' };
 const hash = value => createHash('sha256').update(value).digest('hex');
-const auth = (quote, outputDir, maxUsd = 1) => ({ quoteSha256: hash(JSON.stringify(quote)), entity: 'abacare',
+const auth = (quote, outputDir, maxUsd = 1) => ({ quoteSha256: hash(JSON.stringify(quote)), entity: 'example-health',
   maxUsd, outputDir, ownerApproval: 'fixture approval' });
-const snapshot = (key, availableUsd = 20) => ({ entity: 'abacare', source: 'dashboard', availableUsd,
+const snapshot = (key, availableUsd = 20) => ({ entity: 'example-health', source: 'dashboard', availableUsd,
   observedAt: new Date(now).toISOString(), credentialSha256: hash(key) });
 const snapshots = { assemblyai: snapshot(env.ASSEMBLYAI_API_KEY), openai: snapshot(env.OPENAI_API_KEY), deepgram: snapshot(env.DEEPGRAM_API_KEY) };
 const stock = { source: 'assemblyai', visibility: 'public', status: 'active', language: 'english', ready_models: ['assemblyai-tts-1'] };
 const voices = { assemblyai: 'aai-jane', deepgram: 'flux-sienna-en', openai: 'marin' };
-const script = { entity: 'abacare', longForm: true, turns: [{ text: 'The answer opens here.', voices }, { text: 'The answer continues here.', voices }] };
+const script = { entity: 'example-health', longForm: true, turns: [{ text: 'The answer opens here.', voices }, { text: 'The answer continues here.', voices }] };
 const openaiRate = '### Text tokens\n| Input | $0.6 | 1M tokens |\n### Audio tokens\n| Output | $20 | 1M tokens |\n### Image tokens';
 const assemblyRate = '| AssemblyAI-TTS-1 | \\$15 per 1M input characters | Available |';
 const deepgramPolicy = JSON.parse(readFileSync(new URL('../scripts/narration-deepgram-policy.json', import.meta.url), 'utf8'));
@@ -128,7 +128,7 @@ test('group adjacent same-speaker turns and preserve order, exact Unicode and cu
   assert.equal(makeBatches({ entity: 'personal', turns: [{ text: 'A', speaker: 'A' }, { text: 'B', speaker: 'B' }] }, 'assemblyai'), null);
 });
 
-test('stock narration defaults to Deepgram, and to AssemblyAI only for ABACare or when named', async () => {
+test('stock narration defaults to Deepgram, and to AssemblyAI only for Example Health or when named', async () => {
   const budget = { readDeepgramBudget: () => 1_000_000 };
   const personal = Object.fromEntries(Object.entries(snapshots).map(([k, v]) => [k, { ...v, entity: 'personal' }]));
   const film = { ...script, entity: 'personal', turns: script.turns.map(({ text }) => ({ text })) };
@@ -137,10 +137,10 @@ test('stock narration defaults to Deepgram, and to AssemblyAI only for ABACare o
   assert.equal((await preflight({ ...film, provider: 'assemblyai' }, { ...fake(), snapshots: personal, now, env })).pick, 'assemblyai');
   assert.equal((await preflight(script, { ...fake(), snapshots, now, env, ...budget })).pick, 'assemblyai');
   const uncast = await preflight({ ...script, turns: film.turns }, { ...fake(), snapshots, now, env, ...budget });
-  assert.equal(uncast.pick, null, 'an ABACare script that names no voice gets no stock substitute');
+  assert.equal(uncast.pick, null, 'an Example Health script that names no voice gets no stock substitute');
 });
 
-test('ABACare narration uses funded AssemblyAI; quote only performs reads', async () => {
+test('Example Health narration uses funded AssemblyAI; quote only performs reads', async () => {
   const provider = fake();
   const quote = await preflight(script, { ...provider, snapshots, now, env });
   assert.equal(quote.pick, 'assemblyai');
@@ -161,7 +161,7 @@ test('unknown, stale, low, and mismatched funding never become available credit'
   }
 });
 
-test('an ABACare voice that cannot run is never replaced by another provider unless the job names one', async () => {
+test('an Example Health voice that cannot run is never replaced by another provider unless the job names one', async () => {
   for (const option of [{ assemblyRateDoc: 'changed' }, { voice: { ...stock, visibility: 'private' } }]) {
     const q = await preflight(script, { ...fake(option), snapshots, now, env });
     assert.equal(q.pick, null);
@@ -216,7 +216,7 @@ test('ambiguous provider failure fences the exact request without retrying', asy
 test('OpenAI eligibility checks the built-in voice and estimates unspaced speech', async () => {
   const text = '企業向けの取引処理とシステム改善。'.repeat(40);
   const options = { ...fake(), now, env, snapshots: { openai: snapshot(env.OPENAI_API_KEY, 0.001) } };
-  const wanted = { entity: 'abacare', provider: 'openai', language: 'japanese', turns: [{ text }] };
+  const wanted = { entity: 'example-health', provider: 'openai', language: 'japanese', turns: [{ text }] };
   const quote = await preflight(wanted, options);
   assert.equal(quote.pick, null);
   assert.ok(quote.candidates[2].estimatedUsd > 0.01);
@@ -335,12 +335,12 @@ test('renewal prices only missing wallet spend and preserves the cumulative auth
 
 test('private AssemblyAI clone requires scoped approval and current provider consent', () => {
   const clone = { slug: 'sarosh-hussain', source: 'customer_upload', visibility: 'private', status: 'active', language: 'english', zone: 'us', ready_models: ['assemblyai-tts-1'], consent: { attested: true, attested_at: '2026-11-20T00:00:00Z' }, retention: { expires_at: '2027-01-01T00:00:00Z' } };
-  const approved = { entity: 'abacare', privateVoiceApprovals: [{ voice: 'sarosh-hussain', entity: 'abacare', ownerApproval: 'approved for film' }] };
+  const approved = { entity: 'example-health', privateVoiceApprovals: [{ voice: 'sarosh-hussain', entity: 'example-health', ownerApproval: 'approved for film' }] };
   assert.equal(eligibleAssemblyVoice(clone, 'sarosh-hussain', approved, now), true);
-  assert.equal(eligibleAssemblyVoice(clone, 'sarosh-hussain', { entity: 'abacare' }, now), false);
+  assert.equal(eligibleAssemblyVoice(clone, 'sarosh-hussain', { entity: 'example-health' }, now), false);
   assert.equal(eligibleAssemblyVoice(clone, 'other', approved, now), false);
-  assert.equal(eligibleAssemblyVoice({ ...clone, slug: 'other' }, 'other', { ...approved, privateVoiceApprovals: [{ voice: 'other', entity: 'abacare', ownerApproval: 'yes' }] }, now), false);
+  assert.equal(eligibleAssemblyVoice({ ...clone, slug: 'other' }, 'other', { ...approved, privateVoiceApprovals: [{ voice: 'other', entity: 'example-health', ownerApproval: 'yes' }] }, now), false);
   assert.equal(eligibleAssemblyVoice({ ...clone, consent: { attested: false } }, 'sarosh-hussain', approved, now), false);
   assert.equal(eligibleAssemblyVoice({ ...clone, retention: { expires_at: '2026-11-21T00:00:00Z' } }, 'sarosh-hussain', approved, now), false);
-  assert.equal(eligibleAssemblyVoice(clone, 'sarosh-hussain', { ...approved, entity: 'mahumtech' }, now), false);
+  assert.equal(eligibleAssemblyVoice(clone, 'sarosh-hussain', { ...approved, entity: 'example-labs' }, now), false);
 });

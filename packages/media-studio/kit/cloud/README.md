@@ -24,7 +24,7 @@ node cloud-ai.mjs qa     --images <contact-sheet.jpg> [...] --prompt <context> -
 * **review / qa**: Anthropic (latest Opus) only by default. There is no automatic fallback to a different paid
   provider: exhausted credit, an auth failure or a free-tier quota refusal stops with the blocker named, and
   `--provider azure-openai|gemini|openai` must be passed to use another (Azure OpenAI is `gpt-6-luna` by default, or `gpt-6.1-sol`, on
-  resource `mt-foundary-resource`, Entra auth, key auth disabled). Rate-limit retries stay on the same provider. `--client` material never goes to Anthropic and
+  resource `example-azure-resource`, Entra auth, key auth disabled). Rate-limit retries stay on the same provider. `--client` material never goes to Anthropic and
   defaults to Azure OpenAI in the owner's tenant. The report has score 0–100, pass, findings with fixes, provider,
   model and usage. Exit 0 means pass.
 * **Deadlines**: a model or speech call is cut off after 300 s plus the time its upload needs at 2 Mbit/s, body included. A call that times out
@@ -120,7 +120,7 @@ Fields:
   within retention and not canceled, failed or purged: `sha256`, `storageObject`, `bytes`,
   `mediaType`, `width`, `height`, `altText`, `textEquivalent`, `reviewer`, `reviewedAt`.
 
-A consumer (for example Empowera SH-3721) imports only `approved[]`, re-hashes each
+A consumer (for example Empowera imports only `approved[]`, re-hashes each
 `storageObject` and rejects any mismatch, checks `source.version`/`source.sha256` against
 the SOP revision it is attaching to, and still applies its own SME release. A superseding
 job rewrites the old job's inventory with `selected: false` and an empty `approved[]`;

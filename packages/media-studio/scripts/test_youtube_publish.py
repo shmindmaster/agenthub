@@ -514,7 +514,7 @@ class SecretTests(Base):
         for bad in ("../x", "a/b", "", "a b"):
             with self.assertRaises(yp.Usage):
                 yp.profile_dir(bad)
-        self.assertTrue(str(yp.profile_dir("abacare")).endswith(os.path.join("youtube", "abacare")))
+        self.assertTrue(str(yp.profile_dir("example-health")).endswith(os.path.join("youtube", "example-health")))
 
     def test_gitignore_covers_credentials(self):
         root = Path(__file__).resolve().parents[3]

@@ -2,7 +2,8 @@
   "schema": "media-studio/provider-routing/1",
   "revision": "provider-routing-2026-11-25-1",
   "asOf": "2026-11-25",
-  "basis": "Provider capabilities and public pricing docs reviewed 2026-11-10; owner credit routing updated 2026-11-23 and the Deepgram Flux rate re-checked that day. Balances named on lanes below date from 2026-11-03 to 2026-11-06 and are stale: a balance older than a week, or missing, is unknown. Read the live balance where each lane says and record it in the private credits ledger before a paid run.",
+  "defaultIdentity": "example-labs",
+  "basis": "Provider capabilities and public pricing docs reviewed 2026-11-10; Balances named on lanes below are examples and go stale: a balance older than a week, or missing, is unknown. Read the live balance where each lane says and record it in the private credits ledger before a paid run.",
   "rules": [
     "Before any paid generation, name the owning entity, read its live balance, and use the provider with the most usable credit for it. Credits fund only their own entity and are used before pay-as-you-go spend; a credit is not permission to raise a spending cap.",
     "Live Runware catalogue (2026-11-10): Seedream 5.5 is coming-soon; do not route or infer production availability from its public model page. MiniMax H3 Image promotion covers 4K only until November 17. MiniMax H3 Lite/Highspeed video pricing is promotional until December 31; P-Video-2-Pro-Replace discount until November 19 is for person replacement, not general text-to-video; Kling 4.0 Flash 15% discount expires November 10. Always re-quote live schemas and never hardcode promotions as evergreen defaults.",
@@ -12,12 +13,12 @@
     "AssemblyAI generates speech (TTS-1 stock voices and consented cloned voices) and analyzes speech, including a second transcript or timestamp opinion when explicitly requested; it does not generate images or video. ElevenLabs offers premium voice and music/effects/ASR candidates; use it only with a written reason in the job, through the governed adapter and the owner's authorization.",
     "For every creative asset choose the approved film mode and storyboard goal first, then compare accepted media and available generation on equal quality and cost. Fully synthetic image/video/3D/UI and human scenes may be the whole movie in vision, fiction, abstract or conceptual modes. Only factual demonstrations of current functionality require real capture.",
     "Cheapest lane that passes QA wins for a picture. A free picture lane (Remotion kit, Lottie, hand-drawn SVG, Playwright capture) beats any paid picture lane. Voice has no free lane.",
-    "For new narration, use scripts/narration-preflight.mjs to check current rates and available funding. Stock (non-cloned) voices come from Deepgram Flux (flux-sienna-en or flux-haley-en, MahumTech project) for every film except ABACare, then MahumTech Azure Speech, then OpenAI. ABACare films use AssemblyAI on ABACare credit, cast with the cloned voices: the consented co-founder (her own recorded consent) for marketing, parent-facing, social and general product films, Sarosh for technical and business ones, each with the owner approval recorded in the job, and no stock substitute. Any other film uses a clone, AssemblyAI or ElevenLabs only when the owner asks for it by name in that job; the co-founder's clone stays inside ABACare and personal films (owner direction 2026-11-25). Preserve accepted takes and explicitly pinned casts. Marin on Azure OpenAI is gated for directed narration. MAI remains in public preview. It and the other documented Azure candidates stay gated. Windows Narrator, SAPI, System.Speech, OneCore, edge-tts, espeak, say and HeyGen stock avatar voices are forbidden. If the governed route cannot run, deliver the cut silent with the lines on screen.",
-    "MahumTech Azure (mt-foundary-resource) is the image default for every entity except ABACare and the speech fallback after Deepgram. ABACare images use the OpenAI ABACare org grant until it expires on 2026-11-26, then Runware API credit. New narration follows the live narration preflight.",
-    "ElevenLabs is never a recipe default; use it only with a written reason in the job, through the governed adapter. Clones: Sarosh, and the consented co-founder from her own recorded consent, for ABACare films, or a job where the owner asks for one, through AssemblyAI cloned voices. An ElevenLabs clone of the same two people needs that request written in the job manifest. A standing exception is the owner PVC on Eleven v4 for the manifest-named a pursuit named only in the private manifest (owner direction 2026-11-03). Deepgram has no self-serve cloning, so it is not a clone route.",
+    "For new narration, use scripts/narration-preflight.mjs to check current rates and available funding. Stock (non-cloned) voices come from Deepgram Flux (flux-sienna-en or flux-haley-en, Example Labs project) for every film except Example Health, then Example Labs Azure Speech, then OpenAI. Example Health films use AssemblyAI on Example Health credit, cast with the cloned voices: the consented co-founder (her own recorded consent) for marketing, parent-facing, social and general product films, the owner for technical and business ones, each with the owner approval recorded in the job, and no stock substitute. Any other film uses a clone, AssemblyAI or ElevenLabs only when the owner asks for it by name in that job; the co-founder's clone stays inside Example Health and personal films. Preserve accepted takes and explicitly pinned casts. Marin on Azure OpenAI is gated for directed narration. MAI remains in public preview. It and the other documented Azure candidates stay gated. Windows Narrator, SAPI, System.Speech, OneCore, edge-tts, espeak, say and HeyGen stock avatar voices are forbidden. If the governed route cannot run, deliver the cut silent with the lines on screen.",
+    "Example Labs Azure (example-azure-resource) is the image default for every entity except Example Health and the speech fallback after Deepgram. Example Health images use the OpenAI Example Health org grant while the grant lasts, then Runware API credit. New narration follows the live narration preflight.",
+    "ElevenLabs is never a recipe default; use it only with a written reason in the job, through the governed adapter. Clones: the owner, and the consented co-founder from her own recorded consent, for Example Health films, or a job where the owner asks for one, through AssemblyAI cloned voices. An ElevenLabs clone of the same two people needs that request written in the job manifest. A standing exception is the owner PVC on Eleven v4 for a pursuit named only in the private manifest. Deepgram has no self-serve cloning, so it is not a clone route.",
     "Higgsfield, Runway and Google Vertex spend stays frozen until the owner approves it in the current task. The funded generative-video lane is IrukaDark (approved hero shots only).",
     "Local AI is off on this PC: no local models, TTS, STT or embedders. Self-hosted models on cloud GPUs are allowed inside the compute caps.",
-    "The owner picks the entity each film is made for; name it in the quote and never stop on ownership. Credits pay only for their own entity. Personal films have no credit pool of their own: they use Deepgram stock voices (MahumTech project), or a clone (ABACare AssemblyAI account) only when the owner asks for it in that job, and that spend is logged as personal.",
+    "The owner picks the entity each film is made for; name it in the quote and never stop on ownership. Credits pay only for their own entity. Personal films have no credit pool of their own: they use Deepgram stock voices (Example Labs project), or a clone (Example Health AssemblyAI account) only when the owner asks for it in that job, and that spend is logged as personal.",
     "Do not introduce a provider merely because a key or a startup credit exists for it.",
     "Every lane is exposed to the agent, including by-hand ones: run route_media.py --catalog to see all of them with their mode (script, api, connector or browser) and status. A browser lane is driven through Claude in Chrome on the owner's already signed-in session; never enter credentials or card details, ask before each download, and judge the file before it is accepted.",
     "A frozen lane is listed with what would unfreeze it. Frozen means the owner has not approved that spend in this task, not that the capability is hidden.",
@@ -119,10 +120,10 @@
         "audio"
       ],
       "status": "ready",
-      "cost": "MahumTech Azure credit (expires 2027-10-17); read the live balance before a paid run",
-      "identity": "mahumtech",
+      "cost": "Example Labs Azure credit; read the live balance before a paid run",
+      "identity": "example-labs",
       "how": "scripts/governed_azure_speech.py with an authorization manifest and ledger. Pin names through pronunciation_lexicon.json first.",
-      "notes": "Stock narration fallback after Deepgram for every entity except ABACare, and the voice of established Azure recipes. Governed GA DragonHD voices are Ava, Andrew, Emma2 and Andrew2; Emma2 or Andrew2 for conversational walkthroughs, with Ava as fallback. No style argument. See the voice recipes for gated options."
+      "notes": "Stock narration fallback after Deepgram for every entity except Example Health, and the voice of established Azure recipes. Governed GA DragonHD voices are Ava, Andrew, Emma2 and Andrew2; Emma2 or Andrew2 for conversational walkthroughs, with Ava as fallback. No style argument. See the voice recipes for gated options."
     },
     {
       "id": "windows-narrator",
@@ -150,8 +151,8 @@
       ],
       "status": "ready",
       "cost": "Azure credit, about $0.007 for a low-quality 1536x1024 picture (measured 2026-11-06), quoted as an upper bound before any run",
-      "identity": "mahumtech",
-      "how": "scripts/generate_stills.py <jobRoot> (quote), then --run. Deployments gpt-image-2.5-flare (default) and gpt-image-2.5-sunburst on mt-foundary-resource; override with MEDIA_STUDIO_AZURE_IMAGE_DEPLOYMENT. Key auth through AZURE_OPENAI_ENDPOINT and AZURE_OPENAI_API_KEY; the Entra principal lacks the images data action, so do not rely on it.",
+      "identity": "example-labs",
+      "how": "scripts/generate_stills.py <jobRoot> (quote), then --run. Deployments gpt-image-2.5-flare (default) and gpt-image-2.5-sunburst on example-azure-resource; override with MEDIA_STUDIO_AZURE_IMAGE_DEPLOYMENT. Key auth through AZURE_OPENAI_ENDPOINT and AZURE_OPENAI_API_KEY; the Entra principal lacks the images data action, so do not rely on it.",
       "notes": "Verified by a real call on 2026-11-06 (158 output tokens, a photographic dock scene). Best photographic quality of the ready lanes. No text, logos or likenesses of real people in the picture: text goes in the kit. Microsoft Learn (updated 2026-11-24) lists gpt-image-2.5-flare and -sunburst but no 2.6, and the token rates match 2.6, so staying on 2.5 costs nothing extra."
     },
     {
@@ -163,9 +164,9 @@
       ],
       "status": "frozen",
       "cost": "Creator plan; read GET /v1/user/subscription before a run",
-      "identity": "mahumtech",
+      "identity": "example-labs",
       "how": "Only with a written reason in the job and the owner's authorization; never a recipe default. Authorized jobs run scripts/elevenlabs_cli.py: `tts` for single-voice speech and `dialogue` for multi-voice text-to-dialogue on eleven_v4, each with its own immutable manifest kind and epoch ledger.",
-      "notes": "Owner direction 2026-11-23: ElevenLabs only with a written reason, because it burns credit fast; clones of Sarosh and the consented co-founder go through AssemblyAI first. Owner direction 2026-11-03: a pursuit named only in the private manifest may use the owner PVC on Eleven v4. Owner direction 2026-11-11 (Revolva film session): owner-authorized jobs may use ElevenLabs dialogue, sound effects and music under the same manifest, ledger, fence and acceptance controls as speech."
+      "notes": "ElevenLabs only with a written reason, because it burns credit fast; clones of the owner and the consented co-founder go through AssemblyAI first. A pursuit named only in the private manifest may use the owner PVC on Eleven v4. owner-authorized jobs may use ElevenLabs dialogue, sound effects and music under the same manifest, ledger, fence and acceptance controls as speech."
     },
     {
       "id": "deepgram-flux",
@@ -180,7 +181,7 @@
       "cost": "Deepgram, published $0.045 per 1,000 characters for Flux TTS (2026-11-23)",
       "identity": "any",
       "how": "New narration: node scripts/narration-preflight.mjs quote, then the governed scripts/deepgram_cli.py batch endpoint (POST /v2/speak) with flux-sienna-en or flux-haley-en. Prepared support prompts: --voice flux-haley-en --expressivity 0 at normal speed. The CLI defaults to flux-sienna-en for existing callers.",
-      "notes": "Default stock narration for every film except ABACare (owner direction 2026-11-23), on the MahumTech project, whose credit does not expire; Flux TTS spend is matched $1 for $1 in credit up to $500 through 2026-12-31. Read funding in the Deepgram console: the API key lacks billing:read. Streaming and interruption require a separate integration."
+      "notes": "Default stock narration for every film except Example Health, on the Example Labs project, whose credit does not expire; Flux TTS spend is matched $1 for $1 in credit under a time-limited promotion. Read funding in the Deepgram console: the API key lacks billing:read. Streaming and interruption require a separate integration."
     },
     {
       "id": "runware-fish-s2",
@@ -219,10 +220,10 @@
         "voice"
       ],
       "status": "conditional",
-      "cost": "ABACare AssemblyAI credit at the live TTS-1 character rate; read the balance in the dashboard (Settings > Billing, no balance API).",
-      "identity": "abacare",
+      "cost": "Example Health AssemblyAI credit at the live TTS-1 character rate; read the balance in the dashboard (Settings > Billing, no balance API).",
+      "identity": "example-health",
       "how": "node scripts/narration-preflight.mjs quote script.json funding.json; execute only with the pinned quote, current funding and exact job authorization.",
-      "notes": "Reserved for ABACare films, cast with the clones of Sarosh and of the consented co-founder (her own recorded consent, each from that person's own reference recording), and for a job where the owner asks for it by name. Everything else uses Deepgram. Group adjacent same-speaker text within the HTTP limit; no Batch discount assumed."
+      "notes": "Reserved for Example Health films, cast with the clones of the owner and of the consented co-founder (her own recorded consent, each from that person's own reference recording), and for a job where the owner asks for it by name. Everything else uses Deepgram. Group adjacent same-speaker text within the HTTP limit; no Batch discount assumed."
     },
     {
       "id": "runware-seed-audio",
@@ -305,10 +306,10 @@
         "background"
       ],
       "status": "ready",
-      "cost": "Runware Startup Program API credit (ABACare, no expiry; read it with the accountManagement getDetails task, the 2026-11-04 reading is stale); $0.0062 per 1536x1024 picture (reported by the provider, 2026-11-06)",
+      "cost": "Runware Startup Program API credit (Example Health; read it with the accountManagement getDetails task); $0.0062 per 1536x1024 picture (reported by the provider, 2026-11-06)",
       "identity": "any",
       "how": "scripts/generate_stills.py <jobRoot> --lane runware-image. Default and ONLY validated model in this fixed-payload adapter is runware:z-image@0. Other image models require a schema-specific governed adapter and matching price quote; MEDIA_STUDIO_RUNWARE_IMAGE_MODEL override is intentionally refused before paid calls. RUNWARE_API_KEY from the environment.",
-      "notes": "The cheap draft and iteration lane. Verified by a real call on 2026-11-06. The API credit and Runware Serverless (a separate dedicated-GPU product whose daily low-balance email does not affect API calls) are two separate pools; never report one as the other. The credit belongs to ABACare: ABACare images move here after the OpenAI grant expires on 2026-11-26. The SOP-bound training adapter (kit/cloud/runware-image.mjs) is separate and stays for Empowera training stills."
+      "notes": "The cheap draft and iteration lane. Verified by a real call on 2026-11-06. The API credit and Runware Serverless (a separate dedicated-GPU product whose daily low-balance email does not affect API calls) are two separate pools; never report one as the other. The credit belongs to Example Health: Example Health images move here after the OpenAI grant expires. The SOP-bound training adapter (kit/cloud/runware-image.mjs) is separate and stays for training stills."
     },
     {
       "id": "irukadark",
@@ -325,12 +326,12 @@
         "screenplay-draft"
       ],
       "status": "conditional",
-      "cost": "IrukaDark credit, 12,568 credits left after one test clip (12,800 read from Settings > Plans & Billing on 2026-11-06; the F6S 10k code is already redeemed, plan label still Free). A 5 s 720p Seedance 2.5 clip with audio costs 232 credits, so about 54 more clips.",
+      "cost": "IrukaDark credit; read the balance from Settings > Plans & Billing before a run. A 5 s 720p Seedance 2.5 clip with audio costs 232 credits.",
       "identity": "any",
       "creditsPerClip": 232,
       "clipSeconds": 5,
       "how": "Driven by hand through the signed-in Chrome (Claude in Chrome), never an API: nothing in the app exposes one. Pages: https://irukadark.com/ai/video (Seedance 2.5, 5s, 16:9, 720p, audio on), https://irukadark.com/ai/image, and the Audio and Screenplay entries in the sidebar. Write the prompt from the scene's visual.prompt, generate one clip, look at it, then download it into <jobRoot>/assets/clips/ (ask before each download) and set visual.src. Append the credits spent to qa/spend-ledger.jsonl. Read skills/produce/references/irukadark.md.",
-      "notes": "The credit sits on the abacare.ai Google login; the owner picks the entity per film, so name it in the quote and never stop on it. A free-plan balance can change without notice, so read the credit counter again before a run of clips. Approved hero shots only, one shot at a time, never a bulk run. Output is a generated clip: no real people, no logos, no claims about a real product. Verified by one real clip on 2026-11-06: 232 credits charged exactly (12,800 to 12,568), about 4 minutes to render, a 5 s 720p clip of a truck at a dawn dock with the prompt followed. Only the thumbnail frame was inspected, not a playback, and the file was not downloaded, so judge motion and audio on the downloaded file before accepting any clip. It stays conditional because it is by hand and slow."
+      "notes": "The credit sits on the example.com Google login; the owner picks the entity per film, so name it in the quote and never stop on it. A free-plan balance can change without notice, so read the credit counter again before a run of clips. Approved hero shots only, one shot at a time, never a bulk run. Output is a generated clip: no real people, no logos, no claims about a real product. Verified by one real clip on 2026-11-06: 232 credits charged exactly, about 4 minutes to render, a 5 s 720p clip of a truck at a dawn dock with the prompt followed. Only the thumbnail frame was inspected, not a playback, and the file was not downloaded, so judge motion and audio on the downloaded file before accepting any clip. It stays conditional because it is by hand and slow."
     },
     {
       "id": "runware-video",
@@ -358,10 +359,10 @@
       ],
       "status": "conditional",
       "mode": "browser",
-      "cost": "Manus Pro (company), 4,000 monthly credits plus 300 daily refresh credits recorded 2026-11-05; renews 2027-11-05. The daily credits are reported as limited to its Lite model and the monthly credits reset, so do not treat them as banked.",
-      "identity": "abacare",
+      "cost": "Manus plan credits: monthly credits plus daily refresh credits. The daily credits are reported as limited to its Lite model and the monthly credits reset, so do not treat them as banked.",
+      "identity": "example-health",
       "how": "Interactive browser session on the owner's signed-in Manus account through Claude in Chrome. Describe the campaign, let it produce images or clips, then download the winners into <jobRoot>/assets/ after asking. No API, connector or MCP is installed for it.",
-      "notes": "Not tested from this plugin. Billing contact and plan facts are as recorded in the Linear ledger, not read from the console. No new connector grants and no production hosting on it."
+      "notes": "Not tested from this plugin. Billing contact and plan facts are as recorded in the credits ledger, not read from the console. No new connector grants and no production hosting on it."
     },
     {
       "id": "descript-edit",
@@ -389,10 +390,10 @@
       ],
       "status": "conditional",
       "mode": "connector",
-      "cost": "Adobe plan paid through 2026-11-19 PT, renewal canceled; remaining Firefly credit not recorded",
-      "identity": "mahumtech",
+      "cost": "Adobe plan credit; remaining Firefly credit not recorded",
+      "identity": "example-labs",
       "how": "Adobe for creativity connector: video_create_quick_cut, video_resize, image_generative_expand, image_crop_and_resize, asset_search for Adobe Stock. Call adobe_mandatory_init first.",
-      "notes": "Checked 2026-11-06: the connector documents text-to-image and generative fill as not available, so it cannot make a new picture or clip. Expires 2026-11-19."
+      "notes": "Checked 2026-11-06: the connector documents text-to-image and generative fill as not available, so it cannot make a new picture or clip."
     },
     {
       "id": "elevenlabs-music-sfx",
@@ -404,9 +405,9 @@
       "status": "frozen",
       "mode": "api",
       "cost": "ElevenLabs Creator plan, about 116,400 characters left (speech); music and sound-effect usage is not separately recorded. Adapter pricing: 200 credits per sound-generation call, 900 credits per minute of music",
-      "identity": "mahumtech",
+      "identity": "example-labs",
       "how": "Do not call it by default. Owner-authorized jobs run scripts/elevenlabs_cli.py `sfx` (model eleven_text_to_sound_v3) and `music` (model music_v2_5, prompt only with force_instrumental and --music-length-ms; composition plans are refused because the API cannot force an instrumental plan) with their own immutable manifest kinds, offline `sfx-quote`/`music-quote` first. Video to Music stays without a governed lane.",
-      "notes": "Owner direction 2026-11-11 (Revolva film session): owner-authorized jobs may use ElevenLabs dialogue, sound effects and music. Every paid call still needs that job's own manifest and stays frozen until the owner grants it in the current task. A Professional Voice Clone named SH exists on the account; it runs only for a pursuit named only in the private manifest (owner direction 2026-11-03); every other film keeps the no-clone rule."
+      "notes": "Owner-authorized jobs may use ElevenLabs dialogue, sound effects and music. Every paid call still needs that job's own manifest and stays frozen until the owner grants it in the current task. A Professional Voice Clone exists on the account; it runs only for a pursuit named only in the private manifest; every other film keeps the no-clone rule."
     },
     {
       "id": "assemblyai-stt",
@@ -417,7 +418,7 @@
       ],
       "status": "conditional",
       "cost": "AssemblyAI wallet, $310 recorded, autopay off",
-      "identity": "abacare",
+      "identity": "example-health",
       "how": "Optional second opinion for word clocks. Azure speech word boundaries stay the clock for synthetic voices.",
       "notes": "Do not introduce it merely because the wallet exists."
     },
@@ -455,10 +456,10 @@
         "hero-shot"
       ],
       "status": "frozen",
-      "cost": "Google Cloud $300 trial to 2027-02-03; restricted GenAI credit expires 2026-12-06",
+      "cost": "Google Cloud trial credit; restricted GenAI credit expires",
       "identity": "personal-gmail",
-      "how": "Project sh-docs-search-9863 only, with ADC, never keys, never re-link billing. Read guidance/google-cloud.md first.",
-      "notes": "Veo and Imagen are in reach but spend needs owner approval. Not for ABACare."
+      "how": "The one designated project only, with ADC, never keys, never re-link billing. Read guidance/google-cloud.md first.",
+      "notes": "Veo and Imagen are in reach but spend needs owner approval. Not for Example Health."
     },
     {
       "id": "notebooklm-draft",
@@ -512,8 +513,8 @@
         "still-by-hand"
       ],
       "status": "conditional",
-      "cost": "Canva Business free to 2027-03-28",
-      "identity": "mahumtech",
+      "cost": "Canva Business plan",
+      "identity": "example-labs",
       "how": "Canva connector for static templates and social variants. Not a film lane.",
       "notes": "Static pieces only. Its generate-image tool also works (checked 2026-11-06: a photoreal dock scene), but the connector returns only a Canva media id and a thumbnail, so the full-size file has to be exported by hand from Canva. A by-hand still source, never the scripted one."
     },
@@ -566,9 +567,9 @@
       ],
       "status": "ready",
       "cost": "OpenAI direct gpt-image-2.6: $5 text in, $8 image in, $30 image out per 1M tokens; about $0.04 low to $0.37 max per 1536x1024 picture (planning estimate). Standard tier: the pricing page also lists half-price Batch rates for 2.6, but both 2.6 model pages mark the Batch endpoint not supported, so do not plan on Batch",
-      "identity": "abacare",
-      "how": "kit/marketing/lib/providers/openai.mjs with OPENAI_API_KEY (direct OpenAI account, separate from Azure OpenAI). Quote first with scripts/estimate-job-cost.mjs; the ledger records actual usage. generateImage({model}) with gpt-image-2.6-flare (default) or gpt-image-2.6-sunburst (hero, precise edits). The governed still path is scripts/generate_stills.py <jobRoot> --lane openai-image (quote first, then --run; MEDIA_STUDIO_OPENAI_IMAGE_MODEL=gpt-image-2.6-sunburst for the precision tier; visual.complexity low, medium or high); it serves ABACare jobs only (picked automatically until 2026-11-26), and every other identity is refused because credits fund only their own entity.",
-      "notes": "Verified 2026-11-13: gpt-image-2.6-flare low 1024x1024 (824 output tokens). Flare first, Sunburst as the precision escalation; azure-image and runware-image stay available. Not for exact product UI, charts or text: use capture and the kit. ABACare images use the ABACare org grant until it expires on 2026-11-26, then runware-image: after that date generate_stills.py refuses this lane for ABACare rather than pay as you go. Read against developers.openai.com on 2026-11-25: both models bill $5 text in, $1.25 cached text, $8 image in, $2 cached image, $30 image out per 1M (cached rates apply to the Responses image tool only, not to the Images API). SVG output, animated GIF output, markup-guided edits and the complexity field are real 2.6 API features, but no governed adapter produces SVG, GIF or edits yet, so this lane serves PNG stills only; SVG is generation-only and bills a second authoring-model charge. Azure lists gpt-image-2.5, not 2.6, at the same token rates, so every other entity's stills stay on azure-image."
+      "identity": "example-health",
+      "how": "kit/marketing/lib/providers/openai.mjs with OPENAI_API_KEY (direct OpenAI account, separate from Azure OpenAI). Quote first with scripts/estimate-job-cost.mjs; the ledger records actual usage. generateImage({model}) with gpt-image-2.6-flare (default) or gpt-image-2.6-sunburst (hero, precise edits). The governed still path is scripts/generate_stills.py <jobRoot> --lane openai-image (quote first, then --run; MEDIA_STUDIO_OPENAI_IMAGE_MODEL=gpt-image-2.6-sunburst for the precision tier; visual.complexity low, medium or high); it serves Example Health jobs only (picked automatically while the grant lasts), and every other identity is refused because credits fund only their own entity.",
+      "notes": "Verified 2026-11-13: gpt-image-2.6-flare low 1024x1024 (824 output tokens). Flare first, Sunburst as the precision escalation; azure-image and runware-image stay available. Not for exact product UI, charts or text: use capture and the kit. Example Health images use the Example Health org grant while the grant lasts, then runware-image: after that date generate_stills.py refuses this lane for Example Health rather than pay as you go. Read against developers.openai.com on 2026-11-25: both models bill $5 text in, $1.25 cached text, $8 image in, $2 cached image, $30 image out per 1M (cached rates apply to the Responses image tool only, not to the Images API). SVG output, animated GIF output, markup-guided edits and the complexity field are real 2.6 API features, but no governed adapter produces SVG, GIF or edits yet, so this lane serves PNG stills only; SVG is generation-only and bills a second authoring-model charge. Azure lists gpt-image-2.5, not 2.6, at the same token rates, so every other entity's stills stay on azure-image."
     },
     {
       "id": "openai-speech",

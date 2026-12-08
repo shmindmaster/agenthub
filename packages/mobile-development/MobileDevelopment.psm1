@@ -11,7 +11,16 @@ function Read-AgentHubJson {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
         throw "AgentHub authority is missing: $path"
     }
-    Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
+    $document = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
+    # Maintainer rows (fleet roster, entity products) come from the private overlay when one resolves.
+    if ($RelativePath -match '^registry/(repo-standard|mobile-scope)\.json$') {
+        $overlayLib = Join-Path $script:RepoRoot 'scripts\lib\RegistryOverlay.ps1'
+        if (Test-Path -LiteralPath $overlayLib -PathType Leaf) {
+            . $overlayLib
+            $document = Merge-AgentHubRegistryOverlay -Document $document -Name (Split-Path -Leaf $RelativePath) -RepositoryRoot $script:RepoRoot
+        }
+    }
+    $document
 }
 
 function Get-MobileDevelopmentContract {

@@ -39,38 +39,38 @@ Report 'review candidates outside the job workspace are rejected' ((Errors $r) -
 
 $r = New-Registry; $r.schemaVersion = 2
 Report 'schemaVersion 2 is rejected' ((Errors $r) -match 'schemaVersion must be 3')
-$r = New-Registry; (Find-Row $r 'abacare') | Add-Member -NotePropertyName reviewRoot -NotePropertyValue 'X:/Lib/ABACare'
-Report 'the retired reviewRoot field is rejected' ((Errors $r) -match 'abacare uses the retired machine-path field reviewRoot')
-$r = New-Registry; (Find-Row $r 'abacare') | Add-Member -NotePropertyName libraryRoot -NotePropertyValue 'X:/Lib/ABACare'
-Report 'an absolute libraryRoot in a row is rejected' ((Errors $r) -match 'abacare uses the retired machine-path field libraryRoot')
-$r = New-Registry; (Find-Row $r 'abacare') | Add-Member -NotePropertyName repositoryRoot -NotePropertyValue 'X:/Repos/abacare'
+$r = New-Registry; (Find-Row $r 'example-health') | Add-Member -NotePropertyName reviewRoot -NotePropertyValue 'X:/Lib/Example Health'
+Report 'the retired reviewRoot field is rejected' ((Errors $r) -match 'example-health uses the retired machine-path field reviewRoot')
+$r = New-Registry; (Find-Row $r 'example-health') | Add-Member -NotePropertyName libraryRoot -NotePropertyValue 'X:/Lib/Example Health'
+Report 'an absolute libraryRoot in a row is rejected' ((Errors $r) -match 'example-health uses the retired machine-path field libraryRoot')
+$r = New-Registry; (Find-Row $r 'example-health') | Add-Member -NotePropertyName repositoryRoot -NotePropertyValue 'X:/Repos/example-health'
 Report 'a local checkout path in a row is rejected' ((Errors $r) -match 'retired machine-path field repositoryRoot')
 $r = New-Registry; $r.libraryPolicy | Add-Member -NotePropertyName currentRoot -NotePropertyValue 'X:/Lib'
 Report 'a machine library root in the public registry is rejected' ((Errors $r) -match 'public libraryPolicy.currentRoot is machine-specific')
 $r = New-Registry; $r | Add-Member -NotePropertyName excludedFolders -NotePropertyValue ([pscustomobject]@{ folders = @('Private') })
 Report 'restricted folder names in the public registry are rejected' ((Errors $r) -match 'must not list excludedFolders')
-$r = New-Registry; (Find-Row $r 'abacare').libraryFolder = 'X:/Lib/ABACare'
+$r = New-Registry; (Find-Row $r 'example-health').libraryFolder = 'X:/Lib/Example Health'
 Report 'an absolute libraryFolder is rejected' ((Errors $r) -match 'is an absolute or machine path')
-$r = New-Registry; (Find-Row $r 'abacare').libraryFolder = 'ABACare/Review'
+$r = New-Registry; (Find-Row $r 'example-health').libraryFolder = 'Example Health/Review'
 Report 'a stage folder in a library folder is rejected' ((Errors $r) -match "contains stage folder 'Review'")
-$r = New-Registry; (Find-Row $r 'abacare').libraryFolder = 'ABACare/Parent Portal/Clips'
+$r = New-Registry; (Find-Row $r 'example-health').libraryFolder = 'Example Health/Parent Portal/Clips'
 Report 'a library folder deeper than two levels is rejected' ((Errors $r) -match 'deeper than 2 folders')
-$r = New-Registry; (Find-Row $r 'abacare').libraryFolder = 'ABACare/Parent Portal'
+$r = New-Registry; (Find-Row $r 'example-health').libraryFolder = 'Example Health/Parent Portal'
 Report 'a named collection one level down is accepted' ((Errors $r) -eq '') (Errors $r)
-$r = New-Registry; (Find-Row $r 'abacare').libraryFolder = 'ABACare/Parent Portal Launch'
+$r = New-Registry; (Find-Row $r 'example-health').libraryFolder = 'Example Health/Parent Portal Launch'
 Report 'a folder longer than two words is rejected' ((Errors $r) -match "folder 'Parent Portal Launch' is longer than 2 words")
-$r = New-Registry; (Find-Row $r 'abacare').libraryFolder = ''
-Report 'a missing libraryFolder is rejected' ((Errors $r) -match 'abacare has no libraryFolder')
-$r = New-Registry; (Find-Row $r 'abacare').displayName = ''
-Report 'a missing displayName is rejected' ((Errors $r) -match 'abacare has no displayName')
-$r = New-Registry; (Find-Row $r 'abacare').repositoryUrl = 'X:/Repos/abacare'
+$r = New-Registry; (Find-Row $r 'example-health').libraryFolder = ''
+Report 'a missing libraryFolder is rejected' ((Errors $r) -match 'example-health has no libraryFolder')
+$r = New-Registry; (Find-Row $r 'example-health').displayName = ''
+Report 'a missing displayName is rejected' ((Errors $r) -match 'example-health has no displayName')
+$r = New-Registry; (Find-Row $r 'example-health').repositoryUrl = 'X:/Repos/example-health'
 Report 'a non-GitHub repositoryUrl is rejected' ((Errors $r) -match 'is not a https://github.com')
-$r = New-Registry; (Find-Row $r 'abacare').deliveryEligible = $false
+$r = New-Registry; (Find-Row $r 'example-health').deliveryEligible = $false
 Report 'a non-deliverable product row is rejected' ((Errors $r) -match 'must set deliveryEligible true')
 $synth = [pscustomobject]@{ libraryPolicy = [pscustomobject]@{ currentRoot = 'X:/Lib' }; products = @(); excludedFolders = [pscustomobject]@{ folders = @('Restricted') }; referenceCollections = @([pscustomobject]@{ collectionId = 'ref'; libraryFolder = 'Reference'; deliveryEligible = $false }) }
-$r = New-Registry; (Find-Row $r 'abacare').libraryFolder = 'Restricted/ABACare'
+$r = New-Registry; (Find-Row $r 'example-health').libraryFolder = 'Restricted/Example Health'
 Report 'an overlay-restricted folder is rejected' ((Errors $r $synth) -match "excluded folder 'Restricted'")
-$r = New-Registry; (Find-Row $r 'abacare').libraryFolder = 'Reference'
+$r = New-Registry; (Find-Row $r 'example-health').libraryFolder = 'Reference'
 Report 'delivering into an overlay reference collection is rejected' ((Errors $r $synth) -match "browse-only reference collection 'Reference'")
 $bad = [pscustomobject]@{ libraryPolicy = [pscustomobject]@{ currentRoot = 'X:/Lib' }; products = @(); referenceCollections = @([pscustomobject]@{ collectionId = 'ref'; libraryFolder = 'Reference'; deliveryEligible = $true }) }
 Report 'a writable reference collection is rejected' ((Errors (New-Registry) $bad) -match 'reference collection ref must set deliveryEligible false')
@@ -78,10 +78,10 @@ $noExcluded = [pscustomobject]@{ libraryPolicy = [pscustomobject]@{ currentRoot 
 Report 'an overlay without restricted folders is rejected' ((Errors (New-Registry) $noExcluded) -match 'excludedFolders.folders is missing or empty')
 $noRoot = [pscustomobject]@{ products = @() }
 Report 'an overlay without a library root is rejected' ((Errors (New-Registry) $noRoot) -match 'overlay libraryPolicy.currentRoot is missing')
-$o = [pscustomobject]@{ libraryPolicy = [pscustomobject]@{ currentRoot = 'X:/Lib' }; products = @([pscustomobject]@{ productId = 'abacare'; displayName = 'ABACare'; aliases = @(); libraryFolder = 'ABACare'; deliveryEligible = $true; repositoryUrl = $null }) }
-Report 'an overlay row repeating a public productId is rejected' ((Errors (New-Registry) $o) -match 'repeats across the registry and overlay: abacare')
+$o = [pscustomobject]@{ libraryPolicy = [pscustomobject]@{ currentRoot = 'X:/Lib' }; products = @([pscustomobject]@{ productId = 'example-health'; displayName = 'Example Health LLC'; aliases = @(); libraryFolder = 'Example Health'; deliveryEligible = $true; repositoryUrl = $null }) }
+Report 'an overlay row repeating a public productId is rejected' ((Errors (New-Registry) $o) -match 'repeats across the registry and overlay: example-health')
 $o = [pscustomobject]@{ libraryPolicy = [pscustomobject]@{ currentRoot = 'X:/Lib' }; products = @(); collectionReferences = [pscustomobject]@{ collections = [pscustomobject]@{ nosuch = [pscustomobject]@{ driveFolderId = $null } } } }
 Report 'overlay references to an unknown collection are rejected' ((Errors (New-Registry) $o) -match "unknown collection 'nosuch'")
-$o = [pscustomobject]@{ libraryPolicy = [pscustomobject]@{ currentRoot = 'X:/Lib' }; products = @(); collectionReferences = [pscustomobject]@{ collections = [pscustomobject]@{ abacare = [pscustomobject]@{ driveFolderId = 'X:/Lib' } } } }
+$o = [pscustomobject]@{ libraryPolicy = [pscustomobject]@{ currentRoot = 'X:/Lib' }; products = @(); collectionReferences = [pscustomobject]@{ collections = [pscustomobject]@{ example-health = [pscustomobject]@{ driveFolderId = 'X:/Lib' } } } }
 Report 'a path in place of a Drive folder id is rejected' ((Errors (New-Registry) $o) -match "driveFolderId 'X:/Lib' is not a Drive id")Write-Host "RESULT: $passes passed, $failures failed"
 exit $(if ($failures) { 1 } else { 0 })

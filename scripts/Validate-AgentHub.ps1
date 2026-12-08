@@ -168,8 +168,7 @@ if ((@($claudeMarketplace.plugins.name | Sort-Object) -join '|') -ne ($catalogNa
   Fail 'Claude-compatible marketplace does not match the canonical plugin catalog'
 }
 
-# Cursor installs ah-* only from its own marketplace (owner direction 2026-12-01:
-# no Claude import). Cursor indexes .cursor-plugin/marketplace.json from GitHub
+# Cursor installs ah-* only from its own marketplace (no Claude import). Cursor indexes .cursor-plugin/marketplace.json from GitHub
 # and resolves each source to <source>/.cursor-plugin/plugin.json, so a package
 # missing from this file, or without that manifest, never reaches Cursor or
 # Cursor Agent. The private overlay ships its own Cursor marketplace beside its

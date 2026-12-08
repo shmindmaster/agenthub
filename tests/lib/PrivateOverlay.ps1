@@ -12,6 +12,13 @@ of the private assertions.
 
 $repositoryRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repositoryRoot 'scripts\lib\CapabilityGraph.ps1')
+. (Join-Path $repositoryRoot 'scripts\lib\RegistryOverlay.ps1')
+
+# A registry document with the private overlay's rows applied (see scripts/lib/RegistryOverlay.ps1).
+function Read-AgentHubTestRegistry {
+    param([Parameter(Mandatory)][string]$RepositoryRoot, [Parameter(Mandatory)][string]$Name)
+    return Read-AgentHubRegistryDocument -RepositoryRoot $RepositoryRoot -Name $Name
+}
 
 function Resolve-AgentHubTestOverlay {
     param([Parameter(Mandatory)][string]$RepositoryRoot)

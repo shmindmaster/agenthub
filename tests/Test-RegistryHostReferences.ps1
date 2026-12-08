@@ -279,13 +279,13 @@ function Get-OwnerDispatchPolicyViolations($Policy) {
     # direction does not reach a surface whose own reason prohibits hosted cloud execution,
     # an inactive host, or one with an uncaptured response; those stay out and are pinned
     # below, because "nothing should be disabled" is not a budget authorization.
-    # 2026-11-19 (SH-4969) the owner authorized Devin Cloud and its API with a recorded
+    # 2026-11-19 the owner authorized Devin Cloud and its API with a recorded
     # budget, so devin-cloud joins the list; the cloud-surface guard below still has
     # to clear on its cloudBudgetAuthorization.
     # Warp was decommissioned 2026-11-19 (docs/current-state.md): it was
     # uninstalled and moved to inactiveAgents, so it left the owner-authorized list; its
     # dispatch policy record must stay disabled and is pinned below beside windsurf.
-    # 2026-11-21 (SH-5036) explicitly authorized the verified local ZCode route.
+    # 2026-11-21 the owner explicitly authorized the verified local ZCode route.
     $authorized = @('cursor', 'cursor-agent', 'grok', 'codex', 'opencode', 'cline', 'factory', 'devin',
         'amp', 'antigravity', 'copilot', 'claude', 'kilo', 'mimo-code', 'qwen', 'zcode', 'devin-cloud')
     foreach ($id in $authorized) {
@@ -374,7 +374,7 @@ function Test-LiveHostAuthenticationMetadata {
     }
     foreach ($violation in @(Get-OwnerDispatchPolicyViolations $profile.dispatchPolicy)) { $violations.Add($violation) }
     $openCode = $profile.dispatchPolicy.opencode
-    # 2026-11-14 (SH-4674): hostSettings.opencode.model/smallModel are the plan-based host defaults
+    # 2026-11-14: hostSettings.opencode.model/smallModel are the plan-based host defaults
     # deployed into opencode.json (zai-glm-plan), while the unattended dispatcher default in
     # dispatchPolicy.opencode.model stays the OpenCode Go subscription. The two are deliberately not
     # equal anymore; both must remain smoke-verified allowedModels entries and never opencode/
@@ -574,7 +574,7 @@ function Test-CodexEvidenceGateRejectsStrippedEvidence {
     return @{ Passed = $true; Detail = $null }
 }
 
-# SH-4969 (owner direction 2026-11-19): Devin Cloud is enabled under a recorded
+# Devin Cloud is enabled (2026-11-19) under a recorded
 # budget. The live record must carry the owner's exact values, and stripping or
 # malforming any part of it must re-arm the cloud-execution charge.
 function Test-DevinCloudBudgetGate {
@@ -595,7 +595,7 @@ function Test-DevinCloudBudgetGate {
     }
     $quotes = @($auth.ownerQuotes) -join ' | '
     if ($quotes -notmatch 'Devin cloud and api are OK now' -or $quotes -notmatch 'first class agent from now') {
-        return @{ Passed = $false; Detail = 'cloudBudgetAuthorization.ownerQuotes does not carry the 2026-11-19 owner direction' }
+        return @{ Passed = $false; Detail = 'cloudBudgetAuthorization.ownerQuotes does not carry the 2026-11-19 owner quotes' }
     }
     $surface = @($profile.hostSurfaces.surfaces | Where-Object { $_.surfaceId -eq 'devin-cloud' })
     if ($surface.Count -ne 1 -or [string]$surface[0].hostId -ne 'devin') {

@@ -1,4 +1,4 @@
-// CORE-52: every cloud model call has a deadline that also covers the body, and a timed-out paid call is never sent again.
+// every cloud model call has a deadline that also covers the body, and a timed-out paid call is never sent again.
 // Run: node --test tests/cloud-timeouts.test.mjs (calls go to a local HTTP server; nothing leaves this machine)
 import test from 'node:test';
 import assert from 'node:assert/strict';

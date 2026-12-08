@@ -167,7 +167,7 @@ if args.apply:
         original = read(path)
         if out == original:
             continue
-        # No backup copy (owner direction 2026-11-09): report the before and after hashes instead.
+        # No backup copy by policy: report the before and after hashes instead.
         before = hashlib.sha256((original or '').encode('utf-8')).hexdigest()[:12]
         after = hashlib.sha256(out.encode('utf-8')).hexdigest()[:12]
         print(f'changed {os.path.relpath(path, HOME)} sha256 {before} -> {after}')

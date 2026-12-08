@@ -108,6 +108,19 @@ function Get-AgentHubOverlayManifest {
     return Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
 }
 
+function Get-AgentHubPrivateMarketplaceName {
+    # The marketplace that carries the overlay's private plugins. A maintainer names it
+    # with privateMarketplaceName in overlay.json; a clone without one gets a neutral name.
+    param([string]$OverlayRoot)
+    if ($OverlayRoot) {
+        $manifest = Get-AgentHubOverlayManifest -OverlayRoot $OverlayRoot
+        if ($manifest.PSObject.Properties['privateMarketplaceName'] -and -not [string]::IsNullOrWhiteSpace([string]$manifest.privateMarketplaceName)) {
+            return [string]$manifest.privateMarketplaceName
+        }
+    }
+    return 'private-overlay'
+}
+
 function Get-AgentHubOverlayCapabilitiesDocument {
     param([string]$OverlayRoot)
     if (-not $OverlayRoot) { return $null }

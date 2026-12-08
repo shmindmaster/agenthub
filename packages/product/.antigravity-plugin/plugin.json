@@ -1,11 +1,11 @@
 {
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "ah-product",
-  "version": "2.8.0",
+  "version": "2.8.1",
   "displayName": "AH-Product",
   "description": "Audit product experiences, turn findings into designs, build and verify scoped changes, and prepare reliable demos.",
   "author": {
-    "name": "MahumTech"
+    "name": "AgentHub contributors"
   },
   "logo": "assets/product-logo.svg"
 }

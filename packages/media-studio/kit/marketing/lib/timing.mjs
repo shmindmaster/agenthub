@@ -38,7 +38,7 @@ export function alignScriptToAsr(script, asrWords, durationSeconds) {
       if (a && n && (a === n || (a.length > 3 && n.length > 3 && (a.startsWith(n) || n.startsWith(a))))) {
         out[i].start = asr[j + look].start; out[i].end = asr[j + look].end; out[i].matched = true; j += look + 1; break;
       }
-      // One authored word the ASR split in two ("ABACare" heard as "ABA care"), or the reverse.
+      // One authored word the ASR split in two ("Acme Care" heard as "Acme care"), or the reverse.
       const next = asr[j + look + 1];
       if (next && n && a && `${a}${norm(next.word)}` === n) {
         out[i].start = asr[j + look].start; out[i].end = next.end; out[i].matched = true; j += look + 2; break;

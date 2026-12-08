@@ -1,7 +1,7 @@
 #Requires -Version 7
 <#
 Tests for packages/coding-agent-dispatch/factory/Install-FactoryCustomModels.ps1
-(SH-4676 review findings): the audit diff must never print a literal credential
+(review findings): the audit diff must never print a literal credential
 value from an owner-authored entry, and -Apply must install into a settings file
 that has no customModels property yet (a PSCustomObject assignment to a missing
 property throws; the installer must add the member).

@@ -22,7 +22,7 @@ deployed revision and public behavior before recording a move.
 | Coding sandbox, build or test | Prefer E2B for supported work and use Daytona when a required capability is unavailable on E2B. Keep persistent hosting in its approved lane. |
 
 Build application images off the shared host. Keep included GitHub Actions
-capacity where economical and consider [CodeBuild](codebuild-pr-ci.md) for
+capacity where economical and consider CodeBuild (`ci/codebuild`) for
 AWS-local image builds. Keep untrusted PR work isolated from deploy credentials
 and application hosts.
 

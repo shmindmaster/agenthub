@@ -29,7 +29,7 @@ Read `references/phases.md` for what each phase means for each kind of piece, an
 ## Start
 
 ```text
-py -3 scripts/studio_init.py "<working title>" --kind <briefing|explainer|training|documentary|animation|teaser|...> --identity <mahumtech|abacare>
+py -3 scripts/studio_init.py "<working title>" --kind <briefing|explainer|training|documentary|animation|teaser|...> --identity <example-labs|example-health>
 py -3 scripts/production_status.py <jobRoot>        # where it stands and what to do next, at any time
 ```
 

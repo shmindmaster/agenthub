@@ -143,7 +143,7 @@ try {
     Report 'compliant-repo-passes' ($code -eq 0) (($out.Trim().Split("`n")) | Select-Object -Last 3 | Out-String)
 
     Report 'compliant-repo-has-no-repowise-checks' ($out -notmatch '(?i)repowise') `
-        'RepoWise is retired (SH-4670); the checker must not report any repowise row.'
+        'RepoWise is retired; the checker must not report any repowise row.'
 
     # An intentional flat docs layout may exempt only paths from the global
     # required-doc lists, and only with a nonblank reason. The exception stays
@@ -434,7 +434,7 @@ try {
     Report 'nested-not-deferring-fails' ($outOrphan -match 'nested-refs-root:service') (($outOrphan.Trim().Split("`n")) | Select-Object -Last 5 | Out-String)
     Remove-Item -LiteralPath (Join-Path $good 'service') -Recurse -Force
 
-    # RepoWise is retired (SH-4670): leftover RepoWise MCP entries or index
+    # RepoWise is retired: leftover RepoWise MCP entries or index
     # state are no longer policy and must not produce any repowise check.
     New-Item -ItemType Directory -Force (Join-Path $good '.vscode') | Out-Null
     Set-Content -LiteralPath (Join-Path $good '.vscode\mcp.json') -Encoding UTF8 -Value '{ "servers": { "repowise": { "command": "repowise", "args": ["mcp", "."] } } }'

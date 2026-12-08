@@ -1,6 +1,6 @@
 #Requires -Version 5.1
 <#
-Behavior test for the plugin-only MCP rule (owner direction 2026-11-04).
+Behavior test for the plugin-only MCP rule (policy).
 
 Why: the sync used to write every registry server to every host unless that
 server was marked plugin-owned, so direct entries came back after each removal.
@@ -106,12 +106,13 @@ if (Get-Command Remove-McpTargetKeys -ErrorAction SilentlyContinue) {
 }
 
 # Exercise the real user-profile writers, including collisions and repeat sync.
-foreach ($name in 'ConvertTo-Hashtable', 'ConvertTo-StableJsonObject', 'Get-StableJsonString', 'Resolve-McpAliasKey', 'Get-McpAliasesForCanonicalKey', 'Normalize-McpTargetKeys', 'Test-McpEntryDisabled', 'Remove-McpTargetKeys', 'Resolve-McpWriteStatus', 'Write-Utf8NoBom', 'Get-FileHash256', 'Get-CodexMcpSectionPattern', 'ConvertTo-TomlString', 'Sync-HostMcp-ConvertedJsonFile', 'Sync-HostMcp-Grok') {
+foreach ($name in 'ConvertTo-Hashtable', 'ConvertTo-StableJsonObject', 'Get-StableJsonString', 'Resolve-McpAliasKey', 'Get-McpAliasesForCanonicalKey', 'Normalize-McpTargetKeys', 'Test-McpEntryDisabled', 'Remove-McpTargetKeys', 'Resolve-McpWriteStatus', 'Write-Utf8NoBom', 'Get-FileHash256', 'Get-CodexMcpSectionPattern', 'Test-LegacyMcpUrl', 'ConvertTo-TomlString', 'Sync-HostMcp-ConvertedJsonFile', 'Sync-HostMcp-Grok') {
     $helperAst = $ast.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name }, $true)
     Assert-True ($null -ne $helperAst) "fixture helper $name missing"
     if ($helperAst) { Invoke-Expression $helperAst.Extent.Text }
 }
 $script:mcpMigrationAliases = @{}
+$script:mcpLegacyUrls = @{ 'docwise-remote' = @('https://docwise.example.com/mcp') }
 $script:state = @{ managedFiles = @{} }
 $fixtureDir = Join-Path ([IO.Path]::GetTempPath()) ('docwise-writer-' + [guid]::NewGuid())
 $cursorPath = Join-Path $fixtureDir 'cursor.json'
@@ -119,7 +120,7 @@ $grokPath = Join-Path $fixtureDir 'grok.toml'
 try {
     New-Item -ItemType Directory -Path $fixtureDir | Out-Null
     $canonical = @{ 'docwise-remote' = $hostedDocwise }
-    $legacyUrl = 'https://docwise.mahumtech.com/mcp'
+    $legacyUrl = 'https://docwise.example.com/mcp'
     $cursorInput = @{ mcpServers = @{ docwise = @{ url = $legacyUrl; disabled = $true }; 'docwise-remote' = @{ url = $docwise.url } } }
     [IO.File]::WriteAllText($cursorPath, ($cursorInput | ConvertTo-Json -Depth 8))
     $null = Sync-HostMcp-ConvertedJsonFile -Path $cursorPath -McpEntries $canonical -Converter ${function:ConvertTo-CursorMcpEntry} -ReplaceExistingEntries

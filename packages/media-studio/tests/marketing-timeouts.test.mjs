@@ -1,4 +1,4 @@
-// CORE-130: every paid call in kit/marketing has a deadline that also covers the body, and a call the provider may have
+// every paid call in kit/marketing has a deadline that also covers the body, and a call the provider may have
 // finished is never sent again. Run: node --test tests/marketing-timeouts.test.mjs (local HTTP server; nothing leaves this machine)
 import test from 'node:test';
 import assert from 'node:assert/strict';

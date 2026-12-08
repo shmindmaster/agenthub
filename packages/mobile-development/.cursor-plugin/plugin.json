@@ -3,7 +3,7 @@
   "displayName": "AH-Mobile-Development",
   "description": "Plan mobile development, then drive real iPhones and Android devices with Mobile MCP, emulators and simulators with Appium, and iOS builds in an on-demand macOS VM, each started only when a task needs it.",
   "author": {
-    "name": "MahumTech"
+    "name": "AgentHub contributors"
   },
   "license": "MIT",
   "keywords": [
@@ -19,6 +19,6 @@
   ],
   "skills": "./skills/",
   "mcpServers": "./mcp.json",
-  "version": "2.7.12",
+  "version": "2.7.13",
   "logo": "assets/icon.svg"
 }

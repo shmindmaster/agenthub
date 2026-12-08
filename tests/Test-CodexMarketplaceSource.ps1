@@ -1,6 +1,6 @@
 #Requires -Version 7
 # Codex installs a plugin from its marketplace entry, which can name a
-# Codex-specific package (sarosh-private ah-docwise -> packages/docwise-codex).
+# Codex-specific package (example-private ah-docwise -> packages/docwise-codex).
 # The plugin audit must compare the Codex cache against that package; comparing
 # it against the capability's canonical package reported permanent drift
 # (2026-12-03).
@@ -33,19 +33,19 @@ try {
     New-Package (Join-Path $private 'packages/docwise-codex') 'ah-docwise' '1.3.3' -Native
     $null = New-Item -ItemType Directory -Path (Join-Path $private 'packages/empty') -Force
     Write-Catalog $public 'agenthub' @(@{ name = 'ah-product'; source = @{ source = 'local'; path = './packages/product' } })
-    Write-Catalog $private 'sarosh-private' @(
+    Write-Catalog $private 'example-private' @(
         @{ name = 'ah-docwise'; source = @{ source = 'local'; path = './packages/docwise-codex' } },
         @{ name = 'ah-empty'; source = @{ source = 'local'; path = './packages/empty' } },
         @{ name = 'ah-remote'; source = @{ source = 'git'; url = 'https://example.invalid/x.git' } }
     )
 
     $cases = @(
-        @{ name = 'native package version differs from portable version'; market = 'sarosh-private'; plugin = 'ah-docwise'; want = (Join-Path $private 'packages/docwise-codex'); version = '1.3.3' },
+        @{ name = 'native package version differs from portable version'; market = 'example-private'; plugin = 'ah-docwise'; want = (Join-Path $private 'packages/docwise-codex'); version = '1.3.3' },
         @{ name = 'public entry resolves from the public root'; market = 'agenthub'; plugin = 'ah-product'; want = (Join-Path $public 'packages/product'); version = '1.3.2' },
-        @{ name = 'unknown plugin falls back (null)'; market = 'sarosh-private'; plugin = 'ah-missing'; want = $null },
+        @{ name = 'unknown plugin falls back (null)'; market = 'example-private'; plugin = 'ah-missing'; want = $null },
         @{ name = 'unknown marketplace falls back (null)'; market = 'nope'; plugin = 'ah-docwise'; want = $null },
-        @{ name = 'package without plugin.json falls back (null)'; market = 'sarosh-private'; plugin = 'ah-empty'; want = $null },
-        @{ name = 'non-local source falls back (null)'; market = 'sarosh-private'; plugin = 'ah-remote'; want = $null }
+        @{ name = 'package without plugin.json falls back (null)'; market = 'example-private'; plugin = 'ah-empty'; want = $null },
+        @{ name = 'non-local source falls back (null)'; market = 'example-private'; plugin = 'ah-remote'; want = $null }
     )
     foreach ($case in $cases) {
         $total++

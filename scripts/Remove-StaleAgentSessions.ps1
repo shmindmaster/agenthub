@@ -5,7 +5,7 @@ Find, and with -Apply recycle, coding-agent sessions whose last activity is
 older than -Days, across every agent host installed on this machine.
 
 .DESCRIPTION
-Owner direction 2026-10-26: sessions older than seven days are not reused, so
+Policy: sessions older than seven days are not reused, so
 they are removed from every coding agent. This script runs on demand only. It
 registers no scheduled task and must not be scheduled (no repeating jobs).
 

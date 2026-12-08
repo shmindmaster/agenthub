@@ -330,7 +330,7 @@ function Invoke-MobileLabVmrunStart {
         [Parameter(Mandatory)][string] $Vmx
     )
 
-    # Owner direction 2026-11-11: the local VMware macOS VM is retired. Since
+    # Policy: the local VMware macOS VM is retired. Since
     # 2026-12-08 iOS work uses ondemand-mac (references/mac.md). Local VMware stays refused
     # unless AGENTHUB_ALLOW_LOCAL_VM=1 names a deliberate exception.
     if ($env:AGENTHUB_ALLOW_LOCAL_VM -ne '1') {

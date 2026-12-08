@@ -60,7 +60,7 @@ After Metro is serving, point the booted iOS simulator at it via the Expo
 development-client deep link.
 
 .EXAMPLE
-    .\Start-MobileLabMetro.ps1 -ProjectPath C:\Repos\shmindmaster\abacare\apps\mobile -Attach
+    .\Start-MobileLabMetro.ps1 -ProjectPath C:\Repos\example-health\apps\mobile -Attach
 #>
 [CmdletBinding()]
 param(

@@ -418,7 +418,7 @@ function Test-RecordedIdentifiersMatchDisk {
     # Deliberately NOT asserted here: how many EAS build profiles a product
     # declares, or whether it carries a submit block. Those are scheduling
     # decisions the owner changes freely -- Rexa grew a 'study' profile and
-    # abacare a store.config.json within a day of this file being written -- and
+    # another product a store.config.json within a day of this file being written -- and
     # a guard that fails on a legitimate decision only teaches people to ignore
     # it. What is permanent, and therefore what this behavior defends, is the
     # identifier itself.

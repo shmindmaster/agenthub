@@ -1,9 +1,9 @@
 #Requires -Version 5.1
 <#
-Behavior tests for the retained-host authority contract (SH-4669): the real registry
+Behavior tests for the retained-host authority contract: the real registry
 satisfies it, and synthetic registries that add an unknown role, an extra
 retained host, a mis-owned companion, a demoted family or a missing role are rejected.
-A retired-labelled host may be moved back to active (owner direction 2026-11-13: roles are labels, not blocks).
+A retired-labelled host may be moved back to active (roles are labels, not blocks).
 Run: pwsh -NoProfile -File tests/Test-FleetRoles.ps1
 #>
 [CmdletBinding()]
@@ -33,7 +33,7 @@ $r = New-Registry; (Find-Host $r 'kilo').fleetRole = 'supported'
 $e = @(Test-AgentFleetRoles -Agents $r)
 Report 'demoting a retained family is rejected' (($e -join ';') -match 'not marked retained: kilo')
 
-# SH-4969 (owner direction 2026-11-19): Devin is a first-class retained agent.
+# Devin is a first-class retained agent.
 $r = New-Registry
 Report 'devin is recorded as retained' ([string](Find-Host $r 'devin').fleetRole -eq 'retained') ([string](Find-Host $r 'devin').fleetRole)
 (Find-Host $r 'devin').fleetRole = 'supported'

@@ -71,7 +71,7 @@
     {
       "hostId": "codex",
       "name": "agenthub",
-      "sourcePath": "C:/Repos/shmindmaster/agenthub",
+      "sourcePath": ".",
       "manifestPath": ".agents/plugins/marketplace.json",
       "remoteAuthority": {
         "source": "github",

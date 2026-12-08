@@ -1,5 +1,5 @@
 #Requires -Version 5.1
-<# Devin Cloud adapter (Linear SH-4969). Synthetic only: the one HTTP function,
+<# Devin Cloud adapter. Synthetic only: the one HTTP function,
    Invoke-DevinApi, is replaced by an in-memory mock, `op` is a fixture stub, and
    the only real HTTP attempt targets 127.0.0.1:9, which refuses the connection.
    No Devin API call, no 1Password read, no session and no spend.
@@ -110,38 +110,38 @@ try {
     $config = Get-DevinCloudConfig -Fleet $liveFleet
     Set-DevinCloudContext -Config $config -Key $syntheticKey
 
-    $session = New-DevinCloudSession -Config $config -Prompt 'fix the flaky test' -RunId 'sh4969-a' -Repos @('shmindmaster/agenthub')
+    $session = New-DevinCloudSession -Config $config -Prompt 'fix the flaky test' -RunId 'run-a' -Repos @('shmindmaster/agenthub')
     $post = @($script:Calls | Where-Object { $_.Method -eq 'POST' -and $_.Path -eq '/sessions' })
     Check 'create sends max_acu_limit 10 by default' ($post.Count -eq 1 -and $post[0].Body.max_acu_limit -eq 10 -and $session.max_acu_limit -eq 10) ($post | ConvertTo-Json -Depth 6 -Compress)
     Check 'create sends prompt, repos and a title' ($post[0].Body.prompt -eq 'fix the flaky test' -and @($post[0].Body.repos) -contains 'shmindmaster/agenthub' -and -not [string]::IsNullOrWhiteSpace([string]$post[0].Body.title))
-    Check 'create tags the session agenthub and run:<runId>' (@($post[0].Body.tags) -contains 'agenthub' -and @($post[0].Body.tags) -contains 'run:sh4969-a' -and @($session.tags) -contains 'run:sh4969-a') (@($post[0].Body.tags) -join ',')
+    Check 'create tags the session agenthub and run:<runId>' (@($post[0].Body.tags) -contains 'agenthub' -and @($post[0].Body.tags) -contains 'run:run-a' -and @($session.tags) -contains 'run:run-a') (@($post[0].Body.tags) -join ',')
     Check 'create output names session_id, url, status, max_acu_limit and tags' ($session.session_id -eq 'devin-created0001' -and $session.url -match '^https://app\.devin\.ai/sessions/' -and $session.status -eq 'new' -and $null -ne $session.tags -and $session.deduplicated -eq $false)
 
     $script:Calls.Clear()
-    $session = New-DevinCloudSession -Config $config -Prompt 'bigger task' -RunId 'sh4969-b' -MaxAcu 25 -Tags @('SH-4969')
+    $session = New-DevinCloudSession -Config $config -Prompt 'bigger task' -RunId 'run-b' -MaxAcu 25 -Tags @('TRK-1')
     $post = @($script:Calls | Where-Object { $_.Method -eq 'POST' -and $_.Path -eq '/sessions' })
     Check 'an explicit -MaxAcu overrides the default cap' ($post[0].Body.max_acu_limit -eq 25 -and $session.max_acu_limit -eq 25)
-    Check 'extra tags are added after agenthub and the run tag' ((@($post[0].Body.tags) -join ',') -eq 'agenthub,run:sh4969-b,SH-4969') (@($post[0].Body.tags) -join ',')
+    Check 'extra tags are added after agenthub and the run tag' ((@($post[0].Body.tags) -join ',') -eq 'agenthub,run:run-b,TRK-1') (@($post[0].Body.tags) -join ',')
     Check 'create omits structured_output_schema unless a schema is given' (-not $post[0].Body.Contains('structured_output_schema'))
 
     $schemaFile = Join-Path ([IO.Path]::GetTempPath()) ('devin-schema-' + [guid]::NewGuid().ToString('n') + '.json')
     [IO.File]::WriteAllText($schemaFile, '{"type":"object","properties":{"verdict":{"type":"string"}},"required":["verdict"]}')
     $script:Calls.Clear()
-    $null = New-DevinCloudSession -Config $config -Prompt 'review' -RunId 'sh4969-s' -SchemaFile $schemaFile
+    $null = New-DevinCloudSession -Config $config -Prompt 'review' -RunId 'run-s' -SchemaFile $schemaFile
     Remove-Item -LiteralPath $schemaFile -Force
     $post = @($script:Calls | Where-Object { $_.Method -eq 'POST' -and $_.Path -eq '/sessions' })
     Check 'a schema file becomes structured_output_schema' ($post[0].Body.structured_output_schema.required -contains 'verdict')
 
     $refused = $null
-    try { $null = New-DevinCloudSession -Config $config -Prompt 'x' -RunId 'sh4969-z' -MaxAcu -1 } catch { $refused = $_.Exception }
+    try { $null = New-DevinCloudSession -Config $config -Prompt 'x' -RunId 'run-z' -MaxAcu -1 } catch { $refused = $_.Exception }
     Check 'a non-positive -MaxAcu is refused with exit 3' ($null -ne $refused -and $refused.Data['ExitCode'] -eq 3)
 
     $script:Calls.Clear()
-    $script:ListedSessions = @(New-FakeSession 'devin-existing01' 'running' @('agenthub', 'run:sh4969-dup'))
-    $session = New-DevinCloudSession -Config $config -Prompt 'again' -RunId 'sh4969-dup'
+    $script:ListedSessions = @(New-FakeSession 'devin-existing01' 'running' @('agenthub', 'run:run-dup'))
+    $session = New-DevinCloudSession -Config $config -Prompt 'again' -RunId 'run-dup'
     Check 'an existing run tag returns that session' ($session.session_id -eq 'devin-existing01' -and $session.deduplicated -eq $true)
     Check 'dedupe makes no create request' (@($script:Calls | Where-Object { $_.Method -eq 'POST' }).Count -eq 0)
-    Check 'dedupe asks the API for the run tag' (@($script:Calls | Where-Object { $_.Method -eq 'GET' -and @($_.Query.tags) -contains 'run:sh4969-dup' }).Count -ge 1)
+    Check 'dedupe asks the API for the run tag' (@($script:Calls | Where-Object { $_.Method -eq 'GET' -and @($_.Query.tags) -contains 'run:run-dup' }).Count -ge 1)
 
     $script:Calls.Clear()
     $script:ListedSessions = @(
@@ -151,7 +151,7 @@ try {
         (New-FakeSession 'devin-a4' 'exit' @('agenthub', 'run:d') 'finished')
     )
     $refused = $null
-    try { $null = New-DevinCloudSession -Config $config -Prompt 'fourth' -RunId 'sh4969-cap' } catch { $refused = $_.Exception }
+    try { $null = New-DevinCloudSession -Config $config -Prompt 'fourth' -RunId 'run-cap' } catch { $refused = $_.Exception }
     Check 'a fourth concurrent agenthub session is refused with exit 3' ($null -ne $refused -and $refused.Data['ExitCode'] -eq 3 -and $refused.Message -match '3' -and $refused.Message -match 'devin-a1') "$($refused.Message)"
     Check 'the concurrency refusal makes no create request' (@($script:Calls | Where-Object { $_.Method -eq 'POST' }).Count -eq 0)
 
@@ -162,7 +162,7 @@ try {
         (New-FakeSession 'devin-a4' 'exit' @('agenthub', 'run:d') 'finished'),
         (New-FakeSession 'devin-other' 'running' @('someone-else'))
     )
-    $session = New-DevinCloudSession -Config $config -Prompt 'third' -RunId 'sh4969-ok'
+    $session = New-DevinCloudSession -Config $config -Prompt 'third' -RunId 'run-ok'
     Check 'two active agenthub sessions still allow a third (finished and untagged ones are not counted)' ($session.session_id -eq 'devin-created0001')
 
     $script:Calls.Clear(); $script:Sleeps.Clear(); $script:StatusSequence.Clear()
@@ -211,11 +211,11 @@ try {
     $script:ListedSessions = @()
     foreach ($bad in @('abc', '1e3', '2.5', '0', '-1', ' ', '0x10', '+5')) {
         $refused = $null
-        try { $null = New-DevinCloudSession -Config $config -Prompt 'x' -RunId 'sh4969-acu' -MaxAcu $bad } catch { $refused = $_.Exception }
+        try { $null = New-DevinCloudSession -Config $config -Prompt 'x' -RunId 'run-acu' -MaxAcu $bad } catch { $refused = $_.Exception }
         Check "-MaxAcu '$bad' is refused with exit 3" ($null -ne $refused -and $refused.Data['ExitCode'] -eq 3) "$($refused.Message)"
     }
     $script:Calls.Clear()
-    $session = New-DevinCloudSession -Config $config -Prompt 'x' -RunId 'sh4969-acu40' -MaxAcu '40'
+    $session = New-DevinCloudSession -Config $config -Prompt 'x' -RunId 'run-acu40' -MaxAcu '40'
     $post = @($script:Calls | Where-Object { $_.Method -eq 'POST' })
     Check 'a higher explicit -MaxAcu is still allowed and sent as an integer' ($post.Count -eq 1 -and $post[0].Body.max_acu_limit -eq 40 -and $post[0].Body.max_acu_limit -is [int])
 
@@ -241,15 +241,15 @@ try {
     }
     $script:ListPages = @($pages)
     $refused = $null
-    try { $null = New-DevinCloudSession -Config $config -Prompt 'x' -RunId 'sh4969-pages' } catch { $refused = $_.Exception }
+    try { $null = New-DevinCloudSession -Config $config -Prompt 'x' -RunId 'run-pages' } catch { $refused = $_.Exception }
     Check 'active sessions beyond page 10 still count toward the cap' ($null -ne $refused -and $refused.Data['ExitCode'] -eq 3 -and $refused.Message -match 'devin-p11') "$($refused.Message)"
     $script:ListPages = @([pscustomobject]@{ items = @(); has_next_page = $true; end_cursor = $null })
     $refused = $null; $script:Calls.Clear()
-    try { $null = New-DevinCloudSession -Config $config -Prompt 'x' -RunId 'sh4969-nocursor' } catch { $refused = $_.Exception }
+    try { $null = New-DevinCloudSession -Config $config -Prompt 'x' -RunId 'run-nocursor' } catch { $refused = $_.Exception }
     Check 'a page that promises more without a cursor fails closed with exit 3' ($null -ne $refused -and $refused.Data['ExitCode'] -eq 3 -and @($script:Calls | Where-Object { $_.Method -eq 'POST' }).Count -eq 0) "$($refused.Message)"
     $script:ListPages = $null; $script:ListedSessions = @(); $script:ListThrows = $true
     $refused = $null; $script:Calls.Clear()
-    try { $null = New-DevinCloudSession -Config $config -Prompt 'x' -RunId 'sh4969-counterr' } catch { $refused = $_.Exception }
+    try { $null = New-DevinCloudSession -Config $config -Prompt 'x' -RunId 'run-counterr' } catch { $refused = $_.Exception }
     Check 'a failed active-session count fails closed with exit 3' ($null -ne $refused -and $refused.Data['ExitCode'] -eq 3 -and @($script:Calls | Where-Object { $_.Method -eq 'POST' }).Count -eq 0) "$($refused.Message)"
     $script:ListThrows = $false
 
@@ -375,7 +375,7 @@ try {
     $baseEnv = @{ AGENTHUB_ROOT = $fixture; DEVIN_CLOUD_API_KEY = $null; DEVIN_API_KEY = $null; OP_SERVICE_ACCOUNT_TOKEN = 'ops_synthetic-fixture-token'; LOCALAPPDATA = $childLocal }
 
     $envNoKey = $baseEnv.Clone(); $envNoKey.PATH = $failingOp + $sep + $env:PATH
-    $r = Run-Child @('-NoProfile', '-File', $entryPath, '-Action', 'create', '-Prompt', 'ok', '-RunId', 'sh4969-nokey') $envNoKey
+    $r = Run-Child @('-NoProfile', '-File', $entryPath, '-Action', 'create', '-Prompt', 'ok', '-RunId', 'run-nokey') $envNoKey
     Check 'a missing key refuses with exit 3' ($r.Exit -eq 3) "exit=$($r.Exit) err=$($r.Err)"
     Check 'the missing-key refusal names the env variable and the 1Password item to create' ($r.Err -match 'DEVIN_CLOUD_API_KEY' -and $r.Err -match 'personal overlay') 'refusal did not name the personal overlay'
     Check 'the missing-key refusal prints no JSON' ([string]::IsNullOrWhiteSpace($r.Out)) $r.Out
@@ -384,7 +384,7 @@ try {
     $r = Run-Child @('-NoProfile', '-File', $entryPath, '-Action', 'list') $envNoOp
     Check 'a missing key with no op CLI also refuses with exit 3' ($r.Exit -eq 3 -and $r.Err -match 'personal overlay' -and $r.Err -match 'not on PATH') "exit=$($r.Exit)"
 
-    # Owner direction 2026-11-19: the key comes only through the 1Password service account.
+    # the key comes only through the 1Password service account.
     $envNoToken = $baseEnv.Clone(); $envNoToken.OP_SERVICE_ACCOUNT_TOKEN = $null; $envNoToken.PATH = $keyOp + $sep + $env:PATH
     if (Test-Path -LiteralPath $opArgsFile) { Remove-Item -LiteralPath $opArgsFile -Force }
     $r = Run-Child @('-NoProfile', '-File', $entryPath, '-Action', 'list') $envNoToken
@@ -407,11 +407,11 @@ function Invoke-DevinApi {
     if (`$env:MOCK_ECHO_KEY) { throw ('401 Unauthorized for bearer ' + `$script:EchoKey) }
     return [pscustomobject]@{ session_id = 'devin-mock0001'; url = 'https://app.devin.ai/sessions/devin-mock0001'; status = 'new'; tags = @(`$Body.tags); acus_consumed = 0; pull_requests = @() }
 }
-exit (Invoke-DevinCloudMain -Action create -Prompt 'ok' -RunId 'sh4969-leak')
+exit (Invoke-DevinCloudMain -Action create -Prompt 'ok' -RunId 'run-leak')
 "@
     $r = Run-Encoded $mockScript $envKey
     $json = if ($r.Exit -eq 0) { try { $r.Out | ConvertFrom-Json } catch { $null } } else { $null }
-    Check 'create prints one JSON object with the session' ($null -ne $json -and $json.session_id -eq 'devin-mock0001' -and $json.max_acu_limit -eq 10 -and @($json.tags) -contains 'run:sh4969-leak') "exit=$($r.Exit) out=$($r.Out) err=$($r.Err)"
+    Check 'create prints one JSON object with the session' ($null -ne $json -and $json.session_id -eq 'devin-mock0001' -and $json.max_acu_limit -eq 10 -and @($json.tags) -contains 'run:run-leak') "exit=$($r.Exit) out=$($r.Out) err=$($r.Err)"
     Check 'a successful create never prints the key' (($r.Out + $r.Err) -notmatch [regex]::Escape($syntheticKey))
 
     $envEcho = $envKey.Clone(); $envEcho.MOCK_ECHO_KEY = '1'
@@ -484,7 +484,7 @@ srv.listen(0, '127.0.0.1', () => console.log(srv.address().port));
         # 1: every action under -Debug and -Verbose, through the entry script and
         # with streams 1-6 merged in-process; the synthetic key must appear nowhere.
         $actions = [ordered]@{
-            create = @('-Prompt', 'ok', '-RunId', 'sh4969-dbg', '-Repo', 'o/r')
+            create = @('-Prompt', 'ok', '-RunId', 'run-dbg', '-Repo', 'o/r')
             status = @('-SessionId', 'devin-loop0001')
             messages = @('-SessionId', 'devin-loop0001')
             message = @('-SessionId', 'devin-loop0001', '-Message', 'hi')
@@ -531,7 +531,7 @@ foreach (`$id in @('devin-503aa', 'devin-404aa')) {
             [IO.File]::SetUnixFileMode((Join-Path $fakeGit 'git'), [IO.UnixFileMode]'UserRead, UserWrite, UserExecute')
         }
         $envGit = $envKey.Clone(); $envGit.PATH = $fakeGit + $sep + $env:PATH
-        $r = Run-Child @('-NoProfile', '-NonInteractive', '-File', $entryPath, '-Action', 'create', '-Prompt', 'derive my repo', '-RunId', 'sh4969-git', '-Cwd', $fixture) $envGit
+        $r = Run-Child @('-NoProfile', '-NonInteractive', '-File', $entryPath, '-Action', 'create', '-Prompt', 'derive my repo', '-RunId', 'run-git', '-Cwd', $fixture) $envGit
         $posted = @(Get-Content -LiteralPath $requestLog -Encoding UTF8 | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object { $_.m -eq 'POST' -and $_.p -eq '/sessions' -and $_.body -match 'derive my repo' })
         Check 'create derives the repo from the git remote' ($r.Exit -eq 0 -and $posted.Count -eq 1 -and $posted[0].body -match 'fixture-owner/fixture-repo') "exit=$($r.Exit) $($r.Err)"
         Check "the adapter's git child does not inherit DEVIN_CLOUD_API_KEY" ((Test-Path -LiteralPath $gitReport) -and ([IO.File]::ReadAllText($gitReport)).Trim() -eq 'absent') $(if (Test-Path -LiteralPath $gitReport) { [IO.File]::ReadAllText($gitReport) } else { 'no report' })
@@ -539,7 +539,7 @@ foreach (`$id in @('devin-503aa', 'devin-404aa')) {
         # 7: through the entry script, a fractional or exponent -MaxAcu refuses before any request.
         foreach ($bad in @('2.5', '1e3', 'abc')) {
             $before = @(Get-Content -LiteralPath $requestLog -Encoding UTF8).Count
-            $r = Run-Child @('-NoProfile', '-NonInteractive', '-File', $entryPath, '-Action', 'create', '-Prompt', 'ok', '-RunId', 'sh4969-acu', '-Repo', 'o/r', '-MaxAcu', $bad) $envKey
+            $r = Run-Child @('-NoProfile', '-NonInteractive', '-File', $entryPath, '-Action', 'create', '-Prompt', 'ok', '-RunId', 'run-acu', '-Repo', 'o/r', '-MaxAcu', $bad) $envKey
             Check "the entry script refuses -MaxAcu $bad with exit 3 and no request" ($r.Exit -eq 3 -and @(Get-Content -LiteralPath $requestLog -Encoding UTF8).Count -eq $before) "exit=$($r.Exit) $($r.Err)"
         }
     } finally {
@@ -586,13 +586,13 @@ exit (Invoke-DevinCloudMain -Action create -Prompt 'race' -RunId `$env:RACE_RUN 
         $Child.P.Dispose(); return $result
     }
     [IO.File]::WriteAllText($raceState, '[]'); [IO.File]::WriteAllText($racePosts, '')
-    $one = Start-RaceChild 'sh4969-race'; $two = Start-RaceChild 'sh4969-race'
+    $one = Start-RaceChild 'run-race'; $two = Start-RaceChild 'run-race'
     $results = @((Wait-RaceChild $one), (Wait-RaceChild $two))
     $postCount = @([IO.File]::ReadAllLines($racePosts) | Where-Object { $_ }).Count
     Check 'two parallel creates with one run id make one POST' ($postCount -eq 1 -and @($results | Where-Object { $_.Exit -eq 0 }).Count -eq 2 -and @($results | Where-Object { $_.Out -match '"deduplicated":true' }).Count -eq 1) "posts=$postCount exits=$(@($results.Exit) -join ',') $(@($results.Err) -join ' | ')"
     [IO.File]::WriteAllText($raceState, '[{"session_id":"devin-busy1","status":"running","tags":["agenthub","run:x1"],"created_at":1},{"session_id":"devin-busy2","status":"running","tags":["agenthub","run:x2"],"created_at":1}]')
     [IO.File]::WriteAllText($racePosts, '')
-    $one = Start-RaceChild 'sh4969-cap-a'; $two = Start-RaceChild 'sh4969-cap-b'
+    $one = Start-RaceChild 'run-cap-a'; $two = Start-RaceChild 'run-cap-b'
     $results = @((Wait-RaceChild $one), (Wait-RaceChild $two))
     $postCount = @([IO.File]::ReadAllLines($racePosts) | Where-Object { $_ }).Count
     Check 'with 2 sessions active, parallel creates stop at the cap of 3' ($postCount -eq 1 -and @($results | Where-Object { $_.Exit -eq 3 -and $_.Err -match 'cap is 3' }).Count -eq 1) "posts=$postCount exits=$(@($results.Exit) -join ',') $(@($results.Err) -join ' | ')"
@@ -604,7 +604,7 @@ exit (Invoke-DevinCloudMain -Action create -Prompt 'race' -RunId `$env:RACE_RUN 
     if ($devinMcp.Count -eq 1) {
         $m = $devinMcp[0]
         Check 'devin MCP is the official Streamable HTTP endpoint' ($m.url -eq 'https://mcp.devin.ai/mcp' -and $m.transport -eq 'http' -and $m.activationMode -eq 'shared-remote')
-        # Owner direction 2026-11-19: no persisted secret and no key-bearing env var in a host config.
+        # no persisted secret and no key-bearing env var in a host config.
         Check 'devin MCP carries no static or env-expanded auth header' ($null -eq $m.headers -and ($m | ConvertTo-Json -Depth 10) -notmatch '\$\{env:|\{env:|DEVIN_CLOUD_API_KEY|DEVIN_API_KEY|cog_[A-Za-z0-9_-]{8,}')
         Check 'devin MCP authenticates through the same native headers helper on both hosts' ($m.credentialPolicy -eq 'native-headers-helper' -and [string]$m.headersHelper.claude -match 'Get-DevinMcpHeaders\.ps1' -and $m.headersHelper.codex -ceq $m.headersHelper.claude)
         Check 'devin MCP is declared for Claude, Codex and Grok with native exceptions' ((@($m.hosts | Sort-Object) -join ',') -eq 'claude,codex,grok' -and -not [string]::IsNullOrWhiteSpace([string]$mcps.activationPolicy.pluginOnly.hosts.claude.devin) -and -not [string]::IsNullOrWhiteSpace([string]$mcps.activationPolicy.pluginOnly.hosts.codex.devin) -and -not [string]::IsNullOrWhiteSpace([string]$mcps.activationPolicy.pluginOnly.hosts.grok.devin) -and [string]$m.headersHelper.grok -match 'Get-DevinMcpHeadersForStrippedHost\.ps1')

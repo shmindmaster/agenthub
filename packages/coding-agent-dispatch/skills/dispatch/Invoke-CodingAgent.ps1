@@ -10,7 +10,7 @@
   cursor-agent and Windsurf routes to the local Devin CLI. GUI hosts are refused.
 
   Remote cloud agents are refused, with one exception: -HostId devin-cloud
-  (SH-4969, owner direction 2026-11-19) creates one Devin Cloud session through
+  creates one Devin Cloud session through
   Invoke-DevinCloud.ps1 when dispatchPolicy.devin-cloud is enabled and carries
   its cloudBudgetAuthorization (default max_acu_limit 10, at most 3 concurrent
   agenthub sessions). A local headless contract does not authorize a hosted
@@ -68,8 +68,7 @@
 .PARAMETER Model
   Model for an -AnthropicApiKey run. Defaults to apiKeyOptIn.model.
   For codex, grok, opencode, cline, warp, factory, devin, kilo, mimo-code and qwen, the model the host should run this task on. Any model the host can
-  reach is accepted and passed through (owner direction 2026-11-10: a model or
-  coding plan is allowed wherever it can be integrated and supported).
+  reach is accepted and passed through (a model or coding plan is allowed wherever it can be integrated and supported).
   dispatchPolicy.<host>.allowedModels records the smoke-verified models; it
   does not restrict the choice. A model outside it adds one stderr note and
   the run continues. The host and its plan decide what the model costs.
@@ -79,8 +78,7 @@
   cline:poolside/laguna-s-2.1:free). A malformed id is refused.
   Without -Model the host runs on its recorded default (dispatchPolicy.<host>.model,
   hostSettings.cline for cline, the host's own default for codex and grok).
-  Two refusals remain, both about money (owner direction 2026-11-10:
-  subscriptions only, never a pay-as-you-go wallet). OpenCode refuses provider
+  Two refusals remain, both about money (subscriptions only, never a pay-as-you-go wallet). OpenCode refuses provider
   opencode/, the Zen wallet; use opencode-go/<model>, the Go subscription. A
   MiMo-routed model on any host must run on the Xiaomi Token Plan: provider
   xiaomi/ is refused, MIMO_BASE_URL, when set, must name a
@@ -164,7 +162,7 @@ param(
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 
-# SH-4969: an in-process Devin Cloud key override must reach no child this
+# an in-process Devin Cloud key override must reach no child this
 # script starts (host CLIs, ssh, gh, node). It is taken out of the environment
 # here and handed back only to the in-process devin-cloud adapter, which
 # consumes it before starting any child of its own.
@@ -247,8 +245,7 @@ if ($Auth) {
 }
 
 # A model id only has to be safe on the command line and in the shape the host
-# parses. Which models a task may name is not restricted here (owner direction
-# 2026-11-10); dispatchPolicy.<host>.allowedModels records what was smoke-verified.
+# parses. Which models a task may name is not restricted here; dispatchPolicy.<host>.allowedModels records what was smoke-verified.
 function Get-DispatchModelShape {
     param([string]$Id)
     if ($Id -in @('opencode', 'kilo', 'mimo-code')) {
@@ -284,10 +281,10 @@ function Write-UnlistedModelNote {
     $key = "$Id|$ModelId"
     if ($script:UnlistedModelNoted.ContainsKey($key)) { return }
     $script:UnlistedModelNoted[$key] = $true
-    [Console]::Error.WriteLine("note: $Id model '$ModelId' is not in the smoke-verified list; passing it through (owner direction 2026-11-10)")
+    [Console]::Error.WriteLine("note: $Id model '$ModelId' is not in the smoke-verified list; passing it through")
 }
 
-# OWNER DIRECTION 2026-11-10: subscriptions only, never a pay-as-you-go wallet.
+# subscriptions only, never a pay-as-you-go wallet.
 # These are the only model refusals besides a malformed id.
 function Get-DispatchModelProvider {
     param([string]$Id, [string]$ModelId)
@@ -302,7 +299,7 @@ function Assert-SubscriptionRoute {
     if ([string]::IsNullOrWhiteSpace($ModelId)) { return }
     $provider = Get-DispatchModelProvider -Id $Id -ModelId $ModelId
     if ($Id -eq 'opencode' -and $provider -eq 'opencode') {
-        Write-Refusal 3 "refused opencode: model '$ModelId' uses provider opencode/, the pay-as-you-go Zen wallet; use opencode-go/<model>, the Go subscription (subscriptions only, owner direction 2026-11-10)"
+        Write-Refusal 3 "refused opencode: model '$ModelId' uses provider opencode/, the pay-as-you-go Zen wallet; use opencode-go/<model>, the Go subscription (subscriptions only)"
     }
     # A MiMo route is named by its provider segment, or by the whole id on a
     # host whose model ids carry no provider (Codex, Factory).
@@ -311,7 +308,7 @@ function Assert-SubscriptionRoute {
     # MiMo Code lists provider xiaomi beside xiaomi-token-plan-<region>; the
     # plain one is the pay-as-you-go API.
     if ($provider -eq 'xiaomi') {
-        Write-Refusal 3 "refused ${Id}: model '$ModelId' uses provider xiaomi/, the pay-as-you-go MiMo API; use the Token Plan provider (subscriptions only, owner direction 2026-11-10)"
+        Write-Refusal 3 "refused ${Id}: model '$ModelId' uses provider xiaomi/, the pay-as-you-go MiMo API; use the Token Plan provider (subscriptions only)"
     }
     Assert-MimoPlanEnvironment -Id $Id
 }
@@ -609,7 +606,7 @@ function Get-DispatchTable {
                 # --auto approves every action a rule leaves at ask, so unattended
                 # runs use the policy-named agent whose rules deny outward actions.
                 # A -Role or -ReadOnly run swaps that agent for the mapped V2
-                # profile (SH-4674); -ReadOnly always runs the readonly profile,
+                # profile; -ReadOnly always runs the readonly profile,
                 # whose own permissions deny edit and shell for every resource
                 # (the reviewer role keeps a shell and is NOT a read-only run).
                 if (-not $zaiLauncher) {
@@ -828,7 +825,7 @@ function Get-DispatchTable {
                 $factoryModel = if ($script:FactoryModel) { $script:FactoryModel } else { [string]$factoryPolicy.model }
                 Assert-SubscriptionRoute -Id 'factory' -ModelId $factoryModel
                 if ($factoryModel) { $args += @('-m', $factoryModel) }
-                # Role dispatch (SH-4676): a role runs as a native custom droid
+                # Role dispatch: a role runs as a native custom droid
                 # through the Task tool. The parent is a strict relay for exactly
                 # one delegation; the droid's own frontmatter is the tool
                 # boundary. --only-tools is not usable for this: session-level
@@ -1215,7 +1212,7 @@ if ($requested -ne 'devin-cloud' -and @($cloudOnlyOptions).Count -gt 0) {
     Write-Refusal 3 "refused ${requested}: -$(@($cloudOnlyOptions) -join ', -') apply only to -HostId devin-cloud"
 }
 if ($requested -eq 'devin-cloud') {
-    # SH-4969 (owner direction 2026-11-19): one Devin Cloud session per call through
+    # one Devin Cloud session per call through
     # the v3 adapter, which enforces the ACU default, the concurrency cap, run-tag
     # dedupe and the 1Password service-account key path. Nothing runs locally and
     # the adapter writes no log, so this route never touches the runtime folder.
@@ -1268,7 +1265,7 @@ if (-not [string]::IsNullOrWhiteSpace($Role)) {
 
 $script:ClineGuardEnv = @{ AGENTHUB_PEER_GUARD = '1'; CLINE_SESSION_BACKEND_MODE = 'local' }
 if (-not $AnthropicApiKey -and -not [string]::IsNullOrWhiteSpace($Model)) {
-    # OWNER DIRECTION 2026-11-10: a model or coding plan is allowed wherever it
+    # a model or coding plan is allowed wherever it
     # can be integrated and supported. -Model is passed through to every host
     # whose CLI takes a model flag; allowedModels records the smoke-verified
     # models and no longer restricts the choice. Only the shape is enforced.
@@ -1302,7 +1299,7 @@ if (-not [string]::IsNullOrWhiteSpace($Title) -and $requested -ne 'opencode') {
     Write-Refusal 3 '-Title applies only to -HostId opencode.'
 }
 if ($AnthropicApiKey) {
-    # OWNER DIRECTION 2026-10-24: the Anthropic key is shared promotional credit.
+    # the Anthropic key is shared promotional credit.
     # It is used only when a caller passes this switch for this one run.
     if ($requested -ne 'claude') { Write-Refusal 3 "refused ${requested}: -AnthropicApiKey applies only to -HostId claude" }
     $optIn = $null
@@ -1478,7 +1475,7 @@ $psi.StandardErrorEncoding = [Text.UTF8Encoding]::new($false)
 # override the account login (Devin used DEVIN_API_KEY; Codex's wrapper used OPENAI_API_KEY).
 # OpenCode 2 uses native Console account OAuth; its Go subscription is the opencode-go provider.
 # Remove both provider overrides so they cannot replace the stored account.
-# Exception (owner direction 2026-10-24): an explicit -AnthropicApiKey claude run keeps
+# Exception: an explicit -AnthropicApiKey claude run keeps
 # ANTHROPIC_API_KEY. Every suffixed Anthropic key is removed from every claude child.
 $accountScrub = @{
     'claude'       = @('ANTHROPIC_API_KEY')
@@ -1525,7 +1522,7 @@ if ($targetId -eq 'claude') {
         if ($name -match '^ANTHROPIC_API_KEY_') { [void]$psi.EnvironmentVariables.Remove($name) }
     }
 }
-# Copilot runs on one named GitHub account (owner direction 2026-10-22). The login is private
+# Copilot runs on one named GitHub account. The login is private
 # configuration, read from the overlay; the token is read from gh's keyring at launch, placed only
 # in the child environment, and never printed. No configured login means no run: gh's active
 # account is never used in its place.

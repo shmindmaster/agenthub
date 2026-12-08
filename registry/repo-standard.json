@@ -2,7 +2,7 @@
     "schemaVersion":  2,
     "recordedOn":  "2026-11-27",
     "purpose":  "Machine-readable roster for the fleet repository standard (Check-RepoStandard.ps1). Owner portfolio ceiling: at most 20 GitHub repositories owned by shmindmaster (public+private+archived+forks). Keep standalone repos for meaningful continuing software only; consolidate or retire non-code/one-time/redundant work after preservation. Short lowercase names. Archiving does not reduce count. Do not create new repos while over the ceiling.",
-    "fleetRoot":  "C:/Repos/shmindmaster",
+    "fleetRoot":  "~/repos",
     "excluded":  [
                      {
                          "name":  ".demo-workspace",
@@ -34,7 +34,7 @@
                      },
                      {
                          "name":  "rakazo-operations",
-                         "reason":  "Absorbed into abacare/scripts/rakazo-operations 2026-11-27; deleted after mirror backup."
+                         "reason":  "Absorbed into another repository 2026-11-27; deleted after mirror backup."
                      },
                      {
                          "name":  "steel-cert-inspection-autoclaw",
@@ -121,7 +121,6 @@
                       ],
     "openwikiException":  {
                               "decided":  "2026-11-13",
-                              "issue":  "",
                               "allowedPaths":  [
                                                    "openwiki/"
                                                ],
@@ -133,26 +132,9 @@
                           },
     "claudeMaxAuthoredLines":  80,
     "repos":  {
-                  "abacare":  {
-                                  "tracker":  "linear",
-                                  "trackerNote":  "ABACARE Linear",
-                                  "docsExemptions":  {
-                                                         "reason":  "The repository\u0027s AGENTS.md defines an exact ten-document flat docs layout (D-001); splitting those authoritative documents into taxonomy directories would duplicate knowledge.",
-                                                         "paths":  [
-                                                                       "docs/product",
-                                                                       "docs/architecture",
-                                                                       "docs/development",
-                                                                       "docs/runbooks",
-                                                                       "docs/plans",
-                                                                       "docs/README.md",
-                                                                       "docs/current-state.md",
-                                                                       "docs/plans/PLANS.md"
-                                                                   ]
-                                                     }
-                              },
                   "agenthub":  {
                                    "tracker":  "linear",
-                                   "trackerNote":  "ABACARE Shared Platform (CORE); AgentHub — Portfolio Engineering \u0026 Knowledge. Drift detection and validation stay the correctness authority."
+                                   "trackerNote":  "Shared platform; AgentHub — Portfolio Engineering \u0026 Knowledge. Drift detection and validation stay the correctness authority."
                                },
                   "coledger":  {
                                    "tracker":  "linear",
@@ -168,26 +150,22 @@
                               },
                   "lawli":  {
                                 "tracker":  "linear",
-                                "trackerNote":  "ABACARE Linear"
+                                "trackerNote":  "Linear"
                             },
                   "lexalign":  {
                                    "tracker":  "linear",
-                                   "trackerNote":  "ABACARE Linear",
+                                   "trackerNote":  "Linear",
                                    "agentsExemptions":  [
                                                             "apps/web/AGENTS.md"
                                                         ]
                                },
                   "lienwise":  {
                                    "tracker":  "linear",
-                                   "trackerNote":  "ABACARE Linear"
+                                   "trackerNote":  "Linear"
                                },
-                  "mahumtech":  {
-                                    "tracker":  "none",
-                                    "trackerNote":  "No external tracker; docs/plans/ for complex work"
-                                },
                   "rexa":  {
                                "tracker":  "linear",
-                               "trackerNote":  "ABACARE Linear; Rexa finish line in Venture Products"
+                               "trackerNote":  "Linear; Rexa finish line in Venture Products"
                            },
                   "saroshhussain":  {
                                         "tracker":  "none",
@@ -195,7 +173,7 @@
                                     },
                   "subops":  {
                                  "tracker":  "linear",
-                                 "trackerNote":  "ABACARE Linear; DEBT.md registers accepted debt"
+                                 "trackerNote":  "Linear; DEBT.md registers accepted debt"
                              },
                   "tgiagency":  {
                                     "tracker":  "none",
@@ -203,11 +181,11 @@
                                 },
                   "verigence":  {
                                     "tracker":  "linear",
-                                    "trackerNote":  "ABACARE Linear"
+                                    "trackerNote":  "Linear"
                                 },
                   "warrantygains":  {
                                         "tracker":  "linear",
-                                        "trackerNote":  "ABACARE Linear"
+                                        "trackerNote":  "Linear"
                                     },
                   "agenthub-private":  {
                                            "tracker":  "none",
@@ -219,7 +197,7 @@
                               },
                   "empowera":  {
                                    "tracker":  "linear",
-                                   "trackerNote":  "ABACARE Linear"
+                                   "trackerNote":  "Linear"
                                },
                   "fakeplane":  {
                                     "tracker":  "github-issues",
@@ -227,7 +205,7 @@
                                 },
                   "revolva":  {
                                   "tracker":  "linear",
-                                  "trackerNote":  "ABACARE Linear"
+                                  "trackerNote":  "Linear"
                               }
               }
 }

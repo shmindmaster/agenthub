@@ -27,7 +27,27 @@ from pydantic import BaseModel, Field
 
 _SAFE_TOKEN = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 _SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
-_OPENAI_ABACARE_GRANT_UNTIL = date(2026, 11, 26)
+
+
+def _overlay_routing() -> dict[str, Any]:
+    """Maintainer routing defaults (entity names, grant date, endpoints) from the private overlay, if present."""
+    path = (os.environ.get("CLOUD_MEDIA_ROUTING_FILE") or "").strip()
+    if not path:
+        root = (os.environ.get("AGENTHUB_OVERLAY") or "").strip()
+        if root:
+            path = str(Path(root) / "privacy" / "cloud-media-routing.json")
+    if path and Path(path).is_file():
+        try:
+            data = json.loads(Path(path).read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return {}
+        return data if isinstance(data, dict) else {}
+    return {}
+
+
+def _routing_default(key: str, fallback: str) -> str:
+    value = _overlay_routing().get(key)
+    return str(value) if isinstance(value, str) and value.strip() else fallback
 
 
 def _assemblyai_clones(raw: str = "", overlay: str = "") -> dict[str, str]:
@@ -54,37 +74,49 @@ def _assemblyai_clones(raw: str = "", overlay: str = "") -> dict[str, str]:
 
 
 class Tools:
-    """Entity-routed cloud media generation & balance checks matching Film Desk & Linear BIZ-22 rules."""
+    """Entity-routed cloud media generation & balance checks matching Film Desk."""
 
     class Valves(BaseModel):
-        openai_api_key: str = Field(default="", description="OPENAI_API_KEY (ABACare org grant / fallback).")
+        openai_api_key: str = Field(default="", description="OPENAI_API_KEY (primary-entity grant / fallback).")
         azure_ai_services_endpoint: str = Field(
-            default="https://mt-foundary-resource.openai.azure.com",
-            description="MahumTech Azure Foundry resource endpoint.",
+            default_factory=lambda: _routing_default("azure_ai_services_endpoint", "https://example-resource.openai.azure.com"),
+            description="Azure AI Foundry resource endpoint.",
         )
-        azure_ai_services_key: str = Field(default="", description="AZURE_AI_SERVICES_KEY for mt-foundary-resource.")
-        deepgram_api_key: str = Field(default="", description="DEEPGRAM_API_KEY (MahumTech project, stock voices default).")
-        assemblyai_api_key: str = Field(default="", description="ASSEMBLYAI_API_KEY (ABACare AI LLC + consented clones).")
+        azure_ai_services_key: str = Field(default="", description="AZURE_AI_SERVICES_KEY for the Azure resource.")
+        deepgram_api_key: str = Field(default="", description="DEEPGRAM_API_KEY (stock voices default).")
+        assemblyai_api_key: str = Field(default="", description="ASSEMBLYAI_API_KEY (primary entity + consented clones).")
         assemblyai_clone_voices: str = Field(
             default="",
             description="JSON object of clone slug to voice id. Leave empty in git. Set on the server or via ASSEMBLYAI_CLONE_VOICES.",
         )
-        runware_api_key: str = Field(default="", description="RUNWARE_API_KEY (ABACare Startup API credit).")
+        runware_api_key: str = Field(default="", description="RUNWARE_API_KEY (primary-entity API credit).")
         elevenlabs_api_key: str = Field(default="", description="ELEVENLABS_API_KEY (exception-only with written reason).")
         openrouter_api_key: str = Field(default="", description="OPENROUTER_API_KEY for OpenRouter image models.")
         deepseek_api_key: str = Field(default="", description="DEEPSEEK_API_KEY for live balance readback.")
         pexels_api_key: str = Field(default="", description="PEXELS_API_KEY for free stock photos and videos.")
-        reducto_api_key: str = Field(default="", description="REDUCTO_API_KEY (ABACare) for complex PDF/document parsing.")
+        reducto_api_key: str = Field(default="", description="REDUCTO_API_KEY for complex PDF/document parsing.")
         default_entity: str = Field(
             default="personal",
-            description="Default billing/routing entity: 'personal', 'mahumtech', or 'abacare'.",
+            description="Default billing/routing entity: 'personal', or one of primary_entity / secondary_entity.",
+        )
+        primary_entity: str = Field(
+            default_factory=lambda: _routing_default("primary_entity", "example-health"),
+            description="Entity whose credits fund images (OpenAI grant, then Runware) and speech (AssemblyAI).",
+        )
+        secondary_entity: str = Field(
+            default_factory=lambda: _routing_default("secondary_entity", "example-labs"),
+            description="Second billing entity (stock voices on Deepgram, images on Azure).",
+        )
+        primary_openai_grant_until: str = Field(
+            default_factory=lambda: _routing_default("primary_openai_grant_until", ""),
+            description="ISO date through which the primary entity's OpenAI image grant applies; empty means no grant.",
         )
         public_media_base_url: str = Field(
-            default="https://studio.shtrial.com/media-out",
+            default_factory=lambda: _routing_default("public_media_base_url", "https://studio.example.com/media-out"),
             description="Public HTTPS prefix mapped to media_out_dir for inline chat previews.",
         )
         public_download_base_url: str = Field(
-            default="https://studio.shtrial.com/media-dl",
+            default_factory=lambda: _routing_default("public_download_base_url", "https://studio.example.com/media-dl"),
             description="Public HTTPS prefix with Content-Disposition: attachment for direct local PC downloads.",
         )
         media_out_dir: str = Field(
@@ -175,18 +207,29 @@ class Tools:
 
     def _norm_entity(self, entity: str) -> str:
         val = (entity or self.valves.default_entity or "personal").strip().lower()
-        if val not in ("abacare", "mahumtech", "personal"):
-            raise ValueError(f"entity must be 'abacare', 'mahumtech', or 'personal', got {entity!r}")
+        primary = (self.valves.primary_entity or "").strip().lower()
+        secondary = (self.valves.secondary_entity or "").strip().lower()
+        if val not in (primary, secondary, "personal"):
+            raise ValueError(f"entity must be {primary!r}, {secondary!r}, or 'personal', got {entity!r}")
         return val
+
+    def _primary_grant_active(self) -> bool:
+        raw = (self.valves.primary_openai_grant_until or "").strip()
+        if not raw:
+            return False
+        try:
+            return date.today() <= date.fromisoformat(raw)
+        except ValueError:
+            return False
 
     async def cloud_media_balances(self) -> str:
         """Read live available balances/accounts across Runware, ElevenLabs, Deepgram, and AssemblyAI (zero spend)."""
         report: dict[str, Any] = {
             "routing_rules": {
-                "stock_voice_non_abacare": "deepgram (MahumTech, Flux expressivity=0)",
-                "voice_abacare_and_clones": "assemblyai (ABACare; clone ids come from the valve or the private overlay)",
-                "images_abacare": f"openai gpt-image-2.6-flare until {_OPENAI_ABACARE_GRANT_UNTIL.isoformat()}, then runware",
-                "images_other": "azure mt-foundary-resource gpt-image-2.5-flare",
+                "stock_voice_non_primary": "deepgram (Flux expressivity=0)",
+                "voice_primary_and_clones": "assemblyai (primary entity; clone ids come from the valve or the private overlay)",
+                "images_primary": f"openai gpt-image-2.6-flare until {self.valves.primary_openai_grant_until or 'no grant configured'}, then runware",
+                "images_other": "azure gpt-image-2.5-flare",
                 "video_music_cloud": "runware API credit (not Runware Serverless)",
                 "elevenlabs": "exception-only with explicit written reason",
                 "frozen": ["gemini_ai_studio (paused until 2026-12-01)", "runway", "higgsfield"],
@@ -260,7 +303,7 @@ class Tools:
                             {"slug": v.get("slug"), "id": v.get("id"), "status": v.get("status"), "expires_at": (v.get("retention") or {}).get("expires_at")}
                             for v in av.get("voices", [])
                         ],
-                        "note": "Dashboard billing balance read in BIZ-22 on 2026-11-25 at $295.52 (autopay off).",
+                        "note": "Dashboard billing balance read on 2026-11-25 at $295.52 (autopay off).",
                     }
                 except Exception as exc:
                     report["providers"]["assemblyai"] = {"error": str(exc)}
@@ -328,8 +371,8 @@ class Tools:
         ent = self._norm_entity(entity)
         chosen = (provider or "auto").strip().lower()
         if chosen == "auto":
-            if ent == "abacare":
-                chosen = "openai" if date.today() <= _OPENAI_ABACARE_GRANT_UNTIL else "runware"
+            if ent == (self.valves.primary_entity or "").strip().lower():
+                chosen = "openai" if self._primary_grant_active() else "runware"
             else:
                 chosen = "azure"
         if chosen not in ("azure", "openai", "runware", "openrouter"):
@@ -438,7 +481,7 @@ class Tools:
     async def cloud_generate_video(
         self,
         prompt: str,
-        entity: str = "abacare",
+        entity: str = "",
         image_ref: str = "",
         model: str = "alibaba:wan@3.0",
         duration: int = 5,
@@ -513,13 +556,13 @@ class Tools:
         voice: str = "",
         reason: str = "",
     ) -> str:
-        """Synthesize speech using entity routing (non-ABACare->Deepgram Flux, ABACare/clones->AssemblyAI, OpenAI gpt-audio-1.5, or ElevenLabs with explicit reason)."""
+        """Synthesize speech using entity routing (non-primary->Deepgram Flux, primary entity/clones->AssemblyAI, OpenAI gpt-audio-1.5, or ElevenLabs with explicit reason)."""
         ent = self._norm_entity(entity)
         chosen = (provider or "auto").strip().lower()
         req_voice = voice.strip()
         clones = _assemblyai_clones(self.valves.assemblyai_clone_voices)
         if chosen == "auto":
-            if req_voice.lower() in clones or ent == "abacare":
+            if req_voice.lower() in clones or ent == (self.valves.primary_entity or "").strip().lower():
                 chosen = "assemblyai"
             else:
                 chosen = "deepgram"

@@ -176,7 +176,7 @@ if (process.env.CAD_FIXTURE_EXIT || args.includes('cad-fixture-exit')) process.e
     foreach ($id in @('jules','cursor-cloud','copilot-agent')) {
         $r = Run @('-HostId',$id,'-Prompt','ok'); Check "$id cloud refuses" ($r.Exit -eq 3 -and $r.Err -match 'hosted cloud execution')
     }
-    # SH-4969: devin-cloud runs only under an explicitly enabled policy; no record refuses.
+    # devin-cloud runs only under an explicitly enabled policy; no record refuses.
     $r = Run @('-HostId','devin-cloud','-Prompt','ok')
     Check 'devin-cloud refuses without an enabled dispatchPolicy record' ($r.Exit -eq 3 -and $r.Err -match 'devin-cloud' -and $r.Err -match 'not enabled') $r.Err
     $r = Run @('-List')
@@ -198,7 +198,7 @@ if (process.env.CAD_FIXTURE_EXIT || args.includes('cad-fixture-exit')) process.e
         $r = Run @('-HostId',$id,'-Prompt','ok','-Cwd',$scratch,'-TimeoutSec','5')
         $d = if ($r.Exit -eq 0) { $r.Out | ConvertFrom-Json } else { $null }
         Check "$id launches synthetic child" ($r.Exit -eq 0 -and $null -ne $d) $r.Err
-        # SH-4969 fix round: the Devin Cloud key reaches no child the dispatcher starts.
+        # the Devin Cloud key reaches no child the dispatcher starts.
         Check "$id child does not inherit DEVIN_CLOUD_API_KEY" ($null -ne $d -and $d.ApiKeyVars.DEVIN_CLOUD_API_KEY -eq $false) $r.Err
         if ($id -eq 'codex') {
             Check 'codex accepts non-repo cwd via explicit skip flag' ($d.Arguments -contains '--skip-git-repo-check' -and $d.Arguments -contains '-' -and $d.Input -eq 'ok')
@@ -265,7 +265,7 @@ if (process.env.CAD_FIXTURE_EXIT || args.includes('cad-fixture-exit')) process.e
             Check 'Amp dispatch-only settings file is removed' ($settingsPath -and -not (Test-Path -LiteralPath $settingsPath))
         }
     }
-    # Owner direction 2026-11-10: allowedModels records smoke-verified models and
+    # allowedModels records smoke-verified models and
     # does not limit -Model. An unlisted model is passed through with one stderr
     # note; only a malformed id is refused. Kilo and MiMo still take
     # provider/model ids only, for the recorded default and an explicit -Model.
@@ -278,11 +278,11 @@ if (process.env.CAD_FIXTURE_EXIT || args.includes('cad-fixture-exit')) process.e
         Check "$guarded refuses a shell-unsafe agent name" ($r.Exit -eq 3 -and $r.Err -match 'guarded agent') $r.Err
         $fleet.dispatchPolicy.$guarded.agent = 'peer'; Save-Fixture
     }
-    # ---------- SH-4418: roles and the enforced read-only mode ----------
+    # ---------- roles and the enforced read-only mode ----------
     # -ShowCommand prints the command and starts nothing.
     function ShowArgs($Result) { return [string](@(($Result.Out -split '\r?\n') -match '^args=')[0]) }
     function Arg([string]$Value) { if ($Value -match '[\s"]') { return (Quote $Value) } return $Value }
-    # OpenCode V2 role agents (SH-4674): the dispatcher reads the installed
+    # OpenCode V2 role agents: the dispatcher reads the installed
     # profile under the invoking user's home, pointed at the fixture here.
     $openCodeAgentsDir = Join-Path (Join-Path (Join-Path $fixture '.config') 'opencode') 'agents'
     $null = New-Item -ItemType Directory -Path $openCodeAgentsDir -Force
@@ -343,7 +343,7 @@ if (process.env.CAD_FIXTURE_EXIT || args.includes('cad-fixture-exit')) process.e
     $factoryWritable = 'args=' + ((@('exec', '--cwd', $scratchShown, '--auto', 'medium', '-o', 'json', '--settings', $factorySettings, '-m', 'gpt-6-luna', '-f', $showPrompt) | ForEach-Object { Arg $_ }) -join ' ')
     Check 'Factory without -ReadOnly keeps the existing command' ($r.Exit -eq 0 -and (ShowArgs $r) -ceq $factoryWritable) ((ShowArgs $r) + $r.Err)
 
-    # ---------- SH-4676: Factory roles run as native droids through one Task delegation ----------
+    # ---------- Factory roles run as native droids through one Task delegation ----------
     # Exec sessions block Task by default, so a role run carries an explicit
     # --only-tools union; the relay wrapper replaces the prompt file text.
     $factoryDroidsDir = Join-Path (Join-Path $fixture '.factory') 'droids'
@@ -390,13 +390,13 @@ if (process.env.CAD_FIXTURE_EXIT || args.includes('cad-fixture-exit')) process.e
     $r = Run @('-HostId','factory','-Prompt','ok','-Cwd',$scratch,'-ShowCommand','-Role','reviewer','-ReadOnly')
     Check 'Factory refuses -ReadOnly when the reviewer droid omits its tools boundary' ($r.Exit -eq 3 -and $r.Err -match 'omits tools:' -and $r.Out -notmatch 'args=') ($r.Out + $r.Err)
     # A CRLF checkout must not smuggle a trailing \r into the tools value and
-    # fail the array check (Sentry 20251924/0, SH-4676 review).
+    # fail the array check (Sentry review).
     [IO.File]::WriteAllText($reviewerDroid, (($reviewerDroidText -replace "`r`n", "`n").Replace("`n", "`r`n")))
     $r = Run @('-HostId','factory','-Prompt','ok','-Cwd',$scratch,'-ShowCommand','-Role','reviewer','-ReadOnly')
     Check 'Factory -ReadOnly validates a CRLF droid file without a carriage-return refusal' ($r.Exit -eq 0 -and (ShowArgs $r) -match '--only-tools' -and $r.Err -notmatch 'neither the read-only category') ((ShowArgs $r) + $r.Err)
     [IO.File]::WriteAllText($reviewerDroid, $reviewerDroidText)
 
-    # ---------- SH-4674: OpenCode V2 roles and the enforced read-only agent ----------
+    # ---------- OpenCode V2 roles and the enforced read-only agent ----------
     foreach ($roleName in @('engineer', 'reviewer', 'tester', 'researcher')) {
         $r = Run @('-HostId','opencode','-Prompt','ok','-Cwd',$scratch,'-ShowCommand','-Role',$roleName)
         Check "OpenCode -Role $roleName runs the mapped V2 agent" ($r.Exit -eq 0 -and (ShowArgs $r) -ceq "args=run --auto --format json --model opencode-go/glm-5.3-flash --agent $roleName ok") ($r.Out + $r.Err)
@@ -537,7 +537,7 @@ if (process.env.CAD_FIXTURE_EXIT || args.includes('cad-fixture-exit')) process.e
     # -List stays as it was; -List -ReadOnly narrows it to read-only hosts.
     $r = Run @('-List')
     $listRows = @(($r.Out -split '\r?\n') | Where-Object { $_ })
-    # Plus one devin-cloud row (SH-4969): a surface of the devin host, not an agents.json record.
+    # Plus one devin-cloud row: a surface of the devin host, not an agents.json record.
     Check '-List still prints one three-column row per registered host' ($r.Exit -eq 0 -and $listRows.Count -eq ($ids.Count + 1) -and $r.Out -match "(?m)^devin-cloud\t" -and @($listRows | Where-Object { @($_ -split "`t").Count -ne 3 }).Count -eq 0 -and $r.Out -match "(?m)^grok\tcallable\tfile") $r.Out
     $r = Run @('-List','-ReadOnly')
     $readOnlyRows = @(($r.Out -split '\r?\n') | Where-Object { $_ } | ForEach-Object { ($_ -split "`t")[0] })
@@ -655,7 +655,7 @@ if (process.env.CAD_FIXTURE_EXIT || args.includes('cad-fixture-exit')) process.e
     Check 'Devin passes an unlisted model through with a note' ($modelIndex -ge 0 -and $d.Arguments[$modelIndex + 1] -eq 'swe-2-medium-lightning' -and -not $d.ApiKeyVars.DEVIN_API_KEY -and $r.Err -match (PassNote 'devin' 'swe-2-medium-lightning')) $r.Err
     $r = Run @('-HostId','devin','-Prompt','ok','-Cwd',$scratch,'-TimeoutSec','5','-Model','--cloud')
     Check 'Devin refuses a model id shaped like a flag' ($r.Exit -eq 3 -and $r.Err -match 'malformed')
-    # SH-4969: the local Devin flags come from launchDefaults.devin, not a copy in the dispatcher.
+    # the local Devin flags come from launchDefaults.devin, not a copy in the dispatcher.
     $fleet.launchDefaults.devin = @('--permission-mode', 'smart', '--respect-workspace-trust', 'false'); Save-Fixture
     $r = Run @('-HostId','devin','-Prompt','ok','-Cwd',$scratch,'-TimeoutSec','5')
     $d = if ($r.Exit -eq 0) { $r.Out | ConvertFrom-Json } else { $null }
@@ -665,14 +665,14 @@ if (process.env.CAD_FIXTURE_EXIT || args.includes('cad-fixture-exit')) process.e
     $r = Run @('-HostId','devin','-Prompt','ok','-Cwd',$scratch,'-TimeoutSec','5')
     Check 'Devin refuses when launchDefaults.devin is missing' ($r.Exit -eq 3 -and $r.Err -match 'launchDefaults\.devin') $r.Err
     $fleet.launchDefaults.devin = @('--permission-mode', 'dangerous', '--respect-workspace-trust', 'false'); Save-Fixture
-    # SH-4969: -HostId devin-cloud hands the task to the Devin Cloud adapter's create action.
+    # -HostId devin-cloud hands the task to the Devin Cloud adapter's create action.
     $liveCloud = (Get-Content -LiteralPath (Join-Path $repoRoot 'registry\fleet-profile.json') -Raw -Encoding UTF8 | ConvertFrom-Json).dispatchPolicy.'devin-cloud'
     $fleet.dispatchPolicy['devin-cloud'] = @{ enabled = $false; reason = 'synthetic cloud block'; ownerAction = 'owner records a budget' }; Save-Fixture
     $r = Run @('-HostId','devin-cloud','-Prompt','ok')
     Check 'a disabled devin-cloud policy refuses with its reason' ($r.Exit -eq 3 -and $r.Err -match 'synthetic cloud block') $r.Err
     $fleet.dispatchPolicy['devin-cloud'] = ($liveCloud | ConvertTo-Json -Depth 10 | ConvertFrom-Json); Save-Fixture
-    $r = Run @('-HostId','devin-cloud','-PromptFile',(Join-Path $repoRoot 'AGENTS.md'),'-Cwd',$scratch,'-RunId','sh4969-show','-MaxAcu','25','-Repo','shmindmaster/agenthub','-Title','t','-ShowCommand')
-    Check 'devin-cloud show command names the adapter create action and its options' ($r.Exit -eq 0 -and $r.Out -match 'Invoke-DevinCloud\.ps1' -and $r.Out -match '-Action create' -and $r.Out -match '-MaxAcu 25' -and $r.Out -match '-RunId sh4969-show' -and $r.Out -match '-Repo shmindmaster/agenthub') "$($r.Out) $($r.Err)"
+    $r = Run @('-HostId','devin-cloud','-PromptFile',(Join-Path $repoRoot 'AGENTS.md'),'-Cwd',$scratch,'-RunId','run-show','-MaxAcu','25','-Repo','shmindmaster/agenthub','-Title','t','-ShowCommand')
+    Check 'devin-cloud show command names the adapter create action and its options' ($r.Exit -eq 0 -and $r.Out -match 'Invoke-DevinCloud\.ps1' -and $r.Out -match '-Action create' -and $r.Out -match '-MaxAcu 25' -and $r.Out -match '-RunId run-show' -and $r.Out -match '-Repo shmindmaster/agenthub') "$($r.Out) $($r.Err)"
     foreach ($bad in @(@('-ReadOnly'), @('-Model','swe-2-high'), @('-Role','reviewer'))) {
         $r = Run (@('-HostId','devin-cloud','-Prompt','ok') + $bad)
         Check "devin-cloud refuses $($bad[0])" ($r.Exit -eq 3) "exit=$($r.Exit) $($r.Err)"
@@ -694,7 +694,7 @@ if (process.env.CAD_FIXTURE_EXIT || args.includes('cad-fixture-exit')) process.e
         $r = Run @('-List')
         Check 'list reports devin-cloud callable through its adapter with a key source' ($r.Out -match "(?m)^devin-cloud\tcallable\tcloud-adapter" -and $r.Out -notmatch 'SYNTHETIClistKEY') $r.Out
         [Environment]::SetEnvironmentVariable('DEVIN_CLOUD_API_KEY', $null, 'Process')
-        $r = Run @('-HostId','devin-cloud','-Prompt','ok','-Cwd',$scratch,'-RunId','sh4969-nokey')
+        $r = Run @('-HostId','devin-cloud','-Prompt','ok','-Cwd',$scratch,'-RunId','run-nokey')
         Check 'devin-cloud without a key refuses with exit 3 naming the 1Password item' ($r.Exit -eq 3 -and $r.Err -match 'personal overlay' -and $r.Err -match 'OP_SERVICE_ACCOUNT_TOKEN' -and [string]::IsNullOrWhiteSpace($r.Out)) "exit=$($r.Exit)"
         # The dispatcher withholds the in-process override from its children but still
         # hands it to the adapter: with no service-account token, only the override can
@@ -702,7 +702,7 @@ if (process.env.CAD_FIXTURE_EXIT || args.includes('cad-fixture-exit')) process.e
         $cloudKey = 'cog_SYNTHETICdispatchKEY0123456789abQRST'
         $fleet.dispatchPolicy['devin-cloud'].cloudBudgetAuthorization.apiBase = 'https://127.0.0.1:9/v3'; Save-Fixture
         [Environment]::SetEnvironmentVariable('DEVIN_CLOUD_API_KEY', $cloudKey, 'Process')
-        $r = Run @('-HostId','devin-cloud','-Prompt','ok','-Cwd',$scratch,'-RunId','sh4969-override','-Repo','o/r')
+        $r = Run @('-HostId','devin-cloud','-Prompt','ok','-Cwd',$scratch,'-RunId','run-override','-Repo','o/r')
         Check 'devin-cloud hands an in-process key override to the adapter' ($r.Exit -eq 1 -and $r.Err -match 'no HTTP response') "exit=$($r.Exit) $($r.Err)"
         Check 'the handed-over key is never printed' (($r.Out + $r.Err) -notmatch [regex]::Escape($cloudKey))
     } finally {
@@ -846,7 +846,7 @@ if (process.env.CAD_FIXTURE_EXIT || args.includes('cad-fixture-exit')) process.e
     Check 'A MiMo model on the OpenCode Go subscription is not a MiMo API route' ($r.Exit -eq 0) $r.Err
     $env:MIMO_API_KEY = 'tp-synthetic-dispatch-fixture'
 
-    # ---------- SH-4421: Qwen Code on the Xiaomi MiMo Token Plan ----------
+    # ---------- Qwen Code on the Xiaomi MiMo Token Plan ----------
     $r = Run @('-HostId','qwen','-Prompt','ok','-Cwd',$scratch,'-ShowCommand')
     Check 'Qwen -ShowCommand prints the exact command and child env names, never the key' ($r.Exit -eq 0 -and (ShowArgs $r) -ceq 'args=--auth-type openai -m mimo-v2.6-pro --approval-mode yolo -o json' -and $r.Out -match '(?m)^stdin=yes' -and $r.Out -match '(?m)^env=' -and $r.Out -match 'OPENAI_API_KEY' -and $r.Out -match 'OPENAI_BASE_URL' -and $r.Out -match 'OPENAI_MODEL' -and $r.Out -notmatch 'tp-synthetic-dispatch-fixture' -and $r.Err -notmatch 'tp-synthetic-dispatch-fixture') ($r.Out + $r.Err)
     $savedMimoUrl = $env:MIMO_BASE_URL

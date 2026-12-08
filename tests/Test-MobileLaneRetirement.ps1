@@ -87,16 +87,14 @@ Report 'the retired-VM refusal names the ondemand-mac route' (
     $guestText -match 'AGENTHUB_ALLOW_LOCAL_VM' -and $guestText -match 'references/mac\.md'
 ) 'MobileLabGuest.psm1 omits the ondemand-mac route.'
 
-# 6. The runner kit that served forge is not shipped any more, and the runbook keeps only the short status.
-$runbook = Read-Text (Join-Path $repoRoot 'docs/runbooks/do-interim-release.md')
+# 6. The runner kit that served forge is not shipped any more.
 $runnerPath = Join-Path $repoRoot 'ci/do-runner'
 $runnerFiles = if (Test-Path -LiteralPath $runnerPath) {
     @(Get-ChildItem -LiteralPath $runnerPath -Recurse -File | Where-Object { $_.FullName -notmatch '[\\/]__pycache__[\\/]' })
 } else { @() }
-Report 'ci/do-runner is removed and the runbook keeps only the runner status with the Linear pointer' (
-    @($runnerFiles).Count -eq 0 -and $runbook -match 'CORE-107' -and
-    $runbook -notmatch '(?i)forge|android-build|jobs dashboard'
-) 'ci/do-runner still exists or the runbook still carries forge instructions.'
+Report 'ci/do-runner is removed' (
+    @($runnerFiles).Count -eq 0
+) 'ci/do-runner still exists.'
 
 if ($failures.Count) {
     Write-Host "`nRESULT: $($reported - $failures.Count) passed, $($failures.Count) failed" -ForegroundColor Red

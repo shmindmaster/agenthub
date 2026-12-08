@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { overlayJson } from './overlay-privacy.mjs';
 
 const urls = {
   assemblyai: 'https://www.assemblyai.com/docs/getting-started/models.md',
@@ -23,6 +24,10 @@ const realtimeVoices = new Set(['alloy', 'ash', 'ballad', 'cedar', 'coral', 'ech
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'word' });
 const require = createRequire(import.meta.url);
 const deepgramPolicy = JSON.parse(readFileSync(new URL('./narration-deepgram-policy.json', import.meta.url), 'utf8'));
+// Entity ids come from narration-entities.json, or the private overlay's privacy/narration-entities.json when AGENTHUB_OVERLAY is set.
+const entityPolicy = overlayJson('narration-entities.json', new URL('./narration-entities.json', import.meta.url));
+const entityIds = entityPolicy.entities;
+const cloneEntity = entityPolicy.cloneEntity;
 const limits = { assemblyai: 5000, deepgram: deepgramPolicy.maxCharacters, openai: 1500 };
 const usd = n => Math.ceil(n * 1e6) / 1e6;
 const count = t => [...t].length;
@@ -102,7 +107,7 @@ function marketingRealtimeRate(doc) {
 export async function preflightMarketingOpenAI({ entity, model = models.openai, voice = 'marin', lines, instructions, snapshot },
   { now = Date.now(), fetcher = fetch, key = resolveOpenAIKey(),
     spendDir = defaultSpendDir(), recoverInterrupted = false } = {}) {
-  if (!['abacare', 'mahumtech', 'personal'].includes(entity) || !realtimeModels.has(model) || !lines.length)
+  if (!entityIds.includes(entity) || !realtimeModels.has(model) || !lines.length)
     throw new Error('OpenAI narration preflight requires an entity, a supported exact Realtime model, and lines');
   if (!realtimeVoices.has(voice)) throw new Error('OpenAI narration requires a supported built-in Realtime voice');
   const url = `https://developers.openai.com/api/docs/models/${model}.md`;
@@ -215,8 +220,8 @@ export function recoverMarketingAudio(output, lineKey, { spendDir = defaultSpend
 }
 
 function validate(script) {
-  if (!['abacare', 'mahumtech', 'personal'].includes(script.entity))
-    throw new Error('Name the entity: abacare, mahumtech or personal');
+  if (!entityIds.includes(script.entity))
+    throw new Error(`Name the entity: ${entityIds.join(', ')}`);
   if (script.provider !== undefined && !Object.hasOwn(models, script.provider))
     throw new Error('Use assemblyai, deepgram or openai for this preflight');
   if (!Array.isArray(script.turns) || !script.turns.length || script.turns.some(t =>
@@ -249,8 +254,8 @@ export function makeBatches(script, provider) {
   validate(script);
   if (!Object.hasOwn(models, provider)) throw new Error('Unknown narration provider');
   const speakers = new Set(script.turns.map(t => t.speaker || 'narrator'));
-  // An ABACare script names its voice; a stock default would silently replace the clone it was cast with.
-  const defaults = { assemblyai: script.entity === 'abacare' ? null : 'aai-jane', deepgram: models.deepgram, openai: 'marin' };
+  // A clone-entity script names its voice; a stock default would silently replace the clone it was cast with.
+  const defaults = { assemblyai: script.entity === cloneEntity ? null : 'aai-jane', deepgram: models.deepgram, openai: 'marin' };
   const groups = [];
   for (const [index, turn] of script.turns.entries()) {
     const speaker = turn.speaker || 'narrator';
@@ -307,7 +312,7 @@ export function eligibleAssemblyVoice(v, voice, script, now) {
   }
   const approval = Array.isArray(script.privateVoiceApprovals) && script.privateVoiceApprovals.find(a => a && a.voice === voice &&
     a.entity === script.entity && typeof a.ownerApproval === 'string' && a.ownerApproval.trim());
-  return Boolean(approval && approvedOwners.has(voice) && ['abacare', 'personal'].includes(script.entity) &&
+  return Boolean(approval && approvedOwners.has(voice) && [cloneEntity, 'personal'].includes(script.entity) &&
     v.slug === voice && v.source === 'customer_upload' && v.visibility === 'private' &&
     v.zone === (script.region ?? 'us') && v.consent?.attested === true &&
     Number.isFinite(Date.parse(v.consent.attested_at)) && Date.parse(v.consent.attested_at) <= now &&
@@ -460,11 +465,11 @@ export async function preflight(script, { snapshots = {}, fetcher = fetch, now =
       requests: batches?.length ?? null, reasons };
   }));
   const eligible = candidates.filter(c => !c.reasons.length && !c.cacheError);
-  // Owner direction 2026-11-25: ABACare films use AssemblyAI only, and nothing else replaces its voice unless the job names
+  // Films for the clone entity use AssemblyAI only, and nothing else replaces its voice unless the job names
   // a provider. Every other film defaults to Deepgram, and AssemblyAI is only chosen there when the job names it.
-  const abacare = script.entity === 'abacare';
-  const routed = eligible.filter(c => (c.provider === 'assemblyai') === abacare);
-  const stockDefault = routed.find(c => abacare || c.provider === 'deepgram');
+  const cloneFilm = script.entity === cloneEntity;
+  const routed = eligible.filter(c => (c.provider === 'assemblyai') === cloneFilm);
+  const stockDefault = routed.find(c => cloneFilm || c.provider === 'deepgram');
   const longForm = script.longForm ?? script.turns.reduce((n, t) => n + t.text.trim().split(/\s+/).length, 0) >= 1200;
   const pick = script.provider ? eligible.find(c => c.provider === script.provider) :
     stockDefault || routed.sort((a, b) => a.estimatedUsd - b.estimatedUsd)[0];

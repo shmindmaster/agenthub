@@ -68,7 +68,7 @@ test('the AssemblyAI importer refuses merged batches, split turns, changed text,
   const noEntity = assembly();
   rmSync(join(noEntity, 'assemblyai-job.json'));
   assert.throws(() => run(noEntity), /name the entity/);
-  assert.equal(run(noEntity, { entity: 'mahumtech' }).manifest.entity, 'mahumtech');
+  assert.equal(run(noEntity, { entity: 'example-labs' }).manifest.entity, 'example-labs');
   assert.throws(() => run(assembly(), { region: 'eu' }), /text does not match/, 'the data zone is part of the request hash');
   const moved = assembly({ keepWav: false });
   assert.equal(run(moved).manifest.lines.length, 2, 'a moved wav is found beside the manifest');
@@ -122,7 +122,7 @@ test('the command line writes the manifest, and refuses with exit 1 and a messag
 
 test('the importer refuses an --entity that contradicts the job, and writes voice and model into receipts', () => {
   const from = assembly();
-  assert.throws(() => run(from, { entity: 'abacare' }), /contradicts.*personal/);
+  assert.throws(() => run(from, { entity: 'example-health' }), /contradicts.*personal/);
   const { manifest } = run(from, { entity: 'personal' });
   assert.equal(manifest.lines[0].receipt.voice, 'aai-fixture');
   assert.equal(manifest.lines[0].receipt.model, 'assemblyai-tts-1');

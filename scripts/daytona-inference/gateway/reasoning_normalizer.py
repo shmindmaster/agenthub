@@ -27,7 +27,7 @@ except Exception:  # pragma: no cover - allows standalone unit testing without l
 _FERNET_PREFIX = "gAAAAA"
 
 REASONING_POLICY: dict[str, dict[str, Any]] = {
-    # Qwen4 (CORE-240): the template accepts low/high/xhigh and rejects medium/max; the vLLM API
+    # Qwen4: the template accepts low/high/xhigh and rejects medium/max; the vLLM API
     # value "none" turns thinking off. vLLM renders mid-conversation system/developer messages in
     # place, so they are not coalesced (moving them to the top would break the prefix cache).
     "qwen4-35b-uncensored": {

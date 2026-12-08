@@ -2,7 +2,7 @@
   "name": "agenthub",
   "description": "AgentHub shared capability catalog. Every plugin is named ah-<capability> so AgentHub plugins sort together in each host.",
   "owner": {
-    "name": "MahumTech"
+    "name": "AgentHub contributors"
   },
   "renames": {
     "product": "ah-product",

@@ -1,5 +1,5 @@
-# Retained-host authority contract (Linear SH-4409 / SH-4669; Kiro retired 2026-11-17,
-# Devin retained under SH-4969; standalone ZCode retained under SH-5036). Every registered
+# Retained-host authority contract (Kiro retired 2026-11-17; Devin and standalone ZCode
+# retained). Every registered
 # host carries one fleetRole. Exactly the product families listed below are retained;
 # every other live host is supported (installed, current and fully wired but not part of
 # the retained roster), inventoried while onboarding, retired, or a non-agent surface.

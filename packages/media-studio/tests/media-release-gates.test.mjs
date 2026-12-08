@@ -21,7 +21,7 @@ const sha = (file) => createHash("sha256").update(readFileSync(file)).digest("he
 const writePictureReport = (root, candidate) => writeFileSync(join(root, 'qa', 'encoded-picture.json'), JSON.stringify({ generator: 'media-studio/validate-encoded-picture', ok: true, errors: [], candidate: { sha256: sha(candidate), bytes: statSync(candidate).size }, thresholds: { maxStaticSeconds: 6, bindMaxHamming: 12 }, screenRatio: 1, segments: [{ id: 'hero', mode: 'screen', bound: true }] }));
 const syncReport = (candidate, over = {}) => ({ generator: 'media-studio/validate-sync', ok: true, degraded: false, errors: [], warnings: [], candidate: { sha256: sha(candidate), bytes: statSync(candidate).size }, thresholds: { actionToleranceMs: 300, screenToleranceMs: 40, resultHoldMinSeconds: 1.5, driftMaxMs: 40, maxFreezeSeconds: 4, maxHoldSeconds: 6.5, maxDroppedFrames: 3 }, precision: { allWordLevel: true, degradedBeats: [] }, beats: [{ beat: 'hero', status: 'pass', findings: [{ check: 'action-timing', status: 'pass' }] }], checks: { performed: ['screen-on', 'action-timing', 'result-hold', 'narration-order', 'av-sync', 'frozen-frames', 'dropped-frames'], notPerformed: [{ check: 'text-clipping', reason: 'no OCR' }] }, ...over });
 const writeSyncReport = (root, candidate, over) => writeFileSync(join(root, 'qa', 'sync.json'), JSON.stringify(syncReport(candidate, over)));
-// Video-standard reports (owner direction 2026-10-20): each is produced by its own gate; the release gate only checks the binding.
+// Video-standard reports: each is produced by its own gate; the release gate only checks the binding.
 const writeStandardReports = (root, candidate) => {
   mkdirSync(join(root, 'capture'), { recursive: true });
   const screenplay = join(root, 'story', 'screenplay.json');

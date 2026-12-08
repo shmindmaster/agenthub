@@ -106,7 +106,7 @@ test('FAIL up-and-down: y oscillation across four moves', () => {
   assert.match(r.report.errors.join('\n'), /pointer reverses direction 2 time\(s\)/);
 });
 
-test('FAIL scroll past and return: six +20 wheel steps then six -20 (the ABACare W01 pattern)', () => {
+test('FAIL scroll past and return: six +20 wheel steps then six -20 (the Example Health W01 pattern)', () => {
   const t = new Take().goto().wheel(20).wheel(-20).approach({ x: 1379, y: 274 }).click('open import dialog').expect('dialog open').approach({ x: 800, y: 570 }).point('dropzone');
   const r = run(job('scroll-return', { clips: { C1: clipRec(t) } }));
   assert.equal(r.code, 1, r.out);

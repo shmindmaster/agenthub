@@ -111,7 +111,7 @@ const exceptionOk = (e) => Boolean(e) && String(e.reason || '').trim() && String
 export function entityProblem(brandEntity, recordEntity, exception, what, recordName = 'record') {
   if (exceptionOk(exception)) return null;
   const anyway = 'record an entityException {reason, approvedBy} to use it anyway';
-  if (!brandEntity) return `${what} is imported but brand.entity is missing; set brand.entity (abacare, mahumtech or personal) or ${anyway}`;
+  if (!brandEntity) return `${what} is imported but brand.entity is missing; set brand.entity (example-health, example-labs or personal) or ${anyway}`;
   if (!recordEntity) return `${what} cannot be attributed: the ${recordName} has no entity; add it or ${anyway}`;
   if (brandEntity === recordEntity) return null;
   return `${what} is for entity "${recordEntity}" but the brand is "${brandEntity}"; record an entityException {reason, approvedBy} to use it anyway`;

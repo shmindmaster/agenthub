@@ -51,7 +51,7 @@ def args(**kw):
     return argparse.Namespace(**base)
 
 
-def make_job(root, scenes, identity="mahumtech", bible=None):
+def make_job(root, scenes, identity="example-labs", bible=None):
     job = Path(root) / "film-20261106"
     (job / "story").mkdir(parents=True)
     (job / "story" / "picture-plan.json").write_text(json.dumps({"scenes": scenes}), encoding="utf-8")
@@ -239,7 +239,7 @@ class Run(unittest.TestCase):
 
 
 class OpenAiLane(unittest.TestCase):
-    """gpt-image-2.6 on OpenAI direct: prices from the official pages, ABACare-grant routing, same gates as the other lanes."""
+    """gpt-image-2.6 on OpenAI direct: prices from the official pages, Example Health-grant routing, same gates as the other lanes."""
 
     def setUp(self):
         self.env_patch = mock.patch.dict(os.environ, {k: "" for k in ("MEDIA_STUDIO_OPENAI_IMAGE_MODEL", "MEDIA_STUDIO_OPENAI_IMAGE_COMPLEXITY")})
@@ -262,24 +262,24 @@ class OpenAiLane(unittest.TestCase):
         q = [g.estimate_usd("openai-image", "1536x1024", x) for x in g.OPENAI_QUALITIES]
         self.assertEqual(q, sorted(q))
 
-    def test_abacare_job_picks_the_openai_grant_lane_while_it_lasts(self):
+    def test_example_health_job_picks_the_openai_grant_lane_while_it_lasts(self):
         with tempfile.TemporaryDirectory() as d:
-            job = make_job(d, [still("s1")], identity="abacare")
+            job = make_job(d, [still("s1")], identity="example-health")
             with mock.patch.object(g, "OPENAI_GRANT_UNTIL", date(2999, 1, 1)):
                 rep = g.run(job, args(), env=ENV, post=FakeProvider())
             self.assertEqual(rep["scenes"][0]["lane"], "openai-image")
             self.assertEqual(rep["scenes"][0]["model"], "gpt-image-2.6-flare")
 
-    def test_abacare_job_falls_to_runware_after_the_grant_ends(self):
+    def test_example_health_job_falls_to_runware_after_the_grant_ends(self):
         with tempfile.TemporaryDirectory() as d:
-            job = make_job(d, [still("s1")], identity="abacare")
+            job = make_job(d, [still("s1")], identity="example-health")
             with mock.patch.object(g, "OPENAI_GRANT_UNTIL", date(2000, 1, 1)):
                 rep = g.run(job, args(), env=ENV, post=FakeProvider())
             self.assertEqual(rep["scenes"][0]["lane"], "runware-image")
 
-    def test_naming_the_lane_for_abacare_after_the_grant_is_refused_before_any_call(self):
+    def test_naming_the_lane_for_example_health_after_the_grant_is_refused_before_any_call(self):
         with tempfile.TemporaryDirectory() as d:
-            job = make_job(d, [still("s1", lane="openai-image")], identity="abacare")
+            job = make_job(d, [still("s1", lane="openai-image")], identity="example-health")
             fake = FakeProvider()
             with mock.patch.object(g, "OPENAI_GRANT_UNTIL", date(2000, 1, 1)):
                 rep = g.run(job, args(run=True), env=ENV, post=fake)
@@ -288,8 +288,8 @@ class OpenAiLane(unittest.TestCase):
             self.assertEqual(fake.calls, [])
 
     def test_every_other_identity_is_refused_even_when_it_names_the_lane(self):
-        # Credits fund only their own entity: the lane spends ABACare's grant, so mahumtech, any and a missing identity are all refused.
-        for identity in ("mahumtech", "any", None):
+        # Credits fund only their own entity: the lane spends Example Health's grant, so example-labs, any and a missing identity are all refused.
+        for identity in ("example-labs", "any", None):
             with self.subTest(identity=identity), tempfile.TemporaryDirectory() as d:
                 job = make_job(d, [still("s1", lane="openai-image")], identity=identity)
                 fake = FakeProvider()
@@ -301,21 +301,21 @@ class OpenAiLane(unittest.TestCase):
 
     def test_the_command_line_lane_and_identity_flags_cannot_borrow_the_grant_either(self):
         with tempfile.TemporaryDirectory() as d:
-            job = make_job(d, [still("s1")], identity="abacare")
+            job = make_job(d, [still("s1")], identity="example-health")
             fake = FakeProvider()
-            rep = g.run(job, args(run=True, lane="openai-image", identity="mahumtech"), env=ENV, post=fake)
+            rep = g.run(job, args(run=True, lane="openai-image", identity="example-labs"), env=ENV, post=fake)
             self.assertIn("credits fund only their own entity", rep["problems"][0])
             self.assertEqual(fake.calls, [])
 
     def test_other_entities_never_get_it_by_default_and_stay_on_azure(self):
-        for identity in ("mahumtech", "any"):
+        for identity in ("example-labs", "any"):
             with self.subTest(identity=identity), tempfile.TemporaryDirectory() as d:
                 job = make_job(d, [still("s1")], identity=identity)
                 self.assertEqual(g.run(job, args(), env=ENV, post=FakeProvider())["scenes"][0]["lane"], "azure-image")
 
     def test_run_sends_the_documented_request_and_records_actual_usage(self):
         with tempfile.TemporaryDirectory() as d:
-            job = make_job(d, [still("s1", lane="openai-image", quality="low")], identity="abacare")
+            job = make_job(d, [still("s1", lane="openai-image", quality="low")], identity="example-health")
             fake = FakeProvider(output_tokens=824)
             rep = g.run(job, args(run=True), env=ENV, post=fake)
             self.assertTrue(rep["ok"])
@@ -331,7 +331,7 @@ class OpenAiLane(unittest.TestCase):
 
     def test_complexity_is_sent_only_when_asked_and_changes_the_cache_key(self):
         with tempfile.TemporaryDirectory() as d:
-            job = make_job(d, [still("s1", lane="openai-image", complexity="low")], identity="abacare")
+            job = make_job(d, [still("s1", lane="openai-image", complexity="low")], identity="example-health")
             fake = FakeProvider()
             g.run(job, args(run=True, quality="low"), env=ENV, post=fake)
             self.assertEqual(fake.calls[0]["body"]["complexity"], "low")
@@ -342,7 +342,7 @@ class OpenAiLane(unittest.TestCase):
             self.assertFalse(again["scenes"][0]["cached"])
             self.assertEqual(len(fake.calls), 2)
         with tempfile.TemporaryDirectory() as d:
-            job = make_job(d, [still("s1", lane="openai-image")], identity="abacare")
+            job = make_job(d, [still("s1", lane="openai-image")], identity="example-health")
             fake = FakeProvider()
             g.run(job, args(run=True, quality="low"), env=ENV, post=fake)
             self.assertNotIn("complexity", fake.calls[0]["body"])
@@ -350,7 +350,7 @@ class OpenAiLane(unittest.TestCase):
     def test_bad_complexity_model_or_quality_is_refused_before_spend(self):
         with tempfile.TemporaryDirectory() as d:
             fake = FakeProvider()
-            job = make_job(d, [still("s1", lane="openai-image", complexity="extreme")], identity="abacare")
+            job = make_job(d, [still("s1", lane="openai-image", complexity="extreme")], identity="example-health")
             rep = g.run(job, args(run=True), env=ENV, post=fake)
             self.assertIn("complexity must be one of", rep["problems"][0])
             job2 = make_job(Path(d) / "az", [still("s2", "A pallet of parcels", lane="azure-image", quality="max")])
@@ -358,14 +358,14 @@ class OpenAiLane(unittest.TestCase):
             self.assertIn("quality one of low, medium, high on azure-image", rep2["problems"][0])
             self.assertEqual(fake.calls, [])
         with tempfile.TemporaryDirectory() as d:
-            job = make_job(d, [still("s1", lane="openai-image")], identity="abacare")
+            job = make_job(d, [still("s1", lane="openai-image")], identity="example-health")
             with mock.patch.dict(os.environ, {"MEDIA_STUDIO_OPENAI_IMAGE_MODEL": "gpt-image-3"}):
                 rep = g.run(job, args(run=True), env=ENV, post=FakeProvider())
             self.assertIn("no verified price", rep["problems"][0])
 
     def test_sunburst_and_xhigh_are_accepted_on_this_lane(self):
         with tempfile.TemporaryDirectory() as d:
-            job = make_job(d, [still("s1", lane="openai-image", quality="xhigh")], identity="abacare")
+            job = make_job(d, [still("s1", lane="openai-image", quality="xhigh")], identity="example-health")
             with mock.patch.dict(os.environ, {"MEDIA_STUDIO_OPENAI_IMAGE_MODEL": "gpt-image-2.6-sunburst"}):
                 rep = g.run(job, args(), env=ENV, post=FakeProvider())
             self.assertTrue(rep["ok"])
@@ -373,7 +373,7 @@ class OpenAiLane(unittest.TestCase):
 
     def test_missing_key_fails_clearly_without_a_call(self):
         with tempfile.TemporaryDirectory() as d:
-            job = make_job(d, [still("s1", lane="openai-image")], identity="abacare")
+            job = make_job(d, [still("s1", lane="openai-image")], identity="example-health")
             fake = FakeProvider()
             rep = g.run(job, args(run=True), env={}, post=fake)
             self.assertIn("OPENAI_API_KEY", rep["failed"][0]["error"])

@@ -32,7 +32,7 @@
 //                (a touch path of taps has travel 0).
 //                1 when both are 0; Infinity (reported null, measured "Infinity") when nothing is named and the pointer moved.
 //   scroll       wheel dy sign changes, plus a "scroll return": the running dy passes 60 px and comes back to within 20% of
-//                where it started before the next named action (the ABACare W01 pattern: six +20 steps, then six -20).
+//                where it started before the next named action (the Example Health W01 pattern: six +20 steps, then six -20).
 //   unnamedMoves move events in unnamed approaches.
 // Report qa/pointer-path.json is bound to the receipt (sha256), the cue plan, the storyboard and the cue sheet when read.
 // Exit 1 on any error.

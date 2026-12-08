@@ -55,6 +55,7 @@ $RegistryRoot = [System.IO.Path]::GetFullPath($RegistryRoot).TrimEnd('\', '/')
 $RegistryDir       = Join-Path $RegistryRoot 'registry'
 . (Join-Path $PSScriptRoot 'lib\HostCatalog.ps1')
 . (Join-Path $PSScriptRoot 'lib\CapabilityGraph.ps1')
+. (Join-Path $PSScriptRoot 'lib\RegistryOverlay.ps1')
 . (Join-Path $PSScriptRoot 'lib\McpConfigShape.ps1')
 if ([string]::IsNullOrWhiteSpace($UserProfile)) {
     $UserProfile = Get-AgentHubDefaultHome
@@ -165,6 +166,9 @@ if ($agentsReg) {
 $mcpsReg   = Read-JsonFile $McpsFile
 $capReg    = Read-JsonFile $CapabilitiesFile
 $connectorReg = Read-JsonFile $ConnectorsFile
+# Maintainer-specific rows (private MCP endpoints, local marketplace source paths) come from the overlay's privacy/ files.
+$mcpsReg      = Merge-AgentHubRegistryOverlay -Document $mcpsReg -Name 'mcps.json' -RepositoryRoot $RegistryRoot
+$connectorReg = Merge-AgentHubRegistryOverlay -Document $connectorReg -Name 'native-connectors.json' -RepositoryRoot $RegistryRoot
 $gatewayReg   = Read-JsonFile $GatewaysFile
 
 if (-not $agentsReg) { throw "Missing $AgentsFile" }
@@ -222,6 +226,19 @@ if ($overlayAliasFile -and (Test-Path -LiteralPath $overlayAliasFile -PathType L
         if ([string]$alias.Value -in $retiredMcpKeys -or $alias.Name -in $retiredMcpKeys) { throw "Retired MCP id cannot be aliased: $($alias.Name)" }
         $script:mcpMigrationAliases[[string]$alias.Name] = [string]$alias.Value
     }
+}
+# Retired hosted MCP URLs (canonical id -> URL list) also live in the private overlay; the public default is empty.
+$script:mcpLegacyUrls = @{}
+$overlayLegacyUrlFile = if ($overlayRoot) { Join-Path $overlayRoot 'privacy\mcp-legacy-urls.json' } else { $null }
+if ($overlayLegacyUrlFile -and (Test-Path -LiteralPath $overlayLegacyUrlFile -PathType Leaf)) {
+    foreach ($entry in (Read-JsonFile $overlayLegacyUrlFile).PSObject.Properties) {
+        $script:mcpLegacyUrls[[string]$entry.Name] = @($entry.Value | ForEach-Object { [string]$_ })
+    }
+}
+function Test-LegacyMcpUrl {
+    param([string]$CanonicalKey, [string]$Url)
+    if ([string]::IsNullOrWhiteSpace($Url) -or -not $script:mcpLegacyUrls.ContainsKey($CanonicalKey)) { return $false }
+    return ($script:mcpLegacyUrls[$CanonicalKey] -contains $Url.Trim())
 }
 if ($mcpsReg.PSObject.Properties['migrationAliases'] -and $mcpsReg.migrationAliases) {
     foreach ($alias in $mcpsReg.migrationAliases.PSObject.Properties) {
@@ -1211,9 +1228,9 @@ function Set-CodexManagedMarketplaceSources {
         throw "Expected one managed Codex AgentHub marketplace; found $($agentHubRows.Count)."
     }
 
-    $expectedSource = '\\?\' + [IO.Path]::GetFullPath(
-        ([string]$agentHubRows[0].sourcePath).Replace('/', '\')
-    ).TrimEnd('\', '/')
+    $sourceRoot = ([string]$agentHubRows[0].sourcePath).Replace('/', '\')
+    if (-not [IO.Path]::IsPathRooted($sourceRoot)) { $sourceRoot = Join-Path $RegistryRoot $sourceRoot }
+    $expectedSource = '\\?\' + [IO.Path]::GetFullPath($sourceRoot).TrimEnd('\', '/')
     $sourceLine = "source = '$expectedSource'"
     $sectionPattern = '(?ms)^\[marketplaces\.agenthub\]\s*$.*?(?=^\[|\z)'
     if ($Toml -match $sectionPattern) {
@@ -1253,7 +1270,7 @@ function ConvertTo-GitHubHttpsUrl {
     return ($value.TrimEnd('/') -replace '\.git$', '')
 }
 
-# Cursor's native plugin route (owner direction 2026-12-01: Cursor no longer
+# Cursor's native plugin route (Cursor no longer
 # imports Claude's plugins). A Cursor marketplace is an account-side record that
 # indexes a GitHub repository's .cursor-plugin/marketplace.json, so the public
 # row comes from managedMarketplaces and the private overlay contributes its own
@@ -1582,7 +1599,8 @@ function Sync-HostMcp-Grok {
         if ($name -eq 'docwise-remote') {
             $legacyPattern = Get-CodexMcpSectionPattern -Key 'docwise'
             $legacy = [regex]::Match($existing, $legacyPattern)
-            if ($legacy.Success -and $legacy.Value -match '(?m)^\s*url\s*=\s*["'']https://docwise\.mahumtech\.com/mcp["'']\s*(?:#.*)?$') {
+            $legacyUrlMatch = if ($legacy.Success) { [regex]::Match($legacy.Value, '(?m)^\s*url\s*=\s*["'']([^"'']+)["'']\s*(?:#.*)?$') } else { $null }
+            if ($legacyUrlMatch -and $legacyUrlMatch.Success -and (Test-LegacyMcpUrl -CanonicalKey 'docwise-remote' -Url $legacyUrlMatch.Groups[1].Value)) {
                 $oldNames += 'docwise'
             }
             foreach ($oldName in $oldNames) {
@@ -1800,7 +1818,7 @@ function Sync-HostMcp-ConvertedJsonFile {
     # Do not alias an unrelated local stdio server with the same name.
     if ($ReplaceExistingEntries -and $McpEntries.ContainsKey('docwise-remote') -and $servers.ContainsKey('docwise')) {
         $legacy = ConvertTo-Hashtable $servers['docwise']
-        if ($legacy -is [hashtable] -and $legacy.url -eq 'https://docwise.mahumtech.com/mcp') {
+        if ($legacy -is [hashtable] -and (Test-LegacyMcpUrl -CanonicalKey 'docwise-remote' -Url ([string]$legacy.url))) {
             if (-not $servers.ContainsKey('docwise-remote')) { $servers['docwise-remote'] = $legacy }
             else {
                 $current = ConvertTo-Hashtable $servers['docwise-remote']
@@ -2255,7 +2273,7 @@ function Sync-HostMcp-OpenCode {
         }
     }
 
-    # Registry-owned host-level defaults (SH-4674): preserve any existing
+    # Registry-owned host-level defaults: preserve any existing
     # non-empty user-configured value; populate the canonical default only when
     # the key is absent or blank.
     foreach ($defaultKey in $ManagedDefaults.Keys) {
@@ -2496,7 +2514,7 @@ $pluginProvidedByHost = Get-PluginProvidedMcpKeysByHost -CapabilitiesRegistry $c
 $agentsToSync = @($agentsReg.activeAgents)
 if ($IncludeInactiveAgents) { $agentsToSync += @($agentsReg.inactiveAgents) }
 
-# Registry-owned OpenCode host defaults (SH-4674): hostSettings.opencode.model
+# Registry-owned OpenCode host defaults: hostSettings.opencode.model
 # and .smallModel are merged into opencode.json beside the MCP registry, so a
 # fleet sync reproduces the zero-thought setup instead of only round-tripping
 # the MCP section. Absent records merge nothing.

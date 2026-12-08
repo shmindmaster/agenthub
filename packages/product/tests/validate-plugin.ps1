@@ -51,7 +51,7 @@ foreach ($other in @(
     Assert-True ($other.Manifest.version -eq $manifest.version) "$($other.Label) plugin version must match Codex."
     Assert-True ($other.Manifest.description -eq $manifest.description) "$($other.Label) plugin description must match Codex."
 }
-Assert-True ($manifest.author.name -eq 'MahumTech') 'Author must be MahumTech.'
+Assert-True ($manifest.author.name -eq 'AgentHub contributors') 'Author must be AgentHub contributors.'
 Assert-True ($manifest.interface.displayName -eq 'AH-Product') 'Incorrect display name.'
 Assert-True ($manifest.interface.capabilities.Count -ge 3) 'Capabilities metadata is incomplete.'
 Assert-True ($manifest.interface.defaultPrompt.Count -eq 3) 'Exactly three starter prompts are required.'
@@ -182,7 +182,7 @@ Assert-True ($uiStandardText -match 'check-ui-rules\.mjs') 'The UI standard must
 
 $allTextFiles = Get-ChildItem -LiteralPath $pluginRoot -Recurse -File |
     Where-Object { $_.Extension -in @('.md', '.json', '.yaml', '.yml', '.mjs', '.ps1', '.svg') }
-$forbidden = '(?i)AI[- ]Native[- ]Freight|gentlenext|lawli|lexalign|lienwise|shwiki|subops|verigence|warrantygains|abacare|coledger|documed|empowera'
+$forbidden = '(?i)AI[- ]Native[- ]Freight|gentlenext|lawli|lexalign|lienwise|shwiki|subops|verigence|warrantygains|coledger|documed|empowera'
 foreach ($file in $allTextFiles) {
     if ($file.FullName -match '[\\/]tests[\\/]') { continue }
     $content = Read-Text $file.FullName

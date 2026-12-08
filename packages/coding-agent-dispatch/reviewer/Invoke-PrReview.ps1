@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-  Ready-only independent pull-request reviewer (Linear SH-4416). Replaces the
+  Ready-only independent pull-request reviewer. Replaces the
   Sentry Seer Code Review step for AgentHub PRs from 2026-12-08.
 
 .DESCRIPTION
@@ -12,7 +12,7 @@
   at most one bounded summary comment carrying a hidden idempotence marker,
   and only when -Post is passed.
 
-  The model run is host-enforced read-only (Linear SH-4418): every
+  The model run is host-enforced read-only: every
   dispatcher call carries -ReadOnly, which the dispatcher maps to a
   mechanism the host itself enforces and refuses on any host without one.
   The reviewer host is taken only from the hosts whose
@@ -21,7 +21,7 @@
   with no model run. The brief still tells the model to write nothing,
   fences the pull request's own text as data, runs the model in an empty
   directory and withholds GitHub tokens and key/token/secret variables from
-  its process. Automatic triggering is still not wired (SH-4411).
+  its process. Automatic triggering is still not wired.
 
   Flow: gh pr view (refuse a draft, exit 3) -> idempotence (any earlier
   review verdict for the same head SHA exits 0 without a new model run,
@@ -40,7 +40,7 @@
   which enforces the subscription-only refusals (no pay-as-you-go wallet).
   This run delivers the reviewer as code and tests; it does not wire
   webhooks, runners or cloud resources (GitHub ready_for_review through AWS
-  CodeBuild is SH-4411).
+  CodeBuild is future work).
 
 .PARAMETER Repo
   owner/name of the repository.
@@ -50,7 +50,7 @@
 
 .PARAMETER Trigger
   Why the review runs: opened, reopened, ready_for_review, synchronize,
-  converted_to_draft or manual (default). Event callers (SH-4411) pass the
+  converted_to_draft or manual (default). Event callers pass the
   GitHub action; a synchronize trigger never reviews.
 
 .PARAMETER HostId

@@ -14,7 +14,7 @@ Show the thing the line is about. A beat that shows a title, or the sentence aga
 Open `references/ladder.md`. It maps what the line says to the visual kind, the source, and the cost. Free lanes first: the Remotion kit, hand-drawn SVG, Lottie, Playwright capture. Paid lanes only when a free one cannot show it, and only the ones `scripts/route_media.py` returns as usable.
 
 ```text
-py -3 scripts/route_media.py image --identity mahumtech
+py -3 scripts/route_media.py image --identity example-labs
 py -3 scripts/route_media.py diagram motion
 ```
 

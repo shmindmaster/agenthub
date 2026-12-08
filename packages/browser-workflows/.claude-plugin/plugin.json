@@ -3,7 +3,7 @@
   "displayName": "AH-Browser Workflows",
   "description": "Run end-to-end browser workflows for personal productivity, portfolio operations, product testing, structured extraction and recorded demonstrations.",
   "author": {
-    "name": "MahumTech"
+    "name": "AgentHub contributors"
   },
   "license": "MIT",
   "keywords": [
@@ -14,6 +14,6 @@
     "recording"
   ],
   "skills": "./skills/",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "icon": "./assets/icon.svg"
 }

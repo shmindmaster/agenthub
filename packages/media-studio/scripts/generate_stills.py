@@ -10,8 +10,8 @@ per picture and in total. With --run it generates every picture whose prompt, la
 before, writes assets/stills/<scene>.png, records each one in assets/stills/manifest.json and qa/spend-ledger.jsonl, and sets
 visual.src in the picture plan so the kit's still visual (layout "bleed" for a full-frame photograph) can show it.
 
-Lanes (policy/provider-routing.json): azure-image is the default (MahumTech, gpt-image deployment on mt-foundary-resource);
-runware-image is the cheap draft lane only for its tested default model `runware:z-image@0`; openai-image is OpenAI direct gpt-image-2.6-flare (default) or -sunburst on the ABACare OpenAI grant, so it serves ABACare jobs only, and only while the grant lasts (to 2026-11-26): every other identity, named or not and a missing identity included, is refused. A frozen lane is refused. Keys come from the environment by name and are never printed
+Lanes (policy/provider-routing.json): azure-image is the default (gpt-image deployment on the Azure OpenAI resource named in the policy);
+runware-image is the cheap draft lane only for its tested default model `runware:z-image@0`; openai-image is OpenAI direct gpt-image-2.6-flare (default) or -sunburst on one entity's OpenAI grant, so it serves that entity's jobs only, and only while the grant lasts (to 2026-11-26): every other identity, named or not and a missing identity included, is refused. A frozen lane is refused. Keys come from the environment by name and are never printed
 or stored: AZURE_OPENAI_ENDPOINT with AZURE_OPENAI_API_KEY (or an Entra token from the Azure CLI), RUNWARE_API_KEY. Setting MEDIA_STUDIO_RUNWARE_IMAGE_MODEL to any other model is intentionally refused until a per-model governed adapter and price quote exists.
 
 Prices are estimates and say so. Azure low and medium are quoted at the measured price plus 50% (about 1 and 2 cents); high is not measured yet, so it
@@ -49,7 +49,7 @@ OPENAI_MODELS = ("gpt-image-2.6-flare", "gpt-image-2.6-sunburst")
 OPENAI_COMPLEXITIES = ("low", "medium", "high")  # the API default when omitted is high; the guide says it has no separate fee
 OPENAI_USD_PER_M = {"text_in": 5.0, "image_in": 8.0, "image_out": 30.0}  # Standard tier; the 2.6 model pages say the Batch endpoint is not supported
 OPENAI_OUT_TOKENS_EST = {"low": 1100, "medium": 4200, "high": 6200, "xhigh": 9500, "max": 12000}  # planning estimates at 1536x1024, not sourced counts
-OPENAI_GRANT_UNTIL = date(2026, 11, 26)  # the ABACare OpenAI org grant (policy/provider-routing.json); never pay as you go to extend it
+OPENAI_GRANT_UNTIL = date(2026, 11, 26)  # end of the OpenAI org grant behind the openai-image lane (policy/provider-routing.json); never pay as you go to extend it
 RUNWARE_URL = "https://api.runware.ai/v1"
 RUNWARE_DEFAULT_MODEL = "runware:z-image@0"
 # The legacy generic imageInference payload (steps=8, positivePrompt, fixed PNG)
@@ -263,9 +263,15 @@ def write_json(path, data):
     p.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
-def openai_grant_open(identity, today):
-    """The OpenAI lane spends ABACare's grant: ABACare jobs only, and only while the grant lasts."""
-    return identity == "abacare" and today <= OPENAI_GRANT_UNTIL
+def grant_identity(policy=None):
+    """The entity that owns the OpenAI grant: the identity the policy gives the openai-image lane."""
+    lanes = (policy or route_media.load())["lanes"]
+    return next((l.get("identity") for l in lanes if l["id"] == "openai-image"), None)
+
+
+def openai_grant_open(identity, today, policy=None):
+    """The OpenAI lane spends one entity's grant: that entity's jobs only, and only while the grant lasts."""
+    return identity == grant_identity(policy) and today <= OPENAI_GRANT_UNTIL
 
 
 def pick_lane(visual, cli_lane, identity, policy, today=None):
@@ -273,18 +279,19 @@ def pick_lane(visual, cli_lane, identity, policy, today=None):
     wanted = visual.get("lane") or cli_lane
     usable = {l["id"]: l for l in route_media.route(policy, ["image"], identity) if l["id"] in ADAPTERS}
     if wanted == "openai-image":
-        # Credits fund only their own entity: this lane spends ABACare's OpenAI grant, so no other identity may name it.
-        if identity != "abacare":
-            raise StillsError(f"openai-image spends the ABACare OpenAI grant and credits fund only their own entity; a job with identity '{identity or 'missing'}' "
-                              "cannot use it (a missing identity counts as 'any'). Use azure-image, or set the job's identity to abacare")
+        # Credits fund only their own entity: this lane spends one entity's OpenAI grant, so no other identity may name it.
+        owner = grant_identity(policy)
+        if identity != owner:
+            raise StillsError(f"openai-image spends the {owner} OpenAI grant and credits fund only their own entity; a job with identity '{identity or 'missing'}' "
+                              f"cannot use it (a missing identity counts as 'any'). Use azure-image, or set the job's identity to {owner}")
         if today > OPENAI_GRANT_UNTIL:
-            raise StillsError(f"the ABACare OpenAI grant ended {OPENAI_GRANT_UNTIL}; use runware-image, not pay-as-you-go")
+            raise StillsError(f"the {owner} OpenAI grant ended {OPENAI_GRANT_UNTIL}; use runware-image, not pay-as-you-go")
     if wanted:
         if wanted in usable:
             return wanted
         status = next((l["status"] for l in policy["lanes"] if l["id"] == wanted), "unknown")
         raise StillsError(f"lane {wanted} is not usable for images today (status {status}); usable: {', '.join(usable) or 'none'}")
-    usable = {k: v for k, v in usable.items() if k != "openai-image" or openai_grant_open(identity, today)}
+    usable = {k: v for k, v in usable.items() if k != "openai-image" or openai_grant_open(identity, today, policy)}
     if not usable:
         raise StillsError("no usable image lane for this identity; see scripts/route_media.py image --all")
     return next(iter(usable))
@@ -461,7 +468,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("job")
     ap.add_argument("--lane", choices=sorted(LANES))
-    ap.add_argument("--identity", choices=["mahumtech", "abacare", "any"])
+    ap.add_argument("--identity", choices=route_media.identities(route_media.load()))
     ap.add_argument("--quality", choices=OPENAI_QUALITIES, default="medium", help="xhigh and max exist on openai-image only")
     ap.add_argument("--size", choices=SIZES, default="1536x1024")
     ap.add_argument("--scenes")

@@ -1,7 +1,7 @@
 {
   "name": "agenthub",
   "owner": {
-    "name": "MahumTech"
+    "name": "AgentHub contributors"
   },
   "metadata": {
     "description": "AgentHub shared capability catalog for Cursor. Every plugin is named ah-<capability> so AgentHub plugins sort together in Cursor's plugin list."
@@ -25,7 +25,7 @@
     {
       "name": "ah-assemblyai",
       "source": "packages/assemblyai",
-      "description": "Transcribe audio, identify speakers, and analyze transcripts with the hosted AssemblyAI tools. Also speech in the owner's cloned voices for personal and ABACare work."
+      "description": "Transcribe audio, identify speakers, and analyze transcripts with the hosted AssemblyAI tools. Also speech in cloned voices configured for the account."
     },
     {
       "name": "ah-coding-agent-dispatch",

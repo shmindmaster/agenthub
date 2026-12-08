@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pick the lane for a media need from policy/provider-routing.json.
 
-    route_media.py <need> [<need> ...] [--identity mahumtech|abacare|any] [--all] [--json]
+    route_media.py <need> [<need> ...] [--identity <entity>|any] [--all] [--json]
     route_media.py --catalog          # every lane, with its mode (script, api, connector, browser), cost, how and notes
 
 Free and offline. Prints the lanes that can serve the need, best first: ready before conditional, free before
@@ -18,13 +18,26 @@ import json
 from pathlib import Path
 import sys
 
-POLICY = Path(__file__).resolve().parent.parent / "policy" / "provider-routing.json"
+import overlay_privacy
+
+POLICY = overlay_privacy.resolve("provider-routing.json", Path(__file__).resolve().parent.parent / "policy" / "provider-routing.json")
 USABLE = ("ready", "conditional")
 ORDER = {"ready": 0, "conditional": 1, "frozen": 2, "skipped": 3, "disabled": 4}
 
 
 def load(path=POLICY):
     return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def identities(policy):
+    """Entity ids named by the lanes, plus "any"; read from the policy so an overlay policy defines its own entities."""
+    found = {l.get("identity") for l in policy["lanes"]} - {None, "any", "n/a"}
+    return sorted(found) + ["any"]
+
+
+def default_identity(policy):
+    """The identity a new job starts with: the policy's defaultIdentity, else the first named entity, else "any"."""
+    return policy.get("defaultIdentity") or (identities(policy)[0])
 
 
 def identity_ok(lane, want):

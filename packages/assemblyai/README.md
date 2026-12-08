@@ -66,4 +66,4 @@ Run one in a fresh session on that host. A pass prints the marker and the two UR
 
 ## Keys
 
-The MCP entries carry no key. Sign-in is OAuth. Code that calls the REST API reads `ASSEMBLYAI_API_KEY` from the environment. Media work goes through `media-studio`, not this plugin. AssemblyAI also does speech: the owner's cloned voices for personal and ABACare work, and stock voices for ABACare. The skill names each clone and its consent rules.
+The MCP entries carry no key. Sign-in is OAuth. Code that calls the REST API reads `ASSEMBLYAI_API_KEY` from the environment. Media work goes through `media-studio`, not this plugin. AssemblyAI also does speech: consented cloned voices configured for the account, and stock voices. The skill names the clone rules and consent checks.

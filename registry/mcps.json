@@ -333,7 +333,7 @@
       "scope": "global-default",
       "transport": "http",
       "activationMode": "shared-remote",
-      "url": "https://docwise-aws.mahumtech.com/mcp",
+      "url": "https://docwise.example.com/mcp",
       "headers": {
         "Authorization": "Bearer ${env:DOCWISE_MCP_TOKEN}"
       },
@@ -369,12 +369,7 @@
           ]
         }
       },
-      "pluginOwnersByHost": {
-        "claude": "ah-docwise@sarosh-private",
-        "codex": "ah-docwise@sarosh-private",
-        "factory": "ah-docwise@sarosh-private"
-      },
-      "notes": "Claude, Codex and Droid use the private plugin. Copilot CLI, Cursor, OpenCode, Grok Build and Amp use native hosted registrations with host-specific environment references. This endpoint provides read-only document access; availability requires DOCWISE_MCP_TOKEN in the host environment."
+      "notes": "Claude, Codex and Droid use the private plugin named by the overlay. Copilot CLI, Cursor, OpenCode, Grok Build and Amp use native hosted registrations with host-specific environment references. This endpoint provides read-only document access; availability requires DOCWISE_MCP_TOKEN in the host environment."
     },
     {
       "id": "linkedin",

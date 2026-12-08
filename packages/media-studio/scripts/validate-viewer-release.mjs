@@ -72,7 +72,7 @@ if ((job.kind === 'product-screencast' && (!job.creativeMode || job.creativeMode
 // abstract films or hybrids with substantial concept footage. Such films
 // are still reviewed for finished-frame quality.
 // Classifying a film as non-verified does NOT turn a fictional UI into proof.
-// Video standard (owner direction 2026-10-20): no fluff, the feed test, nothing redundant, a purposeful cursor. Each rule
+// Video standard: no fluff, the feed test, nothing redundant, a purposeful cursor. Each rule
 // has its own measuring gate; this gate only refuses a release that lacks a PASS bound to the exact inputs it measured.
 const boundReport = (relPath, generator, label) => {
   const path = join(root, relPath);

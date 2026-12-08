@@ -1,4 +1,4 @@
-// CORE-122: the capture receipt is sealed and says who and what was recorded, the gates check it, and a failed take fails the run.
+// the capture receipt is sealed and says who and what was recorded, the gates check it, and a failed take fails the run.
 // Run: node --test packages/media-studio/tests/capture-receipt.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';

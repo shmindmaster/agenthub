@@ -17,9 +17,10 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { overlayJson } from './overlay-privacy.mjs';
 
 export const SCHEMA = 'media-studio/narration-import/1';
-const ENTITIES = ['abacare', 'mahumtech', 'personal'];
+const ENTITIES = overlayJson('narration-entities.json', new URL('./narration-entities.json', import.meta.url)).entities;
 const AUDIO_EXT = ['.wav', '.mp3', '.m4a'];
 const HOSTS = { us: 'https://tts.us.assemblyai.com', eu: 'https://tts.eu.assemblyai.com' };
 const sha = (data) => createHash('sha256').update(data).digest('hex');

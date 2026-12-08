@@ -179,7 +179,7 @@ say "xcodebuild ($CONFIGURATION, iphonesimulator)"
 # theory that `CODE_SIGNING_ALLOWED=NO` broke keychain access -- the binary
 # carries no entitlements, Clerk's keychain calls return
 # errSecMissingEntitlement (-34018), and the app renders a blank screen without
-# crashing. Two parts of that turned out to be wrong, both measured on ABACare:
+# crashing. Two parts of that turned out to be wrong, both measured on a production app:
 #
 #  1. The entitlement was never the blocker. The blank screen was Clerk's
 #     Native API being disabled on the instance (every `_is_native=1` request

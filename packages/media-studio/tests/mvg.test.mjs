@@ -50,7 +50,7 @@ test.after(() => rmSync(root, { recursive: true, force: true }));
 
 // ---- fixtures
 const brand = {
-  id: 'abacare', product: 'ABACare',
+  id: 'example-health', product: 'Example Health',
   colors: { primary: '#6e56f8', foreground: '#0f172a', background: '#f6f8fb', accent: '#d97706' },
   fonts: { display: 'Space Grotesk', body: 'Geist' },
   safeZones: { '9x16': { topPct: 14, bottomPct: 35, sidePct: 4 } },
@@ -58,7 +58,7 @@ const brand = {
   budgets: { elevenlabsCredits: 1000, openaiUsd: 5, perRun: { elevenlabsCredits: 600, openaiUsd: 2 } },
   loudness: { social: -14, web: -16 },
   deliver: { dir: join(root, 'deliver'), reservedNumbers: [14, 15] },
-  urls: { demo: 'https://abacare.ai/demo' },
+  urls: { demo: 'https://example.com/demo' },
 };
 const receiptDir = join(root, 'film');
 mkdirSync(join(receiptDir, 'capture', 'clips'), { recursive: true });
@@ -67,13 +67,13 @@ writeFileSync(join(receiptDir, 'capture', 'receipt.json'), JSON.stringify({ clip
 writeFileSync(join(root, 'evidence.txt'), 'line1\nline2\nline3\n');
 
 const baseSpec = () => ({
-  id: 'expired-auth', title: 'The expired authorization', product: 'ABACare', audience: 'Practice owners', objective: 'Show the authorization runway',
+  id: 'expired-auth', title: 'The expired authorization', product: 'Example Health', audience: 'Practice owners', objective: 'Show the authorization runway',
   voice: { provider: 'elevenlabs', voiceId: 'hpp4J3VqNfWAUOO0d1Us', name: 'Bella', model: 'eleven_v4', settings: { stability: 0.5, similarity_boost: 0.75, apply_text_normalization: 'on' }, stitching: true, pronunciationDictionaries: [{ id: 'd', version: 'v' }] },
   labels: 'SYNTHETIC DEMO · NO PHI · REAL PRODUCT',
-  cta: { text: 'Try it on synthetic data', url: 'https://abacare.ai/demo' },
+  cta: { text: 'Try it on synthetic data', url: 'https://example.com/demo' },
   ratios: ['16x9', '9x16'], targetSeconds: 20,
   beats: [
-    { id: 'B1', kind: 'ui', storyRole: 'hook', narration: 'Twelve units left, and three sessions still scheduled.', onScreenText: 'ABACare authorization runway', ui: { sourceJob: 'film', clipId: 'A01', trimStart: 3 }, sfx: [{ cue: 'action:Carter row', prompt: 'soft interface click' }] },
+    { id: 'B1', kind: 'ui', storyRole: 'hook', narration: 'Twelve units left, and three sessions still scheduled.', onScreenText: 'Example Health authorization runway', ui: { sourceJob: 'film', clipId: 'A01', trimStart: 3 }, sfx: [{ cue: 'action:Carter row', prompt: 'soft interface click' }] },
     { id: 'B2', kind: 'ui', storyRole: 'proof', narration: 'Nothing is sent to a payer.', ui: { sourceJob: 'film', clipId: 'A01', trimStart: 1 } },
     { id: 'B3', kind: 'card', storyRole: 'cta', narration: 'Try the live demo.', onScreenText: 'Try it on synthetic data' },
   ],
@@ -458,9 +458,9 @@ test('ASR parsing and script alignment give authored words real times', () => {
   const none = alignScriptToAsr('one two three', [], 3);
   assert.equal(none[2].end, 3);
   // number words match digits, a split word matches its joined form, punctuation stays on the authored words
-  const heard = parseAsrWords({ words: [{ word: '12', start: 0.5, end: 0.9 }, { word: 'days', start: 0.9, end: 1.3 }, { word: 'ABA', start: 1.5, end: 1.8 }, { word: 'care', start: 1.8, end: 2.1 }] });
-  const a2 = alignScriptToAsr('Twelve days, ABACare.', heard, 2.4);
-  assert.deepEqual(a2.map((w) => w.word), ['Twelve', 'days,', 'ABACare.']);
+  const heard = parseAsrWords({ words: [{ word: '12', start: 0.5, end: 0.9 }, { word: 'days', start: 0.9, end: 1.3 }, { word: 'Example', start: 1.5, end: 1.8 }, { word: 'health', start: 1.8, end: 2.1 }] });
+  const a2 = alignScriptToAsr('Twelve days, Examplehealth.', heard, 2.4);
+  assert.deepEqual(a2.map((w) => w.word), ['Twelve', 'days,', 'Examplehealth.']);
   assert.ok(a2.every((w) => !w.estimated), JSON.stringify(a2));
   assert.equal(a2[2].start, 1.5);
   assert.equal(a2[2].end, 2.1);
@@ -502,14 +502,14 @@ test('mix arguments place lines and cues, duck the bed under the voice and targe
 
 // ---- delivery
 test('next free number is above everything used (files, README rows and headings, reserved) and never hardcoded', () => {
-  const used = usedNumbers({ files: ['02 - A.mp4', '13 - B.mp4', 'README.md', 'Prospects'], readme: '| 14 - Switch | 1:27 |\n## 15 - ABACare in 50 Seconds\ntext', reserved: [14, 15] });
+  const used = usedNumbers({ files: ['02 - A.mp4', '13 - B.mp4', 'README.md', 'Prospects'], readme: '| 14 - Switch | 1:27 |\n## 15 - Example Health in 50 Seconds\ntext', reserved: [14, 15] });
   assert.deepEqual([...used].sort((a, b) => a - b), [2, 13, 14, 15]);
   assert.equal(nextFreeNumber(used), 16);
   assert.equal(nextFreeNumber(usedNumbers({ files: [], readme: '', reserved: [] })), 1);
   assert.equal(deliveredName(16, 'The expired authorization: a test?', '9x16', 'mp4'), '16 - The expired authorization a test (9x16).mp4');
 });
 
-const README = '# ABACare\n\n## Marketing / sales films\n\n| Film | Length | For | One-line pitch |\n|---|---|---|---|\n| 13 - One | 0:54 | Owners | pitch |\n| 14 - Two | 1:27 | Ops | pitch |\n\nNone published.\n\n| Film | Length | Chapters |\n|---|---|---|\n| 02 - Old | 2:00 | 6 |\n\n## 13 - One (delivered 2026-10-20)\n\nBody.\n';
+const README = '# Example Health\n\n## Marketing / sales films\n\n| Film | Length | For | One-line pitch |\n|---|---|---|---|\n| 13 - One | 0:54 | Owners | pitch |\n| 14 - Two | 1:27 | Ops | pitch |\n\nNone published.\n\n| Film | Length | Chapters |\n|---|---|---|\n| 02 - Old | 2:00 | 6 |\n\n## 13 - One (delivered 2026-10-20)\n\nBody.\n';
 
 test('README update inserts the row in the marketing table, appends a section and is idempotent', () => {
   const entry = { nn: 16, title: 'The expired authorization', lengths: '0:20 (16x9) / 0:12 (9x16)', audience: 'Owners', pitch: 'Catch it early', section: '## 16 - The expired authorization (delivered 2026-10-20)\n\nBody text.\n' };
@@ -651,9 +651,9 @@ test('standalone OpenAI voice checks the exact account and model before paid wor
   });
   await assert.rejects(voiceStage(ctx), /narration-funding/);
   const funding = join(ctx.jobDir, 'funding.json');
-  Object.assign(ctx.flags, parseArgs(['fixture.json', '--narration-entity', 'abacare', '--narration-funding', funding]).flags);
+  Object.assign(ctx.flags, parseArgs(['fixture.json', '--narration-entity', 'example-health', '--narration-funding', funding]).flags);
   const fingerprint = createHash('sha256').update(key).digest('hex');
-  const snapshot = { entity: 'abacare', source: 'dashboard', observedAt: new Date(now).toISOString(), availableUsd: 0.08 };
+  const snapshot = { entity: 'example-health', source: 'dashboard', observedAt: new Date(now).toISOString(), availableUsd: 0.08 };
   writeFileSync(funding, JSON.stringify({ ...snapshot, credentialSha256: 'stale-key' }));
   await assert.rejects(voiceStage(ctx), /fresh funding evidence/);
   writeFileSync(funding, JSON.stringify({ ...snapshot, credentialSha256: fingerprint, availableUsd: 0.001 }));
@@ -1243,7 +1243,7 @@ test('a focus window zoom is one number, and a zoom the cue sheet declares is ma
 
 test('lint: narration about synthetic/demo data or the film itself is fluff and fails', async () => {
   const { FLUFF } = await import('../kit/marketing/lib/lint.mjs');
-  assert.ok(FLUFF.test('Try ABACare on synthetic data.'));
+  assert.ok(FLUFF.test('Try Example Health on synthetic data.'));
   assert.ok(FLUFF.test('In this video we show the hold queue.'));
   assert.ok(!FLUFF.test('Twelve units left. Three sessions on the calendar.'));
 });

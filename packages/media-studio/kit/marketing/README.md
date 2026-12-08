@@ -3,12 +3,12 @@
 One ad spec file in, gated 16:9 / 4:5 / 9:16 ads out. Source of truth: this folder. The runtime copy is
 `%LOCALAPPDATA%\AgentHub\media-studio\briefing-kit\marketing` (replaced, never merged, by
 `scripts\Sync-MediaStudioKit.ps1`). Product-specific data (brand tokens, specs, job folders) lives in the
-external media workspace under `MEDIA_STUDIO_ROOT` (default `D:\Media-Studio`), for ABACare `<MEDIA_STUDIO_ROOT>\abacare-marketing\`; product repositories are
+external media workspace under `MEDIA_STUDIO_ROOT` (default `D:\Media-Studio`), for Example Health `<MEDIA_STUDIO_ROOT>\example-health-marketing\`; product repositories are
 read-only inputs.
 
 ```powershell
 # from the deployed kit (or kit\marketing in a checkout); plain `node`, no windows, no npm install needed for lint/voice/assets
-node mvg.mjs D:\...\abacare-marketing\specs\01-expired-authorization.json --stage lint
+node mvg.mjs D:\...\example-health-marketing\specs\01-expired-authorization.json --stage lint
 node mvg.mjs <spec> --dry-run                 # plan, planned spend, no provider call
 node mvg.mjs <spec> --stage capture --hosted-only --whisper-timing # explicit hosted fallback; no render
 node mvg.mjs <spec> --stage timing --whisper-timing # explicit fallback only when no forced aligner is available
@@ -20,7 +20,7 @@ node mvg.mjs <spec> --stage deliver --candidate-id cut-01
 Exit 0 = ok, 1 = a stage failed closed (lint, budget, gate), 2 = usage. Every run writes `jobs\<spec id>\manifest.json`
 (stage status, hashes, cost) and `cost-ledger.json`, except external read-only QA, which writes only under `--qa-dir`.
 
-For new OpenAI narration, pass `--narration-entity abacare|mahumtech|personal`
+For new OpenAI narration, pass `--narration-entity example-health|example-labs|personal`
 and `--narration-funding <file>` to any stage that generates voice. Use a single
 dashboard evidence record with `entity`, `source: "dashboard"`, `observedAt`,
 `availableUsd`, and `credentialSha256` from `narration-preflight.mjs fingerprint openai`.
@@ -41,7 +41,7 @@ ledger would write the source workspace, so its vision gate stays pending. Expli
 normal receipt-bound candidate QA. The QA directory must be outside the source job; alignment outputs stay inside it.
 No copying to the delivery library occurs in QA.
 `--no-line-chips`, `--no-captions`, or `render: { "lineChips": false }` disables burned caption chips, retaining the SRT.
-Local AI is off (owner direction 2026-10-29): there is no local vision model, and the `local` vision default fails
+Local AI is off: there is no local vision model, and the `local` vision default fails
 closed (the gate stays pending). Vision QA uses paid OpenAI through `--vision-provider openai` or explicit
 `brand.vision.provider: "openai"` and the normal budget ledger.
 OpenAI and Azure transcription calls end after 300 s plus upload time at 2 Mbit/s, body included. A call that times out,
@@ -250,7 +250,7 @@ narration that spends words on the demo data or on the film itself (`synthetic`,
 | `sync` | `build-cue-sheet.mjs` + `validate-sync.mjs` using aligned word timings, never transcript onsets | a provided aligner (hosted: `cloud-ai.mjs align` with the `clockPolicy` opt-in); pending otherwise |
 | `wordSync` | Alignment bound to the exact encoded candidate and locked script, retaining the raw 80 ms grid and canonical 40 ms sync tolerance | a provided aligner; pending otherwise |
 | `transcript` | Independent transcript text compared with the locked script; numeric values preserved, onsets discarded | a provided encoded transcript; pending otherwise |
-| `listen` | Retired with Local AI (owner direction 2026-10-29). mvg has no hosted listen runner, so the gate stays `pending` and `deliver` refuses a ratio that requires it | no runner |
+| `listen` | Retired with Local AI. mvg has no hosted listen runner, so the gate stays `pending` and `deliver` refuses a ratio that requires it | no runner |
 | `vision` | `vision-qa.mjs`: a frame every 1.5 s to the vision model, with a rubric (overlay typos, unreadable text at phone size, prospect names, captions over the focal point, people/children); any high finding fails. Explicit paid OpenAI requires the governed ledger through `mvg --stage qa`; standalone paid CLI calls are refused. The `local` default fails closed (Local AI is off) | paid OpenAI, explicit opt-in |
 | `story` | `review` skill story-experience review score >= `qa.storyMin` (85) recorded in `qa/<ratio>/reviews.json` `storyReview` with a reviewer and `cta: true` | an agent review |
 | `viewerRelease` | `validate-viewer-release.mjs` on the gate workspace in `qa/<ratio>/ws`, from `reviews.json` PASS entries (`encodedVisualReview`, `titleReview`, `actionResultReview`, `storyReview`, `pronunciation`) bound to the candidate | the reviews above |
@@ -282,7 +282,7 @@ narration that spends words on the demo data or on the film itself (`synthetic`,
   sharpest vertical cut.
 - Vision models miss small text; the vision gate is evidence, not the final read. Watch and listen to every encoded file.
 - ElevenLabs `eleven_v4` ignores style and speed, so pacing comes from punctuation, the script and `stitching`.
-- Pronunciation: the ABACare dictionary (`ABACare` to "A B A Care") is attached; the transcript gate confirms it.
+- Pronunciation: the Example Health dictionary (`Example Health` to "A B A Care") is attached; the transcript gate confirms it.
 
 ## Film types and the story gate
 

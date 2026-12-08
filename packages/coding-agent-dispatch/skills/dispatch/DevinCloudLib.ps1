@@ -1,6 +1,6 @@
 #Requires -Version 5.1
 <#
-  Devin Cloud v3 adapter library (Linear SH-4969). Dot-sourced by
+  Devin Cloud v3 adapter library. Dot-sourced by
   Invoke-DevinCloud.ps1 (session actions) and Get-DevinMcpHeaders.ps1 (the
   Devin MCP headers helper). Defines functions only; running this file does
   nothing.
@@ -10,7 +10,7 @@
   max_acu_limit default, the concurrency cap and the 1Password reference for
   the key. Nothing here hard-codes those values.
 
-  Key path (owner direction 2026-11-19): `op read <keyOpRef>` through the
+  Key path: `op read <keyOpRef>` through the
   1Password service account (OP_SERVICE_ACCOUNT_TOKEN), run as a windowless
   child whose stdout is captured into memory. Only the MCP helper opts into a
   protected 12-hour local cache (DPAPI on Windows); session actions do not.

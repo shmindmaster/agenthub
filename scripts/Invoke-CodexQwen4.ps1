@@ -51,7 +51,7 @@ if (Test-Path -LiteralPath $configPath -PathType Leaf) {
     $normExisting = $existingConfig.Replace("`r`n", "`n").Trim()
     if ($normExisting -cne $expectedConfig.Replace("`r`n", "`n").Trim()) {
         if ($normExisting -ceq $legacyConfig.Replace("`r`n", "`n").Trim() -or $priorConfigs -ccontains $normExisting) {
-            # CORE-240: migrate the known retired Inkling profile to the Qwen4 profile.
+            # Migrate the known retired Inkling profile to the Qwen4 profile.
             [IO.File]::WriteAllText($configPath, $expectedConfig, [Text.UTF8Encoding]::new($false))
         } else {
             throw "Isolated Codex Qwen4 profile has unexpected config and was left unchanged: $configPath"

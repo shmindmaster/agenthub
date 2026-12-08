@@ -41,7 +41,7 @@ Films shipped as words presented well: clean cards, correct facts, nothing to lo
 - Richer: add generated stills for two or three scenes through Azure images. Small spend, shown before the run.
 - Heavy: add generative video hero shots. Frozen until you approve spend.
 
-Run `py -3 scripts/route_media.py <need> --identity <mahumtech|abacare>` for each need so the options match what is funded and allowed today. A frozen lane is not offered as an option; name it and say what unfreezes it.
+Run `py -3 scripts/route_media.py <need> --identity <example-labs|example-health>` for each need so the options match what is funded and allowed today. A frozen lane is not offered as an option; name it and say what unfreezes it.
 
 **6. Write `brief.md`.** Short, and checkable:
 

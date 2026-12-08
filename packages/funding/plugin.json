@@ -1,10 +1,10 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "ah-funding",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Find, verify, rank and plan funding opportunities for a product portfolio, keeping one register of decisions.",
   "author": {
-    "name": "MahumTech"
+    "name": "AgentHub contributors"
   },
   "license": "MIT",
   "keywords": [

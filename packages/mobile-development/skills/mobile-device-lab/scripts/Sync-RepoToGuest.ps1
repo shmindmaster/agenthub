@@ -25,7 +25,7 @@
     survive between syncs.
 
 .EXAMPLE
-    .\Sync-RepoToGuest.ps1 -RepoPath C:\Repos\shmindmaster\abacare -GuestPath '~/Repos/shmindmaster/abacare'
+    .\Sync-RepoToGuest.ps1 -RepoPath C:\Repos\example-health -GuestPath '~/Repos/example-health'
 #>
 [CmdletBinding()]
 param(
@@ -61,7 +61,7 @@ param(
     # build Metro runs here in the guest, so a guest that never received `.env`
     # does not produce a degraded app, it produces a finished binary with the
     # values baked in as absent, which cannot be repaired afterwards by any
-    # amount of configuration. ABACare's 2026-08-17 simulator build spent ~40
+    # amount of configuration. A 2026-08-17 simulator build spent ~40
     # minutes to render its own "BUILD NOT CONFIGURED" screen for exactly this
     # reason.
     #
@@ -148,7 +148,7 @@ function Get-SyncGitAttributeReport {
         Passing paths as arguments keeps PowerShell's own native-argument
         encoding in charge, so nothing has to be quoted or line-terminated by
         hand. The cost is the 32767-character Windows command line, which is
-        why this batches: abacare alone is 3526 paths and overruns it as "The
+        why this batches: a large app repo can be 3500+ paths and overruns it as "The
         filename or extension is too long", a message naming neither the limit
         nor the caller.
     #>

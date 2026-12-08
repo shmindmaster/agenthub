@@ -70,7 +70,7 @@ class Breakdown(unittest.TestCase):
 
     def test_stills_are_priced_from_the_image_quote_and_routed_to_a_ready_lane(self):
         plan = {"scenes": [{"id": "a", "visual": {"kind": "still", "src": "stills/a.png", "prompt": "Four trucks idling at a dock at dawn"}}, PLAN["scenes"][1]]}
-        r = bd.summarize(SP, plan, identity="mahumtech")
+        r = bd.summarize(SP, plan, identity="example-labs")
         self.assertTrue(r["ok"], r["errors"])
         self.assertEqual(r["budget"]["stills"], 1)
         self.assertGreater(r["budget"]["stillsUsd"], 0)
@@ -79,12 +79,12 @@ class Breakdown(unittest.TestCase):
         self.assertAlmostEqual(r["budget"]["pricedUsd"], r["budget"]["speechUsd"] + r["budget"]["transcriptionCheckUsd"] + r["budget"]["stillsUsd"], places=3)
         self.assertEqual(r["assets"], [{"kind": "still", "src": "stills/a.png"}])
 
-    def test_an_abacare_still_follows_the_grant_date_like_the_generator(self):
+    def test_an_example_health_still_follows_the_grant_date_like_the_generator(self):
         plan = {"scenes": [{"id": "a", "visual": {"kind": "still", "src": "stills/a.png", "prompt": "Four trucks idling at a dock at dawn"}}, PLAN["scenes"][1]]}
         with mock.patch.object(generate_stills, "OPENAI_GRANT_UNTIL", date(2999, 1, 1)):
-            open_ = bd.summarize(SP, plan, identity="abacare")
+            open_ = bd.summarize(SP, plan, identity="example-health")
         with mock.patch.object(generate_stills, "OPENAI_GRANT_UNTIL", date(2000, 1, 1)):
-            ended = bd.summarize(SP, plan, identity="abacare")
+            ended = bd.summarize(SP, plan, identity="example-health")
         self.assertEqual(open_["scenes"][0]["lane"], "openai-image")
         self.assertEqual(ended["scenes"][0]["lane"], "runware-image")
         self.assertTrue(ended["ok"], ended["errors"])
@@ -92,13 +92,13 @@ class Breakdown(unittest.TestCase):
 
     def test_naming_the_openai_lane_for_another_entity_is_an_error_in_the_quote_too(self):
         plan = {"scenes": [{"id": "a", "visual": {"kind": "still", "lane": "openai-image", "src": "stills/a.png", "prompt": "Four trucks at a dock"}}, PLAN["scenes"][1]]}
-        r = bd.summarize(SP, plan, identity="mahumtech")
+        r = bd.summarize(SP, plan, identity="example-labs")
         self.assertFalse(r["ok"])
         self.assertTrue(any("credits fund only their own entity" in e for e in r["errors"]))
 
     def test_a_still_with_no_prompt_is_an_error(self):
         plan = {"scenes": [{"id": "a", "visual": {"kind": "still", "src": "stills/a.png"}}, PLAN["scenes"][1]]}
-        r = bd.summarize(SP, plan, identity="mahumtech")
+        r = bd.summarize(SP, plan, identity="example-labs")
         self.assertFalse(r["ok"])
         self.assertTrue(any("still has no prompt" in e for e in r["errors"]))
 

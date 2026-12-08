@@ -47,7 +47,7 @@
     "aliases": "Other spellings seen in sources. Resolve them to this collection; never create a folder for one.",
     "repositoryUrl": "Portable GitHub identity. Local checkouts are machine-specific and are not recorded here.",
     "docsUrl": "Where the product's technical truth is maintained. null = not established.",
-    "libraryFolder": "Collection folder relative to the library root, e.g. ABACare. One or two words per folder; a named collection may sit one level below it.",
+    "libraryFolder": "Collection folder relative to the library root, e.g. Example Health. One or two words per folder; a named collection may sit one level below it.",
     "deliveryEligible": "true for a writable delivery destination. Reference collections are browse-only.",
     "providerReferences": "The library root, Drive folder ids, OneDrive source roots, personal and career collections, reference collections and restricted folders live in the private overlay (privacy/product-video-delivery.json), never here."
   },
@@ -105,15 +105,15 @@
       "deliveryEligible": true
     },
     {
-      "productId": "abacare",
-      "displayName": "ABACare",
+      "productId": "example-health",
+      "displayName": "Example Health LLC",
       "aliases": [
-        "ABA Care"
+        "Example Health"
       ],
       "kind": "product",
-      "repositoryUrl": "https://github.com/shmindmaster/abacare",
-      "docsUrl": "https://github.com/shmindmaster/abacare/tree/dev/docs",
-      "libraryFolder": "ABACare",
+      "repositoryUrl": "https://github.com/example-org/example-health",
+      "docsUrl": "https://github.com/example-org/example-health/tree/main/docs",
+      "libraryFolder": "Example Health",
       "deliveryEligible": true
     },
     {

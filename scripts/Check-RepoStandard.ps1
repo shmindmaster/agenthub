@@ -16,7 +16,7 @@
       - Forbidden legacy instruction surfaces (GEMINI.md, .cursorrules,
         .windsurfrules, .github/copilot-instructions.md,
         docs/ai/REPO_AGENT_RULES.md, scratch state files) do not exist.
-      - RepoWise is retired (SH-4670); nothing here requires an index or MCP.
+      - RepoWise is retired; nothing here requires an index or MCP.
       - Tracker authority is explicit in AGENTS.md.
 
     Modes:
@@ -28,7 +28,7 @@
                        unlisted files.
 
     Run: pwsh -NoProfile -File scripts/Check-RepoStandard.ps1 -All
-         pwsh -NoProfile -File scripts/Check-RepoStandard.ps1 -Repo abacare
+         pwsh -NoProfile -File scripts/Check-RepoStandard.ps1 -Repo example-health
          pwsh -NoProfile -File scripts/Check-RepoStandard.ps1 -All -Fix
 #>
 [CmdletBinding(SupportsShouldProcess)]
@@ -47,8 +47,14 @@ if ([string]::IsNullOrWhiteSpace($ConfigPath)) {
     $ConfigPath = Join-Path $repoRoot 'registry\repo-standard.json'
 }
 
+. (Join-Path $PSScriptRoot 'lib\RegistryOverlay.ps1')
 $config = Get-Content -LiteralPath $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
+if (-not $PSBoundParameters.ContainsKey('ConfigPath')) {
+    # The maintainer's roster and fleet root live in the private overlay; a clone without one checks the public example roster.
+    $config = Merge-AgentHubRegistryOverlay -Document $config -Name 'repo-standard.json' -RepositoryRoot $repoRoot
+}
 $fleetRoot = [string]$config.fleetRoot
+if ($fleetRoot -match '^~(?=[\\/]|$)') { $fleetRoot = $HOME + $fleetRoot.Substring(1) }
 if ([string]::IsNullOrWhiteSpace($fleetRoot)) { throw "repo-standard.json declares no fleetRoot" }
 
 $results = [Collections.Generic.List[object]]::new()

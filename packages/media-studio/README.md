@@ -15,7 +15,7 @@ Live-product screencasts use Playwright capture and the screen stage in this pac
 
 **Product picture** (`skills/studio/references/product-picture.md`): when the subject is a running product, the encoded film is the screen stage (full-bleed real frames, springing camera, real-pointer cursor, motion blur only while moving, visible result), not Ken Burns stills mixed with Remotion cards. `scripts/validate-product-picture.mjs` fails closed. Host projections must match `plugin.json`.
 
-New recorded narration starts with [live rate and funding preflight](skills/produce/references/narration-preflight.md). Deepgram Flux is the default voice; the AssemblyAI clones are for ABACare films, or a job where the owner asks for them.
+New recorded narration starts with [live rate and funding preflight](skills/produce/references/narration-preflight.md). Deepgram Flux is the default voice; the AssemblyAI clones are for Example Health films, or a job where the owner asks for them.
 
 Version authority: root `plugin.json` (`4.0.2`). Host projections must match.
 Runtime media stays outside AgentHub (`%LOCALAPPDATA%\AgentHub\media-studio` and `MEDIA_STUDIO_ROOT`, default `D:\Media-Studio`). Private show bibles and customer recordings stay outside this repository.
@@ -103,7 +103,7 @@ authorize customer data or establish provider entitlement. Offline tests:
 
 ## Self-hosted Daytona AI Media Lab
 
-`scripts/daytona_media_client.py` calls the Slot 2 Daytona AI Media Lab across `image`, `image_edit`, `video`, `talk`, `tts`, `speakers`, `transcribe`, and `music`. It connects to the permanent `https://inference.shtrial.com/v1/media` endpoint (Bearer `AGENTHUB_INFERENCE_KEY`) with automatic direct Daytona preview URL fallback via `target.json` + `DAYTONA_API_KEY`, sends `authorization_profile` (`commercial` by default; `research` opt-in; the media gateway enforces it, answering 403 for a research model under the commercial profile), verifies output SHA-256 and byte sizes before deleting remote job artifacts, retries connection-level failures three times, and supports scene-manifest skip-on-complete (`run-manifest`). Existing ABACare/AssemblyAI/Deepgram narration rules above are unchanged.
+`scripts/daytona_media_client.py` calls the Slot 2 Daytona AI Media Lab across `image`, `image_edit`, `video`, `talk`, `tts`, `speakers`, `transcribe`, and `music`. It connects to the permanent `https://inference.shtrial.com/v1/media` endpoint (Bearer `AGENTHUB_INFERENCE_KEY`) with automatic direct Daytona preview URL fallback via `target.json` + `DAYTONA_API_KEY`, sends `authorization_profile` (`commercial` by default; `research` opt-in; the media gateway enforces it, answering 403 for a research model under the commercial profile), verifies output SHA-256 and byte sizes before deleting remote job artifacts, retries connection-level failures three times, and supports scene-manifest skip-on-complete (`run-manifest`). Existing Example Health/AssemblyAI/Deepgram narration rules above are unchanged.
 
 ### AI Media Lab screen
 
@@ -119,7 +119,7 @@ Media modes are not chat-model picker entries: agents use `daytona_media_client.
 
 ## YouTube channel publishing (`scripts/youtube_publish.py`)
 
-A command-line tool over the YouTube Data API v3 that replaces YouTube Studio browser automation. It is not tied to any channel: a profile (`--profile`, default `abacare`) names the credential directory `%LOCALAPPDATA%\AgentHub\youtube\<profile>\`, which holds `client_secret.json` and `token.json`. Two scopes are requested together in one sign-in: `https://www.googleapis.com/auth/youtube.force-ssl` (upload, update, delete, captions, playlists, channel setup, comments) and `https://www.googleapis.com/auth/yt-analytics.readonly` (`stats`). A token saved before the analytics scope existed still works for everything else, and `stats` then says to re-run `auth`. Also enable the YouTube Analytics API in the Cloud project; secrets and tokens are never printed or logged (all output is redacted) and `token.json` is written user-only.
+A command-line tool over the YouTube Data API v3 that replaces YouTube Studio browser automation. It is not tied to any channel: a profile (`--profile`, default `example-health`) names the credential directory `%LOCALAPPDATA%\AgentHub\youtube\<profile>\`, which holds `client_secret.json` and `token.json`. Two scopes are requested together in one sign-in: `https://www.googleapis.com/auth/youtube.force-ssl` (upload, update, delete, captions, playlists, channel setup, comments) and `https://www.googleapis.com/auth/yt-analytics.readonly` (`stats`). A token saved before the analytics scope existed still works for everything else, and `stats` then says to re-run `auth`. Also enable the YouTube Analytics API in the Cloud project; secrets and tokens are never printed or logged (all output is redacted) and `token.json` is written user-only.
 
 **One-time setup (the channel owner):**
 
@@ -130,8 +130,8 @@ A command-line tool over the YouTube Data API v3 that replaces YouTube Studio br
 
 ```powershell
 pip install -r scripts\requirements-youtube.txt
-python scripts\youtube_publish.py auth --profile abacare
-python scripts\youtube_publish.py whoami --profile abacare
+python scripts\youtube_publish.py auth --profile example-health
+python scripts\youtube_publish.py whoami --profile example-health
 python scripts\youtube_publish.py inventory --out inventory.json
 python scripts\youtube_publish.py publish manifest.json --ledger ledger.json --dry-run
 python scripts\youtube_publish.py publish manifest.json --ledger ledger.json

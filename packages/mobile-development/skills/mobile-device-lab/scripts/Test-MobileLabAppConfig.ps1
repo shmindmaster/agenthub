@@ -5,7 +5,7 @@ Checks in seconds, on Windows, whether an Expo/React Native app's required
 EXPO_PUBLIC_* environment variables will actually be present at build time.
 
 .DESCRIPTION
-On 2026-08-17 an ABACare iOS simulator build ran to completion in the macOS
+On 2026-08-17 an iOS simulator build ran to completion in the macOS
 guest, took roughly 40 minutes, installed, launched -- and rendered its own
 "BUILD NOT CONFIGURED" error screen. The cause was knowable in under a second
 beforehand: Expo inlines `EXPO_PUBLIC_*` environment variables into the
@@ -43,10 +43,10 @@ name assembled dynamically that static scanning cannot see).
 Emit a machine-readable result object as the final line, for agent use.
 
 .EXAMPLE
-.\Test-MobileLabAppConfig.ps1 -ProjectPath C:\Repos\shmindmaster\abacare\apps\mobile
+.\Test-MobileLabAppConfig.ps1 -ProjectPath C:\Repos\example-health\apps\mobile
 
 .EXAMPLE
-.\Test-MobileLabAppConfig.ps1 -ProjectPath C:\Repos\shmindmaster\abacare\apps\mobile -Json
+.\Test-MobileLabAppConfig.ps1 -ProjectPath C:\Repos\example-health\apps\mobile -Json
 #>
 [CmdletBinding()]
 param(
@@ -361,7 +361,7 @@ if ($exampleFile) {
 # --- guest-transfer warning ------------------------------------------------
 # A variable satisfied only by .env is almost certainly about to be dropped by
 # the repo-to-guest sync, which excludes gitignored files by default. This is
-# the exact mechanism behind the 2026-08-17 ABACare failure this script exists
+# the exact mechanism behind a 2026-08-17 failure this script exists
 # to catch before a build, not after one.
 $dotEnvIgnored = $false
 $remediation = ''

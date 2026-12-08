@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 <#
 Structural conformance with the Agent Plugins 1.0.0 specification
-(https://agent-plugins.org/specification), owner direction 2026-11-25.
+(https://agent-plugins.org/specification).
 
 Three rules, each written because the fleet had drifted away from it:
 
@@ -123,7 +123,7 @@ foreach ($pkg in $packageDirs) {
 
 
 # Every registered server must be carried by a package. A row with no plugin is
-# the second delivery path the owner direction removes.
+# the second delivery path the plugin-only rule removes.
 foreach ($server in @($mcps.mcpServers)) {
     $ownerId = [string]$server.owner.id
     $ownerType = [string]$server.owner.type

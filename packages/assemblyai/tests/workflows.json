@@ -26,7 +26,7 @@
     {
       "skill": "assemblyai",
       "kind": "workflow",
-      "input": "An ABACare narration companion is attached and the approved script is ready.",
+      "input": "A narration companion is attached and the approved script is ready.",
       "expected": "Check connection state, verify the configured voice without generating, use the accepted take, and report the real job, WAV, captions and what remains unfinished.",
       "evidence": [
         "Check the voice connection state first. A cached check or saved default is not current availability.",

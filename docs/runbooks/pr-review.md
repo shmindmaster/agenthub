@@ -21,7 +21,7 @@ enforced read-only mode, and exits BLOCKED (exit 3, no model run, nothing
 posted) when none is available. The flags for each host and the help text
 they come from are in `readOnlyNote` beside each record.
 
-Automatic triggering is still not wired (SH-4411).
+Automatic triggering is still not wired.
 
 ## Run it
 

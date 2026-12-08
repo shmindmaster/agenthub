@@ -32,7 +32,7 @@ foreach ($id in @('playwright', 'chrome-devtools', 'linkedin', 'appium-mobile'))
 foreach ($id in @('playwright', 'linkedin')) {
     Report "'$id' is not opt-in-disabled persisted (pattern retired 2026-10-31)" ($id -notin $optIn) "still in optInDisabledLocalMcpIds"
 }
-Report 'opt-in-disabled list is empty (owner direction 2026-10-31: no AgentHub-deployed custom MCP entries)' ($optIn.Count -eq 0) "optInDisabledLocalMcpIds=$($optIn -join ', ')"
+Report 'opt-in-disabled list is empty (no AgentHub-deployed custom MCP entries)' ($optIn.Count -eq 0) "optInDisabledLocalMcpIds=$($optIn -join ', ')"
 Report 'OpenCode is the opt-in-disabled host' ($optHosts -contains 'opencode') "optInDisabledHosts=$($optHosts -join ',')"
 Report 'Grok is not an opt-in-disabled host' ($optHosts -notcontains 'grok') 'Grok would start stdio MCP from config.toml'
 Report 'Chrome DevTools is retired, absent from live and opt-in registries' (

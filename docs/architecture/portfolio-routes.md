@@ -4,7 +4,6 @@ Read the checkout `AGENTS.md` before this page. It wins on commands, boundaries 
 
 | Checkout | What it is | Do not cross | Checks named by the repo |
 | --- | --- | --- | --- |
-| `abacare` | ABA clinic operations: authorizations, session capture, claims, denials, parent summaries. AWS. Synthetic data until PHI boundaries are verified. | Clinic isolation, PHI, claim math, signed-note approval | `pnpm verify`; API domain pytest; web filter typecheck |
 | `coledger` | Operating-review evidence for private-equity portfolios. One synthetic sponsor slice. | Portco isolation, financial math, closed periods, source citations | `pnpm verify` |
 | `revolva` | Mobility operations workspace. The old delivery application is gone from the tree. | Case and field authorization, immutable source evidence, real worker data | `npm run lint`, `npm run typecheck`, `npm test` |
 | `subops` | Contract-grounded statement recovery for FedEx Ground contractors. The HCBS lane is closed. | Tenancy, settlement math, driver PII, billing gates | `pnpm verify` |

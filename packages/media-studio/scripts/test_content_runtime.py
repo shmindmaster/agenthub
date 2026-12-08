@@ -904,7 +904,7 @@ class LedgerTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "gate"):
             self.ledger.accept("account-a", "same", self.gate_set("0" * 64, real))
     def test_speaker_identity_is_advisory_and_never_blocks_acceptance(self):
-        # Owner direction 2026-10-27: "identity is advisory only; never fail, block or re-voice on speaker similarity".
+        # Policy: "identity is advisory only; never fail, block or re-voice on speaker similarity".
         claim = self.claim()
         with self.ledger.connect() as con:
             self.assertNotIn("identity", con.execute("SELECT gates FROM requests WHERE key='same'").fetchone()[0])

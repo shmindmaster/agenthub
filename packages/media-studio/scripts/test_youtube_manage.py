@@ -333,7 +333,7 @@ class ChannelTests(Mgmt):
         self.assertEqual(yp.plan_sections(cur[:2], want[:1] + [want[1]])["inserts"], [])
 
     def write_decl(self, **over):
-        decl = {"branding": {"description": "New desc", "keywords": ["abacare", "aba therapy"], "country": "US"},
+        decl = {"branding": {"description": "New desc", "keywords": ["example-health", "aba therapy"], "country": "US"},
                 "banner": self.image("banner.png"),
                 "watermark": {"image": self.image("wm.png")},
                 "sections": [{"type": "singlePlaylist", "playlist": "PLINTRO"}, {"type": "singlePlaylist", "playlist": "PLTRAIN"}]}
@@ -359,7 +359,7 @@ class ChannelTests(Mgmt):
         brand = self.fake.channel["brandingSettings"]
         self.assertEqual(brand["channel"]["description"], "New desc")
         self.assertEqual(brand["channel"]["title"], "Chan")  # untouched fields survive the part overwrite
-        self.assertEqual(brand["channel"]["keywords"], 'abacare "aba therapy"')
+        self.assertEqual(brand["channel"]["keywords"], 'example-health "aba therapy"')
         self.assertEqual(brand["image"]["bannerExternalUrl"], "http://new-banner")
         self.assertEqual([s["contentDetails"]["playlists"] for s in self.fake.sections], [["PLINTRO"], ["PLTRAIN"]])
         self.assertEqual(len(self.writes_by("watermarks")), 1)

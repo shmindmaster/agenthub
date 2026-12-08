@@ -6,11 +6,11 @@ Use verified rates and eligible funding. Escalate only the item that failed.
 
 | Need | Default | Escape hatch |
 | --- | --- | --- |
-| Narration | [Live preflight](narration-preflight.md): Deepgram Flux; the AssemblyAI clones for ABACare films | Azure DragonHD, then OpenAI. Preserve pinned casts. |
+| Narration | [Live preflight](narration-preflight.md): Deepgram Flux; the AssemblyAI clones for Example Health films | Azure DragonHD, then OpenAI. Preserve pinned casts. |
 | Take ASR | `cloud-ai.mjs align` on Azure fast transcription | `--provider assemblyai` only when a job names it |
 | Backlog transcription | Azure batch | `gpt-transcribe` |
 | Real-time STT | Deepgram Nova-3 | None; Azure costs twice as much |
-| Stills | MahumTech Azure `gpt-image-2.5-flare`, low then medium; ABACare: OpenAI ABACare grant until 2026-11-26, then Runware | `gpt-image-2.5-sunburst` for premium. Gemini API spend is paused until 2026-12-01 |
+| Stills | Example Labs Azure `gpt-image-2.5-flare`, low then medium; Example Health: OpenAI Example Health grant until 2026-11-26, then Runware | `gpt-image-2.5-sunburst` for premium. Gemini API spend is paused until 2026-12-01 |
 | Presenter clip | Azure TTS avatar, batch, prebuilt | Remotion composition |
 | Chat, script review | Anthropic Haiku for bulk | `gpt-6-luna` on grounded input, then `gpt-6.1-sol` |
 | Hero video | Approved shots only | Remotion or Recast composition |
@@ -34,7 +34,7 @@ Run the integrity check with this exact command; do not change it:
 
 ```powershell
 $tools = Join-Path $env:LOCALAPPDATA 'AgentHub/media-studio/_shared/tools'
-if ((Get-Content "$tools/plugin.json" -Raw | ConvertFrom-Json).version -ne '4.9.3') { throw 'Speech tools are stale. Deploy the current media-studio package first.' }
+if ((Get-Content "$tools/plugin.json" -Raw | ConvertFrom-Json).version -ne '4.9.4') { throw 'Speech tools are stale. Deploy the current media-studio package first.' }
 pwsh -NoProfile -File "$tools/Test-SpeechIntegrity.ps1" -Path <take.wav> -Text '<locked line>' -JsonOut qa/integrity/<id>.json
 ```
 

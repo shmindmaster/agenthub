@@ -42,8 +42,7 @@ selected there as `opencode-go/<model>`, the Go subscription provider.
 OpenCode 2.1.4 native Console account OAuth and Go-only
 inference passed on 2026-10-23 without an API-key override. Its CLI and Desktop
 share the native service; `run` uses the child process working directory.
-Windsurf shares Devin's model and command. `devin-cloud` (SH-4969, owner
-direction 2026-11-19) is the one enabled cloud route: it creates a Devin Cloud
+Windsurf shares Devin's model and command. `devin-cloud` (added 2026-11-19) is the one enabled cloud route: it creates a Devin Cloud
 session through `skills/dispatch/Invoke-DevinCloud.ps1` (v3 API, default
 `max_acu_limit` 10, at most 3 concurrent agenthub sessions, key read with `op
 read` through the 1Password service account). `Get-DevinMcpHeaders.ps1` is the
@@ -128,8 +127,7 @@ Console account OAuth is stored by the native service. Login commands are in
 gated CLIs need verified included allowance or an explicit task credit budget and one smoke before enabling. Model catalogs and help
 output alone do not prove working inference.
 
-`-HostId claude -AnthropicApiKey` is a per-call opt-in (owner direction
-2026-10-24) that keeps `ANTHROPIC_API_KEY` for that one run while
+`-HostId claude -AnthropicApiKey` is a per-call opt-in (2026-10-24) that keeps `ANTHROPIC_API_KEY` for that one run while
 `dispatchPolicy.claude` stays disabled. It requires
 `dispatchPolicy.claude.apiKeyOptIn`, refuses after its `expiresUtc`, passes its
 `model` unless `-Model` is given, and is refused for every other host. The key
@@ -138,7 +136,7 @@ child never receives any suffixed `ANTHROPIC_API_KEY_<NAME>` variable, with or
 without the switch.
 
 `-Model` chooses the model per task for codex, grok, opencode, cline, warp,
-factory, devin, kilo, mimo-code and qwen. Owner direction 2026-11-10: a model
+factory, devin, kilo, mimo-code and qwen. a model
 or coding plan is allowed on any host where it can be integrated and
 supported. `dispatchPolicy.<host>.allowedModels` records the smoke-verified
 models and does not limit the choice; an unlisted model is passed through with
@@ -146,7 +144,7 @@ one stderr note. The dispatcher refuses only a malformed id (whitespace, shell
 metacharacters, or a missing `provider/model` or `provider:model` shape where
 the host needs one) and the two subscription-only cases below.
 
-Subscriptions only, never a pay-as-you-go wallet (owner direction 2026-11-10).
+Subscriptions only, never a pay-as-you-go wallet.
 OpenCode provider `opencode/` is the Zen wallet and is refused; use
 `opencode-go/<model>`. A MiMo-routed model on any host must run on the Xiaomi
 Token Plan: provider `xiaomi/` is refused, `MIMO_BASE_URL`, when set, must name
@@ -155,7 +153,7 @@ start with `tp-` or `ttp-` — on qwen both must be present, since the child
 environment is that route's only credential. A refusal names the variable and
 never prints its value. Details are in `skills/dispatch/references/hosts.md`.
 
-`-HostId qwen` (SH-4421) runs Qwen Code 0.27.1 headless on that plan:
+`-HostId qwen` runs Qwen Code 0.27.1 headless on that plan:
 `qwen --auth-type openai -m <model> --approval-mode yolo -o json <prompt>`
 with the task directory as the child's working directory (qwen has no
 directory flag). `MIMO_API_KEY` and `MIMO_BASE_URL` become `OPENAI_API_KEY`,
@@ -169,7 +167,7 @@ written; `-ShowCommand` prints the child variable names, never the key. As
 with warp, yolo mode has no agent-profile denylist, so the child carries the
 `GIT_CONFIG_*`/`GH_CONFIG_DIR` push guard.
 
-`-Role` (SH-4418, SH-4674, SH-4676) picks a per-host role profile. OpenCode uses native V2 agents from `opencode/agents/` and refuses missing profiles. Factory maps `engineer`, `reviewer` and `tester` through `dispatchPolicy.factory.roles` to native droids in `~/.factory/droids`, installed from `factory/droids/` by `factory/Install-FactoryDroids.ps1`; stable BYOK model ids come from `factory/custom-models.json`. The Factory parent relays exactly one Task delegation, and each droid's frontmatter constrains available tools. Any other host refuses roles other than `peer`.
+`-Role` picks a per-host role profile. OpenCode uses native V2 agents from `opencode/agents/` and refuses missing profiles. Factory maps `engineer`, `reviewer` and `tester` through `dispatchPolicy.factory.roles` to native droids in `~/.factory/droids`, installed from `factory/droids/` by `factory/Install-FactoryDroids.ps1`; stable BYOK model ids come from `factory/custom-models.json`. The Factory parent relays exactly one Task delegation, and each droid's frontmatter constrains available tools. Any other host refuses roles other than `peer`.
 
 Factory and Kilo include optional Anthropic Sonnet, Opus, and Haiku routes using `ANTHROPIC_API_KEY` from the environment. Applying Kilo profiles preserves an existing selected model; Factory retains an existing per-user API key helper when updating a managed model. New processes need an environment containing the desired key.
 `-ReadOnly` runs a host in a read-only mode the host itself enforces, never
@@ -187,7 +185,7 @@ The `reviewer` role is subject to this gate; run tests through `tester`.
 `false` (checked, none) or `null` (not established), with the dated help text
 in `readOnlyNote`. Every other host refuses `-ReadOnly` with exit 3; there is
 no fallback to a writable run. `-List -ReadOnly` prints the supported hosts.
-OpenCode read-only mode is live-verified (2026-11-14, SH-4674); Factory `-ReadOnly -Role reviewer` returned WRITE-DENIED with no file created at zero credits (2026-11-14, SH-4676).
+OpenCode read-only mode is live-verified (2026-11-14); Factory `-ReadOnly -Role reviewer` returned WRITE-DENIED with no file created at zero credits (2026-11-14).
 
 Codex accepts non-repository working directories without creating Git state.
 Antigravity uses attached `--print=<prompt>`. Long or shell-sensitive argument
@@ -232,7 +230,7 @@ Unicode/multiline transport, alias policy gates, missing binaries and bounded
 hidden process-tree termination. `-DispatcherPath` can demonstrate regression
 failures against an older copy without changing installed hosts.
 
-## reviewer/ — the ready-only independent PR reviewer (SH-4416)
+## reviewer/ — the ready-only independent PR reviewer
 
 `reviewer/Invoke-PrReview.ps1` reviews one pull request through this
 package's dispatcher on a host different from the one that authored the PR
@@ -245,7 +243,7 @@ run, when none is available. The reviewer also fences the pull request's
 text as data with a per-run delimiter, withholds GitHub tokens and
 `*_API_KEY` / `*_TOKEN` / `*_SECRET` variables from the dispatcher process
 and runs it in an empty temporary directory. Automatic triggering is still
-not wired (SH-4411). Review markers are trusted only at the start of a comment authored
+not wired. Review markers are trusted only at the start of a comment authored
 by the reviewer's own GitHub login (`gh api user` or `-ReviewerLogin`). It refuses a
 draft (exit 3), skips a head SHA that already carries a review verdict unless
 `-Force`, never reviews on `synchronize`, retries a malformed answer once and
@@ -269,5 +267,5 @@ model choice is passed to the dispatcher, which enforces the
 subscription-only refusals. `tests/Test-PrReview.ps1` runs the whole
 behavior with a stubbed `gh` and dispatcher — no network, no model run.
 How this will later be triggered (GitHub `pull_request` `ready_for_review`
-through AWS CodeBuild, SH-4411), rollback and the run instructions are in
+through AWS CodeBuild), rollback and the run instructions are in
 `docs/runbooks/pr-review.md`.

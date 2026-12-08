@@ -13,7 +13,7 @@ def accept_manifest(ledger, namespace, key, manifest):
     gates = json.loads(manifest.read_text(encoding="utf-8"))
     if not isinstance(gates, dict):
         raise ValueError("Acceptance manifest requires gate objects with evidence paths")
-    # Advisory gates (speaker identity, owner direction 2026-10-27) are carried along but never verified or required.
+    # Advisory gates (speaker identity) are carried along but never verified or required.
     checked = [gate for name, gate in gates.items() if name not in ADVISORY_GATES]
     if any(not isinstance(gate, dict) or not isinstance(gate.get("evidence_path"), str) for gate in checked):
         raise ValueError("Acceptance manifest requires gate objects with evidence paths")

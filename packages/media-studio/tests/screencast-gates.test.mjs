@@ -225,7 +225,7 @@ test('compose pads the narration lead-in so picture time is timeline time and th
     const near = cuts.reduce((best, t) => (Math.abs(t - planned) < Math.abs(best - planned) ? t : best), Infinity);
     assert.ok(Math.abs(near - planned) <= 1.5 / 30, `scene change planned at ${planned}s, nearest encoded cut ${near}s (cuts: ${cuts.join(', ')})`);
   }
-  // The last picture holds; a fade to black is opt-in (CORE-125).
+  // The last picture holds; a fade to black is opt-in.
   const lastLuma = () => { const r = spawnSync('ffmpeg', ['-v', 'error', '-sseof', '-0.1', '-i', join(root, 'output', 'lead-silent.mp4'), '-frames:v', '1', '-vf', 'scale=16:16,format=gray', '-f', 'rawvideo', '-'], { windowsHide: true }); return r.stdout.reduce((n, v) => n + v, 0) / r.stdout.length; };
   assert.ok(lastLuma() > 60, `the last picture is dark: ${lastLuma()}`);
   const job = JSON.parse(readFileSync(join(root, 'job.json'), 'utf8'));
@@ -266,7 +266,7 @@ test('portrait campaign composes a bounded source reframe with timed graphic and
   const report = JSON.parse(readFileSync(join(root, 'qa', 'portrait-encoded.json'), 'utf8'));
   assert.equal(report.segments[0].bound, true);
   cpSync(join(root, 'qa', 'portrait-encoded.json'), join(root, 'qa', 'encoded-picture.json'));
-  // video-standard reports (owner direction 2026-10-20): each produced by its own gate; the release gate checks the binding
+  // video-standard reports: each produced by its own gate; the release gate checks the binding
   const receiptPath = join(root, 'capture', 'receipt.json'); const screenplayPath = join(root, 'story', 'screenplay.json');
   if (!existsSync(screenplayPath)) writeFileSync(screenplayPath, JSON.stringify({ title: 't', scenes: [{ id: 'S01', narration: 'The plan is ready after approval.' }] }));
   writeFileSync(join(root, 'qa', 'narration-check.json'), JSON.stringify({ generator: 'media-studio/validate-narration', ok: true, thresholds: { hookSeconds: 5, redundantOverlap: 0.7, redundantMinContentWords: 3, noNewInformationMinContentWords: 4 }, errors: [], warnings: [], inputs: { screenplay: { path: 'story/screenplay.json', sha256: sha(screenplayPath) } }, fluff: { perMinute: 0, count: 0, hits: [] } }));

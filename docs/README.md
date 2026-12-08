@@ -49,22 +49,15 @@ stranger-safe first run. For this private fleet checkout, also use
 
 - [runbooks/sync-and-validate.md](./runbooks/sync-and-validate.md) — drift
   audit, deploy, validate, and fleet standard sweep procedures.
-- [runbooks/plugin-deployment.md](./runbooks/plugin-deployment.md) — `ah-` plugin
-  naming and the install, refresh and remove command for each host.
 - [runbooks/demo-profile.md](./runbooks/demo-profile.md) — throwaway profile
   for an on-camera audit -> apply -> audit, with home paths cropped to `~`.
 - [runbooks/stale-agent-sessions.md](./runbooks/stale-agent-sessions.md) —
   on-demand recycle of coding-agent sessions older than seven days, and where
   each agent keeps them.
-- [runbooks/aws-inkling-inference.md](./runbooks/aws-inkling-inference.md) — verified AWS Spot worker and existing stable gateway.
 - [runbooks/hosting-routing.md](./runbooks/hosting-routing.md) — deployment
   provider selection and retained-integration rules.
 - [runbooks/aws-app-hosting.md](./runbooks/aws-app-hosting.md) — shared
   ECS-on-EC2 template for experiment apps (`ci/aws-app/`).
-- [runbooks/codebuild-pr-ci.md](./runbooks/codebuild-pr-ci.md) — reusable
-  CodeBuild pull-request CI template, read-only preflight, and IAM boundary.
-- [runbooks/do-interim-release.md](./runbooks/do-interim-release.md) — DigitalOcean
-  SHA-tag image releases, rollback, and AWS target.
 - [runbooks/pr-review.md](./runbooks/pr-review.md) — the host-enforced
   read-only PR reviewer run through the dispatcher.
 

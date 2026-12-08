@@ -3,13 +3,12 @@
 Begin here for new recorded narration in any Media Studio project. Reuse accepted
 audio. Keep explicitly approved voices and provider restrictions on existing
 jobs. Stock (non-cloned) voices default to eligible Deepgram Flux (`flux-sienna-en`
-or `flux-haley-en`) for every entity except ABACare, personal films included.
-The allowlist is Deepgram's 17 featured English voices (owner direction 2026-12-03:
-varied casting for long-form narration); the price policy and spend ceilings are unchanged. ABACare scripts
-(`"entity": "abacare"`) use AssemblyAI on ABACare credit and name a voice on every
+or `flux-haley-en`) for every entity except Example Health, personal films included.
+The allowlist is Deepgram's 17 featured English voices; the price policy and spend ceilings are unchanged. Example Health scripts
+(`"entity": "example-health"`) use AssemblyAI on Example Health credit and name a voice on every
 turn: cast the clones, the consented co-founder for marketing, parent-facing, social and
-general product films, Sarosh for technical and business ones. If that voice cannot run, the quote
-picks nothing; report the blocker and never swap in a stock voice. Outside ABACare,
+general product films, the owner for technical and business ones. If that voice cannot run, the quote
+picks nothing; report the blocker and never swap in a stock voice. Outside Example Health,
 AssemblyAI is chosen only when the script names it (`"provider": "assemblyai"`),
 because the owner asked for it in that job. Elsewhere, when the default
 is ineligible, the least expensive eligible quoted option wins. Keep voice,
@@ -38,7 +37,7 @@ Multiple speakers need an explicit cast for each eligible provider, such as
 to require a cast for all turns in a single-speaker job. A turn with `voices` is limited to its listed choices. Set `keepSeparate` on turns with
 independent timing, and `requiresDirection` or `requiresLinkedDialogue` when
 the performance depends on it. The AssemblyAI runner verifies an active
-first-party stock voice in the requested data zone. Private AssemblyAI owner voices require an explicit job `privateVoiceApprovals` entry with `voice`, matching `entity`, and `ownerApproval`, plus a matching explicit cast on each turn, for example `"voices": {"assemblyai": "sarosh-hussain"}`. `ownerApproval` quotes the owner's request for this job. Only the named owner-approved voices are eligible for ABACare or personal films. The adapter rechecks the provider voice is private, active, in the requested zone, and has current attested consent and unexpired retention before quote and execution.
+first-party stock voice in the requested data zone. Private AssemblyAI owner voices require an explicit job `privateVoiceApprovals` entry with `voice`, matching `entity`, and `ownerApproval`, plus a matching explicit cast on each turn, for example `"voices": {"assemblyai": "sarosh-hussain"}`. `ownerApproval` quotes the owner's request for this job. Only the named owner-approved voices are eligible for Example Health or personal films. The adapter rechecks the provider voice is private, active, in the requested zone, and has current attested consent and unexpired retention before quote and execution.
 
 Use the provider's dashboard to check spendable funds for **this TTS workload**
 when its API does not expose that balance. Free transcription credits and

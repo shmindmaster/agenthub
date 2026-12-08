@@ -1,18 +1,20 @@
 # Voice recipes
 
-Checked 2026-11-06 against Microsoft Learn. Keep voice continuity within a film or series. Reuse a take and regenerate only what changed. Run the [live narration preflight](narration-preflight.md) before selecting new synthesis. Stock (non-cloned) voices come from Deepgram Flux (Sienna or Haley) for every film except ABACare, then Azure DragonHD, then OpenAI; ABACare films use the AssemblyAI clones on ABACare credit (owner direction 2026-11-25).
+These are the public, neutral recipes. A maintainer's private recipes (named clones, entity-specific casting) live in the private overlay at `privacy/voice-recipes.md`, read when `AGENTHUB_OVERLAY` points at the overlay root.
 
-ElevenLabs is never a recipe default and is used only with a written reason in the job; the governed adapter in `scripts/elevenlabs_cli.py` serves owner-authorized jobs only — speech, multi-voice dialogue on `eleven_v4`, sound effects (`eleven_text_to_sound_v3`) and instrumental music (`music_v2_5`), each under its own manifest kind, epoch ledger and fence. Clones of Sarosh, or of the consented co-founder from her own recorded consent, are for ABACare films, or a personal film where the owner asks for one, and go through AssemblyAI cloned voices; Deepgram has no self-serve cloning. Owner direction 2026-11-03: a pursuit named only in the private manifest may also use the owner PVC on Eleven v4. Owner direction 2026-11-11, Revolva film session: owner-authorized jobs may use ElevenLabs dialogue, sound effects and music. Windows Narrator, SAPI, System.Speech, OneCore (David, Zira, Mark, Eva), edge-tts, espeak, say, and HeyGen stock avatar voices are forbidden, including for a rehearsal, a draft, or an audition. HeyGen Voice 1.0 Turbo is a different, frozen speech model. It is not a stock avatar voice and it is not a recipe narrator.
+Checked 2026-11-06 against Microsoft Learn. Keep voice continuity within a film or series. Reuse a take and regenerate only what changed. Run the [live narration preflight](narration-preflight.md) before selecting new synthesis. Stock (non-cloned) voices come from Deepgram Flux (Sienna or Haley) for every film except Example Health, then Azure DragonHD, then OpenAI; Example Health films use the AssemblyAI clones on Example Health credit.
 
-Governed recipe routes are Deepgram Flux batch synthesis (`flux-sienna-en` or `flux-haley-en` by default; the allowlist covers Deepgram's 17 featured English voices so a film can cast several distinct speakers, owner direction 2026-12-03), AssemblyAI TTS-1 (ABACare films, and a job the owner names it for) and Azure Speech DragonHD (Ava, Andrew, Emma2 and Andrew2, the fallback after Deepgram). Other recipe speech lanes require a governed adapter and current authorization. If the governed route cannot run, deliver the cut silent with the lines on screen.
+ElevenLabs is never a recipe default and is used only with a written reason in the job; the governed adapter in `scripts/elevenlabs_cli.py` serves owner-authorized jobs only — speech, multi-voice dialogue on `eleven_v4`, sound effects (`eleven_text_to_sound_v3`) and instrumental music (`music_v2_5`), each under its own manifest kind, epoch ledger and fence. Clones of the owner, or of the consented co-founder from her own recorded consent, are for Example Health films, or a personal film where the owner asks for one, and go through AssemblyAI cloned voices; Deepgram has no self-serve cloning. a pursuit named only in the private manifest may also use the owner PVC on Eleven v4. owner-authorized jobs may use ElevenLabs dialogue, sound effects and music. Windows Narrator, SAPI, System.Speech, OneCore (David, Zira, Mark, Eva), edge-tts, espeak, say, and HeyGen stock avatar voices are forbidden, including for a rehearsal, a draft, or an audition. HeyGen Voice 1.0 Turbo is a different, frozen speech model. It is not a stock avatar voice and it is not a recipe narrator.
+
+Governed recipe routes are Deepgram Flux batch synthesis (`flux-sienna-en` or `flux-haley-en` by default; the allowlist covers Deepgram's 17 featured English voices so a film can cast several distinct speakers, ), AssemblyAI TTS-1 (Example Health films, and a job the owner names it for) and Azure Speech DragonHD (Ava, Andrew, Emma2 and Andrew2, the fallback after Deepgram). Other recipe speech lanes require a governed adapter and current authorization. If the governed route cannot run, deliver the cut silent with the lines on screen.
 
 Runware is the default media provider for these recipes. Runway web and API wallets are separate. Use Runway Seed Audio 1.0 only when that project is already on a verified Runway route, and the Runway lane stays frozen.
 
 ## 1. Everyday reels and social ads
 
-Muse Image, then HeyGen Video 1.0 (1080p, five-second shots, mixed with real ABACare screen recordings). Narration is Fish Audio S2.1 Pro through Runware: voice Laura `e3cd384158934cc9a01029cd7d278634`, model `fishaudio:s2.1@pro`, normal speed, short conversational sentences, restrained emphasis, `[short pause]` between problem and benefit. One quiet instrumental, reused. Published cost $0.015 per 1,000 UTF-8 bytes (2026-11-06). Lane `runware-fish-s2` is frozen.
+Muse Image, then HeyGen Video 1.0 (1080p, five-second shots, mixed with real Example Health screen recordings). Narration is Fish Audio S2.1 Pro through Runware: voice Laura `e3cd384158934cc9a01029cd7d278634`, model `fishaudio:s2.1@pro`, normal speed, short conversational sentences, restrained emphasis, `[short pause]` between problem and benefit. One quiet instrumental, reused. Published cost $0.015 per 1,000 UTF-8 bytes (2026-11-06). Lane `runware-fish-s2` is frozen.
 
-Example: “You opened a clinic to help families. [short pause] Scheduling, notes, and billing still need your attention. [short pause] Bring the work of running your practice together with ABACare.”
+Example: “You opened a clinic to help families. [short pause] Scheduling, notes, and billing still need your attention. [short pause] Bring the work of running your practice together with Example Health.”
 
 ## 2. Cinematic brand films
 
@@ -22,7 +24,7 @@ For an Azure preview evaluation of expressive brand narration, shortlist `en-US-
 
 ## 3. Product demos, onboarding, feature walkthroughs
 
-Use the actual ABACare screen recording and one short WAV narration segment per screen action. For new conversational walkthroughs select `en-US-Emma2:DragonHDLatestNeural`, or `en-US-Andrew2:DragonHDLatestNeural` for a male voice, with the existing Azure Speech authorization and no style argument. Ava remains the CLI default and fallback. Keep accepted takes and the selected voice for an existing film or series.
+Use the actual Example Health screen recording and one short WAV narration segment per screen action. For new conversational walkthroughs select `en-US-Emma2:DragonHDLatestNeural`, or `en-US-Andrew2:DragonHDLatestNeural` for a male voice, with the existing Azure Speech authorization and no style argument. Ava remains the CLI default and fallback. Keep accepted takes and the selected voice for an existing film or series.
 
 For directed narration with delivery instructions, use OpenAI `marin` (Cedar only as a second speaker) through the `openai-speech` lane. Keep delivery instructions separate from spoken text, for example “Warm, clear, and conversational. Explain one action at a time at a moderate pace.”
 
@@ -48,7 +50,7 @@ Checked 2026-11-06. A row is a supported pair only when the cited page names bot
 
 The [GPT Realtime 2.1 overview](https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/realtime-2) marks both models generally available. `gpt-realtime-2.1` and `gpt-realtime-2.1-mini` are version `2026-07-07`. Deployments are Global Standard and Data Zone Standard. The WebSocket is `wss://<resource>.openai.azure.com/openai/v1/realtime?model=<deployment>` with no date-based `api-version`. Audio events are headerless mono PCM16 at 24 kHz, base64-encoded. `reasoning.effort` is `minimal`, `low`, `medium`, or `high`. Response phases are `commentary` and `final_answer`. GPT Realtime 2.x does not support `truncation` on `session.update`.
 
-Supported output voices, for both models: `alloy`, `ash`, `ballad`, `coral`, `cedar`, `echo`, `marin`, `sage`, `shimmer`, `verse`. The ABACare pair is `marin`. `cedar` is a second speaker only. These short names are not Azure Speech SSML names.
+Supported output voices, for both models: `alloy`, `ash`, `ballad`, `coral`, `cedar`, `echo`, `marin`, `sage`, `shimmer`, `verse`. The Example Health pair is `marin`. `cedar` is a second speaker only. These short names are not Azure Speech SSML names.
 
 Voice Live can also run `gpt-realtime-2.1` (Pro, including `-datazone` and `-regional`) and `gpt-realtime-2.1-mini` (Standard) with an Azure TTS voice. The [how-to](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/voice-live-how-to) (updated 2026-11-04) example is `type` `azure-standard` and `name` `en-US-Ava:DragonHDLatestNeural`, with optional `temperature` for HD variability. Its speaking-rate prose limits `rate` to standard Azure TTS and custom voices, from `0.5` to `1.5`, and the example on that page also sets `rate` `1.2` on the DragonHD name. `azure-custom` stays gated. No Sarosh clone. Do not put `marin` in the `azure-standard` name.
 
@@ -62,7 +64,7 @@ Voice Live can also run `gpt-realtime-2.1` (Pro, including `-datazone` and `-reg
 
 The [event reference](https://learn.microsoft.com/en-us/azure/foundry/openai/gpt-live-reference) says `audio.output.voice` defaults to `marin` and is immutable after start. It does not list other allowed values. The only confirmed pair is `gpt-live-1` with `audio.output.voice` `marin`. Do not copy the Realtime voice list onto GPT Live. Instructions are immutable after start; add more with `session.instructions.append`.
 
-For a future ABACare integration, [Microsoft documents](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/gpt-live) `delegation: { type: "client" }` in `session.start`. ABACare's backend would continue to authorize and execute delegated work through its existing reasoning and tool routing. Foundry lists `gpt-live-1` version `2026-09-10` as GA. This combination remains gated pending a governed live integration and account verification. [Foundry model catalog](https://ai.azure.com/catalog/models/gpt-live-1)
+For a future Example Health integration, [Microsoft documents](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/gpt-live) `delegation: { type: "client" }` in `session.start`. Example Health's backend would continue to authorize and execute delegated work through its existing reasoning and tool routing. Foundry lists `gpt-live-1` version `2026-09-10` as GA. This combination remains gated pending a governed live integration and account verification. [Foundry model catalog](https://ai.azure.com/catalog/models/gpt-live-1)
 
 ### Azure Realtime
 
@@ -70,7 +72,7 @@ For a future ABACare integration, [Microsoft documents](https://learn.microsoft.
 
 Endpoint: `wss://<resource>.services.ai.azure.com/voice-live/realtime?api-version=2026-07-15&model=azure-realtime`. Older resources use `cognitiveservices.azure.com` on the same path. Voice object: `type` `azure-realtime-native` and `name` one of the names below. If omitted, `ava` is the default. These short names are not SSML voices. The July note's "added 12" list is a subset. The how-to table updated 2026-11-04 is the closed set (34 names).
 
-en-US names: `ava` (default), `andrew`, `emma`. The ABACare pair is `ava`. Use `andrew` or `emma` only when that session needs a second en-US native voice. Do not send `marin`.
+en-US names: `ava` (default), `andrew`, `emma`. The Example Health pair is `ava`. Use `andrew` or `emma` only when that session needs a second en-US native voice. Do not send `marin`.
 
 | Name | Locale |
 | --- | --- |
@@ -121,7 +123,7 @@ en-US rows have no style (`—`). [Language support](https://learn.microsoft.com
 | `en-US-Tyler:DragonHDFlashLatestNeural` | Male |
 | `en-US-Jimmie:DragonHDFlashLatestNeural` | Male |
 
-Do not send `mstts:express-as` on these three. The HD page also lists zh-CN Flash names `Xiaoxiao`, `Xiaoxiao2`, `Xiaochen`, `Xiaoyi`, `Xiaoyu`, `Xiaohan`, `Xiaoshuang`, `Xiaoyou`, `Yunxi`, `Yunyi`, `Yunxiao`, `Yunhan`, `Yunxia`, and `Yunye`, some with styles. Language support also lists `zh-CN-Xiaoke:DragonHDFlashLatestNeural`, which that HD table does not, and it prints different style sets for some shared names. ABACare does not use a zh-CN Flash style. `MAI-Voice-2-Flash` is a different public-preview model. A language-support type label of "Neural HD Flash" on an MAI row is not a DragonHD Flash voice.
+Do not send `mstts:express-as` on these three. The HD page also lists zh-CN Flash names `Xiaoxiao`, `Xiaoxiao2`, `Xiaochen`, `Xiaoyi`, `Xiaoyu`, `Xiaohan`, `Xiaoshuang`, `Xiaoyou`, `Yunxi`, `Yunyi`, `Yunxiao`, `Yunhan`, `Yunxia`, and `Yunye`, some with styles. Language support also lists `zh-CN-Xiaoke:DragonHDFlashLatestNeural`, which that HD table does not, and it prints different style sets for some shared names. Example Health does not use a zh-CN Flash style. `MAI-Voice-2-Flash` is a different public-preview model. A language-support type label of "Neural HD Flash" on an MAI row is not a DragonHD Flash voice.
 
 ### Multi-speaker
 
@@ -141,7 +143,7 @@ Presenter portrait, then Fish Laura at normal speed, then PVideo 2 Pro Avatar `p
 
 ## 5. Reusable FAQ, help, and straightforward training
 
-Narration follows the [live preflight](narration-preflight.md): Deepgram Flux outside ABACare, the AssemblyAI clones for ABACare films. Use accepted voices and preserve independent cue-sheet boundaries.
+Narration follows the [live preflight](narration-preflight.md): Deepgram Flux outside Example Health, the AssemblyAI clones for Example Health films. Use accepted voices and preserve independent cue-sheet boundaries.
 
 ## 6. Live onboarding and support
 
@@ -157,7 +159,7 @@ Voice Live `gpt-realtime-2.1` with `azure-standard` `en-US-Ava:DragonHDLatestNeu
 
 ## Shared finishing
 
-Music is MiniMax Music 2.6 through Runware, instrumental only, one track reused, $0.15 per clip. Lane `runware-minimax-music` is frozen. Keep speech prominent and keep speech, music, effects, and captions separate. Captions are a sidecar `.srt` only. House audio targets stay the composer targets already recorded for Linear SH-3443.
+Music is MiniMax Music 2.6 through Runware, instrumental only, one track reused, $0.15 per clip. Lane `runware-minimax-music` is frozen. Keep speech prominent and keep speech, music, effects, and captions separate. Captions are a sidecar `.srt` only. House audio targets stay the composer targets already recorded in the project tracker.
 
 ## OpenAI direct voices (OPENAI_API_KEY)
 - Realtime built-in voices: `marin` and `cedar` first, then `alloy`, `ash`, `ballad`, `coral`, `echo`, `sage`, `shimmer`, `verse`. Delivery instructions (tone, pacing, accent, emotion) work on compatible models.

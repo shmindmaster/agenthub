@@ -7,7 +7,7 @@ Always honor `skills/produce/references/content-controls.md`.
 
 ## Responsibilities, not a universal generation provider
 
-- **AssemblyAI** generates speech for ABACare films with the consented clones of Sarosh and the consented co-founder, or for a job where the owner asks for it, after the [live narration preflight](narration-preflight.md). **Deepgram Flux** is the default for every other film. AssemblyAI also supports source-audio and encoded-film understanding: transcript, word timestamps, speaker diarization, keyterms, code-switching,
+- **AssemblyAI** generates speech for Example Health films with the consented clones of the owner and the consented co-founder, or for a job where the owner asks for it, after the [live narration preflight](narration-preflight.md). **Deepgram Flux** is the default for every other film. AssemblyAI also supports source-audio and encoded-film understanding: transcript, word timestamps, speaker diarization, keyterms, code-switching,
   checks that the final narration actually says what was scripted. Existing
   integration: `kit/cloud/cloud-ai.mjs align --provider assemblyai`.
   Its separate richer narrative/diarization QA is a **future integration**, not
@@ -152,11 +152,11 @@ These models support optional voice cloning; **do not clone any real
 person without explicit rights and consent**. Keep the same approved
 narrator across episodes. All these new Runware voice lanes remain
 frozen pending a governed, budgeted adapter and a voice audition.
-Stock narration stays on Deepgram Flux (AssemblyAI for ABACare), with Azure DragonHD as the fallback.
+Stock narration stays on Deepgram Flux (AssemblyAI for Example Health), with Azure DragonHD as the fallback.
 
 ### Audience-specific composition and creative scope
 
-**There is no universal ABACare screen-percentage quota.** For a
+**There is no universal Example Health screen-percentage quota.** For a
 verified product demo, authentic receipt-bound screens will usually
 be the core of its functional proof. For a product vision, fictional
 day-in-the-life film, educational dramatization, abstract animation,
@@ -210,7 +210,7 @@ PR guidance only: **no inference or paid generation performed**.
 
 Preferred first pass for source audio: current Azure/Deepgram facilities if
 they are already approved, then AssemblyAI when the purpose warrants it.
-AssemblyAI is also a generation route (ABACare stock voices and consented
+AssemblyAI is also a generation route (Example Health stock voices and consented
 clones); this section covers only its review use.
 As of 2026-11-10, Universal-2 is listed at $0.15/hr, Universal-3.5 Pro
 at $0.21/hr pre-recorded. The enhanced 3.5 Pro supports keyterms (paid
@@ -253,13 +253,13 @@ Candidate model guidance from official 2026-11-10 docs:
   have separate model, regional and paid API requirements; not a fallback to
   synthesized product UI.
 
-ElevenLabs runs only with a written reason in the job (owner direction 2026-11-23). New model
+ElevenLabs runs only with a written reason in the job. New model
 availability in their docs is **not** proof a governed adapter or owner
 authorization exists.
 
 ## Selection examples (no provider calls implied)
 
-- An ABACare authorization reel: **real UI** for the flagged schedule,
+- An Example Health authorization reel: **real UI** for the flagged schedule,
   authorization details and resolution; free Remotion/SVG for context
   and transitions; approved narration; if a *non-claim* emotional
   still is truly needed, compare Runware FLUX 3 Klein and Qwen 2.1

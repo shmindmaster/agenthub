@@ -1,6 +1,6 @@
 #Requires -Version 5.1
 <# Pure, dot-sourceable functions for the AgentHub ready-only pull-request
-   reviewer (Linear SH-4416). No I/O of its own except reading nothing:
+   reviewer. No I/O of its own except reading nothing:
    every function takes its inputs as parameters and returns values, so
    tests can exercise the trigger filter, idempotence keys, diff chunking
    and answer validation without gh, the dispatcher or a model. #>
@@ -14,7 +14,7 @@ $script:PrReviewKnownHosts = @(
 )
 
 # Event triggers the reviewer accepts from an event-driven caller
-# (SH-4411 wires GitHub ready_for_review later) and from -Trigger.
+# (a later change wires GitHub ready_for_review) and from -Trigger.
 $script:PrReviewTriggers = @(
     'opened', 'reopened', 'ready_for_review', 'synchronize',
     'converted_to_draft', 'manual'
@@ -147,7 +147,7 @@ function Get-PrReviewReadOnlyHosts {
     return @($ordered)
 }
 
-# Issue ids from the title, body and branch: SH-1234-style ids and #123.
+# Issue ids from the title, body and branch: PROJ-1234-style ids and #123.
 function Get-PrReviewLinkedIssues {
     param([string[]]$Texts)
     $ids = @()

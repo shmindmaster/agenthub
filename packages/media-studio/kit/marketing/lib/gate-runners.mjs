@@ -1,6 +1,6 @@
 // Gate runners for an encoded ad: the shared gate scripts (cue sheet, word-sync, sync), the independent transcript text
-// check and the loudness measurement. Ported from the film post_gates.sh chain (abacare-video-plan-20261019/films/06/tools).
-// Local AI is off (owner direction 2026-10-29): nothing here starts a model. The forced aligner and the transcript are
+// check and the loudness measurement. Ported from the film post_gates.sh chain (example-video-plan/films/06/tools).
+// Local AI is off: nothing here starts a model. The forced aligner and the transcript are
 // injected; their defaults refuse and name the hosted route. The listen gate had no hosted runner, so mvg leaves it pending.
 import { existsSync, rmSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';

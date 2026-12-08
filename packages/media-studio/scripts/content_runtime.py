@@ -22,7 +22,7 @@ import time
 import uuid
 from functools import lru_cache
 
-# Owner direction 2026-10-27: "identity is advisory only; never fail, block or re-voice on speaker similarity".
+# "identity is advisory only; never fail, block or re-voice on speaker similarity".
 # Speaker identity is no longer a required acceptance gate. A manifest may still carry an "identity" entry for
 # information; it is never required, never inspected and cannot reject an acceptance.
 ADVISORY_GATES = frozenset({"identity"})
@@ -31,7 +31,7 @@ ABANDON_MAX_ROWS = 20
 VOICE_GATES = ("content", "pronunciation", "listening", "artifact")
 MAX_INTEGER = 2 ** 53 - 1
 
-# Owner-authorized non-speech lanes (owner direction 2026-11-11, Revolva film session): dialogue,
+# Owner-authorized non-speech lanes: dialogue,
 # sound effects and music run the same manifest/ledger/fence/accept controls as project v2 speech.
 # Each kind pins its own epoch-id prefix, model and total credit ceiling; grants are variable,
 # like eleven_v4 speech: maximum_credits is any integer from 1 to the limit and the approval

@@ -33,14 +33,14 @@ host that copies a plugin into its own cache -- Codex by version
 folder, Cursor by marketplace commit, Antigravity and Cline as flat folders,
 and Factory by nested manifest. Where a host keeps several version folders, the newest is the copy it
 resolves, because Codex does not record the active one in a manifest.
-Private overlay packages resolve under overlays/personal/packages, so ah-sarosh
+Private overlay packages resolve under overlays/personal/packages, so a private overlay plugin
 and ah-linkedin are covered rather than silently skipped. Copilot loads this
 repository live and copies nothing, and Amp is built from source by
 scripts/Install-AmpPlugins.py, so neither has a version to compare.
 
 Measured 2026-11-05: reading Claude alone let a stale ah-product sit on Codex and
 a two-versions-behind ah-media-studio sit on Qoder while this suite reported
-7 passed, 0 failed. Widening the scan then found ah-sarosh's write/SKILL.md
+7 passed, 0 failed. Widening the scan then found a private overlay plugin's write/SKILL.md
 differing from source on Antigravity and Factory at an unchanged version 1.1.2,
 which no version comparison could ever have caught.
 
@@ -181,19 +181,22 @@ function Compare-DeployedTree {
 # Copilot loads this repository live and Amp is rebuilt from source by
 # scripts/Install-AmpPlugins.py, so neither carries a version to compare;
 # Test-AmpPlugins.ps1 covers Amp's shape instead.
+# The private marketplace's name comes from the overlay manifest (privateMarketplaceName).
+. (Join-Path $PSScriptRoot 'lib\PrivateOverlay.ps1')
+$PrivateMarketplaceName = Get-AgentHubPrivateMarketplaceName -OverlayRoot (Resolve-AgentHubTestOverlay -RepositoryRoot ([IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot)))).Root
 $PluginCacheHosts = @(
-    @{ Host = 'codex';       Layout = 'versioned'; Root = (Join-Path $HOME '.codex\plugins\cache\agenthub');  PrivateMarketplace = 'sarosh-private'; Remedy = 'codex plugin add {0}@{2}' },
-    # Cursor installs from its own agenthub / sarosh-private marketplaces since 2026-12-01 (no Claude import).
-    @{ Host = 'cursor';      Layout = 'commit';    Root = (Join-Path $HOME '.cursor\plugins\cache');          PrivateMarketplace = 'sarosh-private'; Remedy = 'cursor-agent plugin marketplace update {2}, then update {0} from Cursor Customize > Plugins' },
+    @{ Host = 'codex';       Layout = 'versioned'; Root = (Join-Path $HOME '.codex\plugins\cache\agenthub');  PrivateMarketplace = $PrivateMarketplaceName; Remedy = 'codex plugin add {0}@{2}' },
+    # Cursor installs from its own agenthub / private-overlay marketplaces since 2026-12-01 (no Claude import).
+    @{ Host = 'cursor';      Layout = 'commit';    Root = (Join-Path $HOME '.cursor\plugins\cache');          PrivateMarketplace = $PrivateMarketplaceName; Remedy = 'cursor-agent plugin marketplace update {2}, then update {0} from Cursor Customize > Plugins' },
     @{ Host = 'antigravity'; Layout = 'flat';      Root = (Join-Path $HOME '.gemini\config\plugins');         PrivateMarketplace = $null;            Remedy = 'agy plugin uninstall {0}, then agy plugin install {3}' },
     @{ Host = 'cline';       Layout = 'flat';      Root = (Join-Path $HOME '.agents\plugins');                PrivateMarketplace = $null;            Remedy = 're-junction {0} to {3}' },
     @{ Host = 'factory';     Layout = 'nested';    Root = (Join-Path $HOME '.factory\plugins\cache');         PrivateMarketplace = 'agenthub-private'; Remedy = 'droid plugin update {0}@{2}' },
-    @{ Host = 'grok';        Layout = 'nested';    Root = (Join-Path $HOME '.grok\installed-plugins');        PrivateMarketplace = 'sarosh-private'; Remedy = 'grok plugin uninstall {0}, then grok plugin install {3} --trust' }
+    @{ Host = 'grok';        Layout = 'nested';    Root = (Join-Path $HOME '.grok\installed-plugins');        PrivateMarketplace = $PrivateMarketplaceName; Remedy = 'grok plugin uninstall {0}, then grok plugin install {3} --trust' }
 )
 
 # Private capability packages live in the gitignored overlay, so a plugin whose
 # folder is not under packages/ is resolved there before it is dropped. Dropping
-# it would quietly exempt ah-sarosh and ah-linkedin from every check below.
+# it would quietly exempt a private overlay plugin and ah-linkedin from every check below.
 function Resolve-PluginSourcePackage([string]$PluginName) {
     $folder = $PluginName -replace '^ah-', ''
     foreach ($candidate in @("packages\$folder", "overlays\personal\packages\$folder")) {
@@ -613,7 +616,7 @@ function Test-VersionedCacheScanIsProvenSound {
                 (Get-Item -LiteralPath $marker -Force).LastWriteTimeUtc = [datetime]::Parse($copy.At)
             }
         }
-        $picked = @(Get-CachedAgentHubPlugins -Specs @(@{ Host = 'fixture'; Layout = 'commit'; Root = $root; PrivateMarketplace = 'sarosh-private'; Remedy = 'not applicable' }))
+        $picked = @(Get-CachedAgentHubPlugins -Specs @(@{ Host = 'fixture'; Layout = 'commit'; Root = $root; PrivateMarketplace = 'example-private'; Remedy = 'not applicable' }))
         if ($picked.Count -ne 1 -or $picked[0].InstalledVersion -ne '2.0.0') {
             $problems.Add("Cursor commit fixture picked $(@($picked | ForEach-Object InstalledVersion) -join ',') instead of the latest complete copy 2.0.0")
         }

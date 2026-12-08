@@ -1,5 +1,5 @@
 #Requires -Version 7
-<# Audit or install the AgentHub-managed Factory BYOK custom models (SH-4676).
+<# Audit or install the AgentHub-managed Factory BYOK custom models.
 
    -Audit (default) compares packages/coding-agent-dispatch/factory/custom-models.json
    with the customModels array in ~/.factory/settings.json and prints a per-entry
@@ -39,7 +39,7 @@ if ($settings.PSObject.Properties['customModels'] -and $settings.customModels) {
 # Compare only the canonical fields; an owner entry may carry extra fields.
 # Never print a credential value: a ${VAR} reference is a name and is safe to
 # show, but an existing entry may carry a literal key, so anything else in a
-# key-like field is masked in diff output (Codex/Sentry review, SH-4676 PR).
+# key-like field is masked in diff output (Codex/Sentry review).
 function Format-SafeValue([string]$Name, $Value) {
     if ($null -eq $Value) { return $null }
     if ($Name -match '(?i)^(apikey|api_key|token|secret)$' -and $Value -notmatch '^\$\{[A-Za-z_][A-Za-z0-9_]*\}$') { return '***' }

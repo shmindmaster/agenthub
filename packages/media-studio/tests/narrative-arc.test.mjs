@@ -11,7 +11,7 @@ const outline = () => ({
   trigger: 'an authorization changes overnight',
   problem: 'a scheduled visit may lack valid authorization',
   stakes: 'the clinic needs to catch problems before sessions begin',
-  solution: 'ABACare highlights the authorization status in the workflow',
+  solution: 'Example Health highlights the authorization status in the workflow',
   mechanism: 'staff reviews the flagged visit and relevant authorization details',
   payoff: 'the coordinator knows which visit needs attention',
   emotionalBefore: 'uncertain whether tomorrow is ready',
@@ -29,16 +29,16 @@ const hookPlan = () => ({
   ],
   selectionReason: 'A familiar morning schedule earns immediate relevance.',
 });
-const brief = () => ({ product: 'ABACare', narrative: outline(), hookPlan: hookPlan(), cta: { text: 'Book an ABACare walkthrough' } });
+const brief = () => ({ product: 'Example Health', narrative: outline(), hookPlan: hookPlan(), cta: { text: 'Book an Example Health walkthrough' } });
 const beat = (id, storyRole, narration, kind = 'ui') => ({ id, storyRole, narration, kind });
 const goodCut = () => ({
   id: 'main', targetSeconds: 40, ratios: ['9x16'], beats: [
     beat('B1', 'hook', 'Tomorrow is booked. One authorization may not be.', 'ui'),
     beat('B2', 'context-problem', 'A clinic coordinator prepares tomorrow’s schedule but sees a visit at risk.', 'ui'),
-    beat('B3', 'solution', 'ABACare brings the authorization status into view.', 'ui'),
+    beat('B3', 'solution', 'Example Health brings the authorization status into view.', 'ui'),
     beat('B4', 'demonstration', 'The coordinator opens the visit and checks its authorization details.', 'ui'),
     beat('B5', 'payoff', 'The visit needing attention is clear before the day begins.', 'ui'),
-    beat('B6', 'cta', 'Book an ABACare walkthrough.', 'card'),
+    beat('B6', 'cta', 'Book an Example Health walkthrough.', 'card'),
   ],
 });
 const check = (spec, cut) => inspectNarrativeArc(spec, cut, estimateBeatSeconds);
@@ -64,7 +64,7 @@ test('unrelated captured screens without a story cannot pass preflight', () => {
 test('name the software in its solution beat rather than relying on a final logo', () => {
   const cut = goodCut();
   cut.beats[2].narration = 'The dashboard brings the status into view.';
-  assert.ok(check(brief(), cut).some((e) => /Introduce ABACare by name/.test(e.message)));
+  assert.ok(check(brief(), cut).some((e) => /Introduce Example Health by name/.test(e.message)));
 });
 
 test('a contextless montage cannot pass by appending a CTA', () => {
@@ -95,15 +95,15 @@ test('the payoff must come before the final action', () => {
 
 test('a 15-second bumper may compress setup to hook/proof + CTA', () => {
   const cut = { id: 'bumper', targetSeconds: 15, beats: [
-    beat('A', 'hook', 'ABACare flags the visit that needs attention.', 'ui'),
-    beat('B', 'cta', 'Book an ABACare walkthrough.', 'card'),
+    beat('A', 'hook', 'Example Health flags the visit that needs attention.', 'ui'),
+    beat('B', 'cta', 'Book an Example Health walkthrough.', 'card'),
   ] };
-  assert.deepEqual(check({ product: 'ABACare', cta: { text: 'Book an ABACare walkthrough' } }, cut), []);
+  assert.deepEqual(check({ product: 'Example Health', cta: { text: 'Book an Example Health walkthrough' } }, cut), []);
 });
 
 test('a 15-second cut of one unexplained screen is not a usable teaser', () => {
   const cut = { id: 'bumper', targetSeconds: 15, beats: [beat('A', undefined, 'Dashboard settings appear.', 'ui')] };
-  const errors = check({ product: 'ABACare' }, cut);
+  const errors = check({ product: 'Example Health' }, cut);
   assert.ok(errors.some(e => /single unrelated clip/.test(e.message)));
   assert.ok(errors.some(e => /teaser must open/.test(e.message)));
   assert.ok(errors.some(e => /genuine receipt-bound product UI proof/.test(e.message)));
@@ -151,12 +151,12 @@ test('marketing lint actually invokes narrative checks before provider spend', (
   const cut = goodCut();
   delete cut.beats[0].storyRole;
   const spec = {
-    product: 'ABACare',
+    product: 'Example Health',
     narrative: outline(),
     hookPlan: hookPlan(),
     voice: { provider: 'openai', name: 'Narrator', voiceId: 'alloy', model: 'gpt-realtime-2.1-mini' },
     labels: 'SYNTHETIC · NO PHI',
-    cta: { text: 'Book an ABACare walkthrough', url: 'https://example.com/demo' },
+    cta: { text: 'Book an Example Health walkthrough', url: 'https://example.com/demo' },
     cuts: [cut],
   };
   const result = lintSpec(spec, {}, { io: { specDir: '/unused', exists: () => true, readJson: () => ({clips: {}}) } });
@@ -172,12 +172,12 @@ test('full ad-schema and marketing lint accept a coherent product story', () => 
   }
   const spec = {
     id: 'narrative-acceptance', title: 'Authorization Review',
-    product: 'ABACare', audience: 'ABA clinic coordinators',
+    product: 'Example Health', audience: 'ABA clinic coordinators',
     objective: 'Identify a scheduled visit requiring authorization review',
     narrative: outline(), hookPlan: hookPlan(),
     voice: { provider: 'openai', voiceId: 'alloy', model: 'gpt-realtime-2.1-mini' },
     labels: 'SYNTHETIC · NO PHI',
-    cta: { text: 'Book an ABACare walkthrough', url: 'https://example.com/demo' },
+    cta: { text: 'Book an Example Health walkthrough', url: 'https://example.com/demo' },
     cuts: [cut],
   };
   const schema = JSON.parse(readFileSync(new URL('../kit/marketing/ad.schema.json', import.meta.url), 'utf8'));

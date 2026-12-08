@@ -13,10 +13,10 @@ What is true of AgentHub now. Keep this page to one screen: replace a line when 
 ## Hosts
 
 - `scripts/lib/FleetRoles.ps1` and `registry/agents.json` own which hosts are retained or supported. `registry/fleet-profile.json` owns what may be dispatched and why a host is refused.
-- Install, refresh and remove commands per host: [runbooks/plugin-deployment.md](./runbooks/plugin-deployment.md).
+- Install, refresh and remove commands per host: the plugin deployment runbook, kept in the operator overlay.
 - Retired, do not restore: Warp, Kiro, Qoder, Hermes, Gemini CLI, CodeRabbit, MiMo Desktop, Windsurf (now Devin Desktop). MiMo Code and Qwen Code carry no capability deployments; the dispatch policy still allows them.
 - Policy: custom models such as MiMo are extra selectable options and never replace a host's default.
-- Cursor installs `ah-*` from its own `agenthub` and `sarosh-private` marketplaces (`.cursor-plugin/marketplace.json`, registered by `Sync-AgentHub.ps1 -Apply`, which also re-registers one whose pinned commit lags the remote HEAD); Claude import is off since 2026-12-01, and each plugin is installed once from Cursor's Plugins panel because Cursor has no headless install.
+- Cursor installs `ah-*` from its own `agenthub` and private-overlay marketplaces (`.cursor-plugin/marketplace.json`, registered by `Sync-AgentHub.ps1 -Apply`, which also re-registers one whose pinned commit lags the remote HEAD); Claude import is off since 2026-12-01, and each plugin is installed once from Cursor's Plugins panel because Cursor has no headless install.
 
 ## Retired, do not reintroduce
 
@@ -29,7 +29,7 @@ What is true of AgentHub now. Keep this page to one screen: replace a line when 
 - Heavy work prefers E2B: `node scripts/e2b-run.mjs --owner <project> -- <command>`. Use `--archive` for a committed snapshot without Git history, with the source revision available as `E2B_SOURCE_REVISION`. If E2B cannot, pick Daytona or AWS by lower cost for that job.
 - [Reusable Linux CI and Kubernetes checks](runbooks/e2b-ci.md) use the caller's committed source. The coding-agent dispatch plugin owns sandbox handoff, MCP gateway access and Archil mounts. The product plugin runs [analysis and charts](../packages/product/references/e2b-analysis.md) in E2B Code Interpreter.
 - Inference gateway: `registry/inference-providers.json` lists its model (`qwen4-35b-uncensored`) and hosts; `scripts/daytona-inference` holds the gateway code. Public pointer: [aws-qwen4-inference.md](./runbooks/aws-qwen4-inference.md). Operator routes and recovery live in the private overlay.
-- Pull-request CI runs on GitHub-hosted runners (`.github/workflows/ci.yml`). [`ci/codebuild`](./runbooks/codebuild-pr-ci.md) is an unadopted template.
+- Pull-request CI runs on GitHub-hosted runners (`.github/workflows/ci.yml`). `ci/codebuild` is an unadopted template (its runbook is kept in the operator overlay).
 
 ## Known constraints
 

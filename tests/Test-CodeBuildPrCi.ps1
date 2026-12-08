@@ -1,6 +1,6 @@
 #Requires -Version 5.1
 <#
-SH-4411: the CodeBuild pull-request template, the read-only preflight, and the
+The CodeBuild pull-request template, the read-only preflight, and the
 parameter writer. The template is read with an indent YAML subset parser so
 this test does not need a YAML module.
 #>
@@ -559,41 +559,45 @@ Report 'the AgentHub buildspec has no unpinned PowerShell or Node download' ($un
 $example = Read-Utf8 $examplePath
 Report 'the example buildspec publishes the required artifact file' ($example.Contains('ci-out/source-version.txt')) ''
 
-$runbook = Read-Utf8 $runbookPath
-$runbookNeedles = @(
-    'delete-stack', 'FORK_PULL_REQUESTS', 'ABACare', 'test_ci_release_gate.py', 'SH-4400',
-    'coding-agent-dispatch/reviewer', 'billed_minutes', 'break_even_minutes', '0.005',
-    '100 build minutes', 'WORKFLOW_JOB_QUEUED', 'CAPABILITY_NAMED_IAM'
-)
-$missingNeedles = @($runbookNeedles | Where-Object { -not $runbook.Contains($_) })
-Report 'the runbook covers deploy, the IAM boundary, forks, cost, rollback, ABACare, and the reviewer' ($missingNeedles.Count -eq 0) ($missingNeedles -join ', ')
-$residualStart = $runbook.IndexOf("## Residual risk")
-$residualNext = if ($residualStart -ge 0) { $runbook.IndexOf("`n## ", $residualStart + 4) } else { -1 }
-$residual = if ($residualStart -ge 0 -and $residualNext -gt $residualStart) { $runbook.Substring($residualStart, $residualNext - $residualStart) } else { '' }
-$residualNeed = @(
-    'Approved pull-request code runs with the build role',
-    'fetch the role credentials',
-    'GitHub App token',
-    'GetConnectionToken',
-    'UseConnection',
-    'one connection',
-    'fork and actor approval gate is the only barrier',
-    'least repository access'
-)
-$residualMissing = @($residualNeed | Where-Object { -not $residual.Contains($_) })
-Report 'the runbook has a Residual risk section' ($residualStart -ge 0 -and $residualMissing.Count -eq 0) ($residualMissing -join ', ')
-Report 'the runbook says the shared cache must stay off for outside pull requests' (
-    $runbook.Contains('EnableSharedCache') -and
-    $runbook.Contains('must not be enabled for repositories that accept outside pull requests') -and
-    $runbook.Contains('That prefix is shared by every build')
-) ''
-Report 'the runbook says runner mode depends on GitHub approval for all outside collaborators' (
-    $runbook.Contains('REPOSITORY_NAME') -and
-    $runbook.Contains('require approval for all outside collaborators') -and
-    $runbook.Contains('OutsideCollaboratorForkApproval') -and
-    $runbook.Contains('require-approval-for-all-outside-collaborators')
-) ''
-Report 'the runbook records that validate-template has still not been run' ($runbook.Contains('CloudFormation `validate-template` has still not been run.')) ''
+if ($runbookPath -and (Test-Path -LiteralPath $runbookPath -PathType Leaf)) {
+    $runbook = Read-Utf8 $runbookPath
+    $runbookNeedles = @(
+        'delete-stack', 'FORK_PULL_REQUESTS', 'test_ci_release_gate.py',
+        'coding-agent-dispatch/reviewer', 'billed_minutes', 'break_even_minutes', '0.005',
+        '100 build minutes', 'WORKFLOW_JOB_QUEUED', 'CAPABILITY_NAMED_IAM'
+    )
+    $missingNeedles = @($runbookNeedles | Where-Object { -not $runbook.Contains($_) })
+    Report 'the runbook covers deploy, the IAM boundary, forks, cost, rollback, and the reviewer' ($missingNeedles.Count -eq 0) ($missingNeedles -join ', ')
+    $residualStart = $runbook.IndexOf("## Residual risk")
+    $residualNext = if ($residualStart -ge 0) { $runbook.IndexOf("`n## ", $residualStart + 4) } else { -1 }
+    $residual = if ($residualStart -ge 0 -and $residualNext -gt $residualStart) { $runbook.Substring($residualStart, $residualNext - $residualStart) } else { '' }
+    $residualNeed = @(
+        'Approved pull-request code runs with the build role',
+        'fetch the role credentials',
+        'GitHub App token',
+        'GetConnectionToken',
+        'UseConnection',
+        'one connection',
+        'fork and actor approval gate is the only barrier',
+        'least repository access'
+    )
+    $residualMissing = @($residualNeed | Where-Object { -not $residual.Contains($_) })
+    Report 'the runbook has a Residual risk section' ($residualStart -ge 0 -and $residualMissing.Count -eq 0) ($residualMissing -join ', ')
+    Report 'the runbook says the shared cache must stay off for outside pull requests' (
+        $runbook.Contains('EnableSharedCache') -and
+        $runbook.Contains('must not be enabled for repositories that accept outside pull requests') -and
+        $runbook.Contains('That prefix is shared by every build')
+    ) ''
+    Report 'the runbook says runner mode depends on GitHub approval for all outside collaborators' (
+        $runbook.Contains('REPOSITORY_NAME') -and
+        $runbook.Contains('require approval for all outside collaborators') -and
+        $runbook.Contains('OutsideCollaboratorForkApproval') -and
+        $runbook.Contains('require-approval-for-all-outside-collaborators')
+    ) ''
+    Report 'the runbook records that validate-template has still not been run' ($runbook.Contains('CloudFormation `validate-template` has still not been run.')) ''
+} else {
+    Write-Output "SKIP: operator runbook assertions -- no private overlay runbook ($(if ($overlay.Root) { $overlay.Root } else { $overlay.Reason }))"
+}
 
 $scratch = Join-Path ([IO.Path]::GetTempPath()) ("codebuild-pr-ci-" + [guid]::NewGuid().ToString('N'))
 [IO.Directory]::CreateDirectory($scratch) | Out-Null

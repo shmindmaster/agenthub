@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Start a production: one workspace per film, laid out by filmmaking phase, with a state file and templates.
 
-    studio_init.py "<title>" [--root D:/Media-Studio] [--kind briefing] [--identity mahumtech] [--deliverable silent-video] [--requirements] [--force]
+    studio_init.py "<title>" [--root D:/Media-Studio] [--kind briefing] [--identity <entity>] [--deliverable silent-video] [--requirements] [--force]
 
 Creates <root>/<slug>-<yyyymmdd>/ with case/, story/, plan/, voice/, takes/, picture/, assets/, qa/, review/, out/ and writes
 production.json (phase approvals), job.json (the contract every later script reads) and starter templates:
@@ -27,6 +27,8 @@ import os
 from pathlib import Path
 import re
 import sys
+
+import route_media
 
 FORMS = ("narrated-video", "silent-video", "audio", "stills", "storyboard")
 DIRS = ["case", "story", "plan", "voice", "takes", "picture", "assets", "qa", "review", "out"]
@@ -92,7 +94,8 @@ def slugify(s):
     return re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", s.lower())).strip("-")[:48] or "film"
 
 
-def init(title, root, kind="briefing", identity="mahumtech", force=False, today=None, deliverable=None, requirements=False):
+def init(title, root, kind="briefing", identity=None, force=False, today=None, deliverable=None, requirements=False):
+    identity = identity or route_media.default_identity(route_media.load())
     if deliverable and deliverable not in FORMS:
         raise SystemExit(f"unknown deliverable '{deliverable}'; one of {', '.join(FORMS)}")
     if deliverable and kind == "audio-only" and deliverable != "audio":
@@ -153,7 +156,7 @@ def main(argv=None):
     ap.add_argument("title")
     ap.add_argument("--root", default=os.environ.get("MEDIA_STUDIO_ROOT", "D:/Media-Studio"))
     ap.add_argument("--kind", default="briefing")
-    ap.add_argument("--identity", default="mahumtech", choices=["mahumtech", "abacare", "any"])
+    ap.add_argument("--identity", default=route_media.default_identity(route_media.load()), choices=route_media.identities(route_media.load()))
     ap.add_argument("--deliverable", choices=FORMS)
     ap.add_argument("--requirements", action="store_true")
     ap.add_argument("--force", action="store_true")

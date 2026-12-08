@@ -6,7 +6,7 @@ Contents: Models, Factory and OpenCode roles, Read-only runs, Account hosts, New
 
 ## Models
 
-Owner direction 2026-11-10: a model or coding plan is allowed on any host where it can be integrated and supported.
+a model or coding plan is allowed on any host where it can be integrated and supported.
 
 - `-Model` is passed through for codex (`-m`), grok (`--model`), opencode, cline, factory, devin, kilo, mimo-code, qwen (`-m`, plus `OPENAI_MODEL` in the child environment), and cursor-agent (`--model`). zcode is refused (see ZCode). Other hosts take no `-Model`. Warp is retired and dispatch is disabled; it takes no `-Model`.
 - `dispatchPolicy.<host>.allowedModels` records the smoke-verified models. It does not limit the choice. An unlisted model adds one stderr line, `note: <host> model '<id>' is not in the smoke-verified list; passing it through`, and the run continues. The host and its plan decide what the model costs; check the cost before routing an expensive one.
@@ -14,7 +14,7 @@ Owner direction 2026-11-10: a model or coding plan is allowed on any host where 
 
 Both rules are recorded in `registry/fleet-profile.json` -> `dispatchModelPolicy`.
 
-Subscriptions only, never a pay-as-you-go wallet (owner direction 2026-11-10). These two refusals stay:
+Subscriptions only, never a pay-as-you-go wallet. These two refusals stay:
 
 - OpenCode: provider `opencode/` is the pay-as-you-go Zen wallet and is refused. Use `opencode-go/<model>`, the Go subscription on the stored Go workspace login.
 - MiMo, on every host (kilo `mimo/*`, mimo-code `xiaomi-token-plan-*/*`, qwen's OpenAI-compatible child environment, opencode `mimo-token-plan/*`, cline `mimo-token-plan:*`, and a Codex or Factory model id naming MiMo): the route must be the Xiaomi Token Plan. Provider `xiaomi/` (the pay-as-you-go API in MiMo Code's model listing) is refused. If `MIMO_BASE_URL` is set, its host must be `token-plan-<region>.xiaomimimo.com`; pay-as-you-go is `api.xiaomimimo.com`. If `MIMO_API_KEY` is set, it must start with `tp-` or `ttp-`; pay-as-you-go keys start with `sk-`. On qwen both must be present, because the child environment is that route's only credential. The refusal names the variable and never prints its value.
@@ -92,8 +92,7 @@ missing. If a peer file is absent on a machine, recreate it from the rules in
 
 The prompt is passed on stdin, not as an argument: in plan (read-only) mode Qwen refuses to read a prompt file outside the task directory. Smoke-verified 2026-11-11 through the dispatcher on the Token Plan in both the normal and the `-ReadOnly` route; in plan mode a request to create a file wrote nothing. `MIMO_BASE_URL` must be https.
 
-Qwen Code 0.27.1 is dispatchable on the Xiaomi MiMo Token Plan (owner
-direction 2026-11-11, SH-4421). The command, from `qwen --help`:
+Qwen Code 0.27.1 is dispatchable on the Xiaomi MiMo Token Plan (added 2026-11-11). The command, from `qwen --help`:
 
 ```
 qwen --auth-type openai -m <model> --approval-mode yolo -o json <prompt>
@@ -132,7 +131,7 @@ environment only.
 
 ## Plan routes
 
-Factory smokes re-verified 2026-11-14 (SH-4676) through `Invoke-CodingAgent.ps1` (`READY`, exit 0, `factory_credits: 0`); opencode/kilo columns verified 2026-11-14. Keys come from environment variables only.
+Factory smokes re-verified 2026-11-14 through `Invoke-CodingAgent.ps1` (`READY`, exit 0, `factory_credits: 0`); opencode/kilo columns verified 2026-11-14. Keys come from environment variables only.
 
 | Plan | Variable | opencode | kilo | factory |
 | --- | --- | --- | --- | --- |
@@ -148,15 +147,15 @@ Factory smokes re-verified 2026-11-14 (SH-4676) through `Invoke-CodingAgent.ps1`
 
 ## Factory
 
-Dispatch is governed. `exec --auto` runs at low or medium only (`high` permits git push; `--skip-permissions-unsafe` is never emitted). `-o json` returns a session id and credit usage. `-m` defaults to `dispatchPolicy.factory.model` (a zero-credit BYOK plan route since SH-4676; Factory-hosted ids in `allowedModels` spend credits); `-Model` passes any well-formed model id through (see Models). `--settings` points at `factory/runtime-settings.json`, checked with `droid rules check` (extract its `permissionRules` object first: `--file` wants a standalone `{version, rules}` file); it also pins `subagentModelSettings` light/medium/heavy to `inherit` so any subagent of a dispatched run stays on the parent's subscription route instead of the hosted `lightModel`.
+Dispatch is governed. `exec --auto` runs at low or medium only (`high` permits git push; `--skip-permissions-unsafe` is never emitted). `-o json` returns a session id and credit usage. `-m` defaults to `dispatchPolicy.factory.model` (a zero-credit BYOK plan route since the Factory BYOK change; Factory-hosted ids in `allowedModels` spend credits); `-Model` passes any well-formed model id through (see Models). `--settings` points at `factory/runtime-settings.json`, checked with `droid rules check` (extract its `permissionRules` object first: `--file` wants a standalone `{version, rules}` file); it also pins `subagentModelSettings` light/medium/heavy to `inherit` so any subagent of a dispatched run stays on the parent's subscription route instead of the hosted `lightModel`.
 
 Roles (`-Role engineer|reviewer|tester`) run as native custom droids through one Task-tool delegation, mapped by `dispatchPolicy.factory.roles`. Canonical droids live in `packages/coding-agent-dispatch/factory/droids` (`ah-engineer`, `ah-reviewer` read-only, `ah-browser-tester` on the droid-control skill's agent-browser atom (independent of the removed ah-browser plugin)) and deploy to `~/.factory/droids` with `Install-FactoryDroids.ps1`. Exec sessions block the Task tool by default and `--add-tools Task` does not unblock it, so a role run passes an explicit `--only-tools` union naming Task; that union is the session ceiling and each droid's frontmatter narrows inside it. `-ReadOnly` is refused for writing roles; `-ReadOnly -Role reviewer` additionally verifies from the droid's frontmatter that its tools are read-only. Third-party Claude-format plugins whose hooks use POSIX `sh` or `%CLAUDE_PLUGIN_ROOT%` break every Execute call on Windows (observed with `aws-core@claude-plugins-official`; disabled 2026-11-14, re-enable only with a Windows-safe hook).
 
 ## Devin
 
-Devin is a retained, first-class fleet agent (SH-4969, owner direction 2026-11-19). It has three lanes.
+Devin is a retained, first-class fleet agent. It has three lanes.
 
-**Local CLI (`-HostId devin`).** `devin -p --prompt-file` with the flags in `launchDefaults.devin`, never `--cloud`; a missing `launchDefaults.devin` refuses. `--model` defaults to `dispatchPolicy.devin.model`; `-Model` passes any well-formed model id through (see Models). Permission mode is `dangerous` by owner direction and Windows has no Devin sandbox, so run Devin only in `C:/wt` worktrees. The child loses `DEVIN_API_KEY`, `DEVIN_API_TOKEN`, `DEVIN_SERVICE_USER_TOKEN` and `DEVIN_ORG_ID` so the CLI's stored account login is used. `process_model: daemon` is set in `%APPDATA%\devin\config.json` (observed 2026-11-19); after Devin Desktop restarts, `devin -r <session-id> -p "<message>"` messages a session Desktop has open.
+**Local CLI (`-HostId devin`).** `devin -p --prompt-file` with the flags in `launchDefaults.devin`, never `--cloud`; a missing `launchDefaults.devin` refuses. `--model` defaults to `dispatchPolicy.devin.model`; `-Model` passes any well-formed model id through (see Models). Permission mode is `dangerous` by design and Windows has no Devin sandbox, so run Devin only in `C:/wt` worktrees. The child loses `DEVIN_API_KEY`, `DEVIN_API_TOKEN`, `DEVIN_SERVICE_USER_TOKEN` and `DEVIN_ORG_ID` so the CLI's stored account login is used. `process_model: daemon` is set in `%APPDATA%\devin\config.json` (observed 2026-11-19); after Devin Desktop restarts, `devin -r <session-id> -p "<message>"` messages a session Desktop has open.
 
 **Devin Cloud (`-HostId devin-cloud`, or the adapter directly).** `Invoke-CodingAgent.ps1 -HostId devin-cloud -PromptFile <brief> -Cwd <repo> [-RunId <id>] [-MaxAcu <n>] [-Repo owner/name] [-SchemaFile <schema.json>] [-Title <t>]` calls `Invoke-DevinCloud.ps1 -Action create`, which POSTs `{apiBase}/organizations/{orgId}/sessions` ([v3 API](https://docs.devin.ai/api-reference/v3/overview)). Steer and collect with the adapter: `-Action status|wait|messages|message|stop|list -SessionId <id>`. Every call prints one JSON object.
 

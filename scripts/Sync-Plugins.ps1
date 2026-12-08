@@ -192,7 +192,7 @@ function Get-PluginObservation($Row, [switch]$Fresh) {
         }
         'cursor' {
             if ($Row.route -eq 'native-local-plugin') { return Get-ManifestObservation (Join-Path $UserProfile ".cursor/plugins/local/$name") 'plugin.json' $name }
-            # Native marketplace install (owner direction 2026-12-01). Cursor keeps each installed
+            # Native marketplace install. Cursor keeps each installed
             # plugin as a complete copy per indexed commit; the account-side install list itself is
             # only in state.vscdb, which AgentHub never reads or writes.
             $copy = Get-CursorCacheCopy $name $market
@@ -399,12 +399,12 @@ function Set-PluginStatus($Row, [switch]$Fresh) {
 function Get-MappingMarketplace([bool]$Private, [string]$OwnerHost) {
     if (-not $Private) { return 'agenthub' }
     if ($OwnerHost -eq 'factory') { return 'agenthub-private' }
-    return 'sarosh-private'
+    return (Get-AgentHubPrivateMarketplaceName -OverlayRoot $overlay)
 }
 
 function Get-CodexMarketplaceSource([string[]]$Roots, [string]$Market, [string]$Name) {
     # Codex installs from its marketplace entry, which may name a Codex-specific package
-    # (sarosh-private ah-docwise -> packages/docwise-codex). The audit must compare the
+    # (private marketplace ah-docwise -> packages/docwise-codex). The audit must compare the
     # cache against that package, not the capability's canonical one.
     foreach ($candidateRoot in @($Roots | Where-Object { $_ })) {
         $catalog = Read-Document (Join-Path $candidateRoot '.agents/plugins/marketplace.json')

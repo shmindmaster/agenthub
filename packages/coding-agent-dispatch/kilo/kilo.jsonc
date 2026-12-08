@@ -1,4 +1,4 @@
-// agenthub:managed -- AgentHub-owned Kilo global settings (SH-4675).
+// agenthub:managed -- AgentHub-owned Kilo global settings.
 // Canonical source: packages/coding-agent-dispatch/kilo/kilo.jsonc in shmindmaster/agenthub.
 // Deployed to ~/.config/kilo/kilo.jsonc by Install-KiloProfiles.ps1, which resolves {userHome}.
 // Credentials are {env:VAR} references only; never write a key value here.

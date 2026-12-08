@@ -1,14 +1,14 @@
 # Azure AI Services
 
-Azure is the fallback speech route after Deepgram (stock voices) and the default image provider for every entity except ABACare. Before any generation, name the owning entity, read its live balance and use the provider with the most usable credit for that entity; credits fund only their own entity, and the routing table and ledger are kept privately. Take the cheapest tier that passes QA and escalate only the item that failed. Prices are eastus2 retail list rates unless marked measured, not a bill. Report tier, rate, quantity and price source. Re-check before a large job.
+Azure is the fallback speech route after Deepgram (stock voices) and the default image provider for every entity except Example Health. Before any generation, name the owning entity, read its live balance and use the provider with the most usable credit for that entity; credits fund only their own entity, and the routing table and ledger are kept privately. Take the cheapest tier that passes QA and escalate only the item that failed. Prices are eastus2 retail list rates unless marked measured, not a bill. Report tier, rate, quantity and price source. Re-check before a large job.
 
 ## Resource
 
-`mt-foundary-resource` (AIServices S0, eastus2, resource group `mcpp-purchase`), billed to the MCPP partner credit.
+`example-azure-resource` (AIServices S0, eastus2, resource group `mcpp-purchase`), billed to the MCPP partner credit.
 
 Env vars (print set or not, never a value): `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION`, `AZURE_AI_SERVICES_ENDPOINT` (ends in `/`), `AZURE_AI_SERVICES_KEY`, `AZURE_AI_SERVICES_REGION`, `FOUNDRY_OPENAI_BASE_URL`, `AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT`, `AZURE_DOCUMENT_INTELLIGENCE_KEY`.
 
-Use `AZURE_OPENAI_*` and `FOUNDRY_*` only while the endpoint host is `mt-foundary-resource` (MahumTech); never use any other host, or a client's endpoint or key variables.
+Use `AZURE_OPENAI_*` and `FOUNDRY_*` only while the endpoint host is `example-azure-resource` (Example Labs); never use any other host, or a client's endpoint or key variables.
 
 ## Deployments
 
@@ -56,7 +56,7 @@ The recipe reference records the gated Microsoft options and their lifecycle. MA
 
 ## Voice craft
 
-1. One distinct voice per character. Voice clones are for ABACare films, or a job where the owner asks for one, made with AssemblyAI cloned voices (consented reference recording, 60 day validity, renewable) for the owner and for ABACare's co-founder, who records her own consent. Deepgram has no self-serve cloning. ElevenLabs needs a written reason in the job; a pursuit named only in the private manifest stay on ElevenLabs. Azure never makes a clone.
+1. One distinct voice per character. Voice clones are for Example Health films, or a job where the owner asks for one, made with AssemblyAI cloned voices (consented reference recording, 60 day validity, renewable) for the owner and for Example Health's co-founder, who records her own consent. Deepgram has no self-serve cloning. ElevenLabs needs a written reason in the job; a pursuit named only in the private manifest stay on ElevenLabs. Azure never makes a clone.
 2. Governed DragonHD voices take no style argument. Keep the existing allowlisted styles for already authorized standard Jenny, Guy and Aria jobs.
 3. Let the model infer prosody. Use SSML only for pronunciation, breaks and rate. Pronunciation comes from `scripts/pronunciation_lexicon.json` through `quote(..., pronunciations=[...])` (standard voices only; the adapter writes the `<phoneme>` markup, never the caller). Run `scripts/check_script_terms.py` on the locked script first and pass its `pin` list. HD has no `prosody`, `emphasis`, `bookmark` or `viseme`.
 4. Use HD speaking styles only on voices with English as the primary language.

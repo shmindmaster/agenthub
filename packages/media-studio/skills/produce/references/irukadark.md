@@ -1,6 +1,6 @@
 # IrukaDark: generated clips, pictures and audio by hand
 
-IrukaDark (https://irukadark.com) is a web creative suite signed in through the abacare.ai Google login. Its sidebar has Video, Image, Audio, Screenplay, Assets, Directions and Meeting Notes. It is the funded generative-video lane (`irukadark` in `policy/provider-routing.json`). Nothing in the app exposes an API, so it is driven through the signed-in Chrome with Claude in Chrome and never scripted.
+IrukaDark (https://irukadark.com) is a web creative suite signed in through the example.com Google login. Its sidebar has Video, Image, Audio, Screenplay, Assets, Directions and Meeting Notes. It is the funded generative-video lane (`irukadark` in `policy/provider-routing.json`). Nothing in the app exposes an API, so it is driven through the signed-in Chrome with Claude in Chrome and never scripted.
 
 ## What was measured on 2026-11-06
 

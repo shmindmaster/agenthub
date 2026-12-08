@@ -138,11 +138,11 @@ test('a non-narrative film states its organizing principle; every film resolves 
 
 test('the seven-role wording of a planning document is accepted, and the product profile supplies the brand name', () => {
   const plan = {
-    product: 'ABACare', targetSeconds: 45, cta: { text: 'Explore the demo' },
+    product: 'Example Health', targetSeconds: 45, cta: { text: 'Explore the demo' },
     narrative: {
       who: 'an ABA clinic owner', moment: 'Monday morning before the first visit', whatGoesWrong: 'an authorization runs out this week',
       problem: 'three scheduled visits are no longer covered', whyItMatters: 'the visits happen but cannot be billed',
-      productIntroduction: 'ABACare AI shows the runway on the Today page', how: 'she opens the client and sees units left against visits booked',
+      productIntroduction: 'Example Health AI shows the runway on the Today page', how: 'she opens the client and sees units left against visits booked',
       result: 'the renewal is requested before the first uncovered visit',
       beforeState: 'worried about what is about to lapse', afterState: 'clear about the one renewal to request today',
       usefulPayoff: 'see coverage run out before the visit does',
@@ -152,7 +152,7 @@ test('the seven-role wording of a planning document is accepted, and the product
       { role: 'hook', start: 0, end: 5, line: 'Three visits are booked. One authorization runs out first.' },
       { role: 'context', start: 5, end: 9, line: 'An owner checks the week before the first family arrives.' },
       { role: 'problem and stakes', start: 9, end: 13, line: 'Three visits would happen without coverage.' },
-      { role: 'product introduction', start: 13, end: 20, line: 'ABACare AI puts the runway on the Today page.' },
+      { role: 'product introduction', start: 13, end: 20, line: 'Example Health AI puts the runway on the Today page.' },
       { role: 'demonstration', start: 20, end: 31, line: 'She opens the client and reads units left against visits booked.' },
       { role: 'payoff', start: 31, end: 38, line: 'The renewal is requested before the first uncovered visit.' },
       { role: 'call to action', start: 38, end: 45, line: 'Explore the demo.' },
@@ -160,7 +160,7 @@ test('the seven-role wording of a planning document is accepted, and the product
   };
   const report = checkStory(plan);
   assert.equal(report.ok, true, JSON.stringify(report.cuts[0].failures));
-  assert.equal(report.productProfile, 'abacare');
+  assert.equal(report.productProfile, 'example-health');
   assert.deepEqual(rolesOf({ storyRole: 'problem and stakes' }), ['problem']);
   // Naming a different product in the introduction is caught.
   plan.spine[3].line = 'The software puts the runway on the Today page.';
@@ -191,7 +191,7 @@ const io = { specDir: '/t', exists: () => true, readJson: () => ({ clips: { C1: 
 const voice = { provider: 'openai', voiceId: 'alloy', model: 'gpt-realtime-2.1-mini' };
 function fullSpec() {
   return {
-    id: 'explainer-dodge', title: 'How claims get paid', product: 'ABACare', creativeMode: 'explainer',
+    id: 'explainer-dodge', title: 'How claims get paid', product: 'Example Health', creativeMode: 'explainer',
     audience: 'Clinic owners', objective: 'Explain claim submission', voice, labels: 'SYNTHETIC · NO PHI',
     cta: { text: 'Explore the demo', url: 'https://example.com/demo' },
     narrative: { question: 'How does a claim get paid?', viewerValue: 'know the steps a claim goes through' },
@@ -213,10 +213,10 @@ test('a general explainer passes the lint', () => {
 // ---- the product profile ----------------------------------------------------------------------------------------
 
 test('product policy comes from the profile and the brand file, not from shared code', () => {
-  assert.equal(productProfile('ABACare AI').id, 'abacare');
+  assert.equal(productProfile('Example Health AI').id, 'example-health');
   assert.equal(productProfile('Rexa'), null);
-  const merged = withProductProfile({ product: 'ABACare' }, { product: 'ABACare' });
-  assert.ok(merged.productNames.includes('ABACare AI'));
+  const merged = withProductProfile({ product: 'Example Health' }, { product: 'Example Health' });
+  assert.ok(merged.productNames.includes('Example Health AI'));
   assert.deepEqual(validate(brandSchema, { id: 'rexa', product: 'Rexa', colors: { primary: '#101c3d', foreground: '#ffffff', background: '#101c3d', accent: '#ffd166' }, fonts: { display: 'Inter', body: 'Inter' }, safeZones: {}, forbiddenNames: [], budgets: { elevenlabsCredits: 0, openaiUsd: 1 }, deliver: { dir: '/t/deliver' }, loudness: { social: -14, web: -16 }, productNames: ['Rexa'], generatedPeople: 'adults-only' }), []);
 
   // No end-card label is forced.
@@ -258,9 +258,9 @@ test('a cut is judged by how long it runs, and long films are allowed', () => {
 // ---- gaps found by an independent review of this gate ---------------------------------------------------------
 
 test('the product profile is found however the name is spaced, and a broken profile file stops the run', () => {
-  for (const name of ['ABA Care', 'abacareai', 'Abacare, Inc.', 'ABACare AI']) assert.equal(productProfile(name)?.id, 'abacare', name);
-  assert.ok(withProductProfile({ id: 'abacare-channel', product: 'ABACare AI' }, { product: 'Our platform' }).productNames.includes('ABACare AI'), 'found from the brand file when the spec uses another name');
-  assert.equal(productProfile('Abacus'), null);
+  for (const name of ['Example Health', 'examplehealthai', 'Example-Health, Inc.', 'Example Health AI']) assert.equal(productProfile(name)?.id, 'example-health', name);
+  assert.ok(withProductProfile({ id: 'example-health-channel', product: 'Example Health AI' }, { product: 'Our platform' }).productNames.includes('Example Health AI'), 'found from the brand file when the spec uses another name');
+  assert.equal(productProfile('Exemplar'), null);
 });
 
 test('a waiver is logged by the full lint, covers capitalised rule ids, and can be a wildcard', () => {

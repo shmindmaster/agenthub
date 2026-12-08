@@ -31,10 +31,10 @@
   },
   "products": [
     {
-      "productId": "mahumtech-azure",
-      "repository": "shmindmaster/mahumtech-azure",
+      "productId": "example-health",
+      "repository": "example-org/example-health",
       "bucket": "noNative",
-      "note": "Owner Azure inference infrastructure and inference-budget gateway, as declared by README and service runtime configuration; no native mobile product surface. Classified from repository evidence 2026-10-24."
+      "note": "Synthetic example row: a web-only product of a fictional company (Example Health LLC). Maintainer products that need a different classification live in the private overlay (privacy/mobile-scope.json)."
     },
     {
       "productId": "solver",
@@ -91,25 +91,6 @@
       }
     },
     {
-      "productId": "abacare",
-      "repository": "shmindmaster/abacare",
-      "bucket": "include",
-      "priority": "P0",
-      "healthSensitive": true,
-      "note": "apps/mobile in the existing pnpm workspace. RBT session capture and caregiver workflows first.",
-      "mobileIdentity": {
-        "iosBundleIdentifier": "ai.abacare.app",
-        "androidPackage": "ai.abacare.app",
-        "easSlug": "abacare",
-        "appleTeamId": "9V6CGU625U",
-        "appPath": "apps/mobile",
-        "easProjectCreated": true,
-        "easProjectId": "3badc374-7224-4dbe-ba0a-44de6808a67b",
-        "recordedOn": "2026-08-16",
-        "note": "Was recorded easProjectCreated: false; verified against `eas project:info` on 2026-08-16 and corrected. The project is @shmindmaster/abacare on the personal account with the correct slug, and has zero builds -- so no Apple App ID has been minted and the bundle identifier is still changeable. Test-MobileScope.ps1 does not check this field, which is why the drift went unnoticed. The app config carried a .dev/.preview identifier split against the 2026-08-08 one-identity decision; collapsed to a single identity on 2026-08-16 while it was still free to do so."
-      }
-    },
-    {
       "productId": "gentlenext",
       "repository": "shmindmaster/gentlenext",
       "bucket": "include",
@@ -133,7 +114,7 @@
       "priority": "P1",
       "note": "Absent from the owner's 2026-08-07 portfolio table; owner ruled it eligible 2026-08-08. Statement and evidence intake for FedEx Ground contractors is a field-capture workflow, which is the native case. Its HCBS lane is proposed research on synthetic data, not a shipped healthcare product, so healthSensitive is not set - set it the moment that lane touches real participant data.",
       "mobileIdentityStatus": "not-yet-minted",
-      "mobileIdentityNote": "The only include-bucket product without a mobileIdentity block (rexa, abacare, gentlenext and lienwise all have one), which reads as an omission but is not. An identifier is recorded when the EAS project is actually created, and minting one here to close the gap would be the precise failure this file exists to prevent: an Apple bundle identifier cannot be changed once a build reaches App Store Connect, and Android treats a changed applicationId as a different application. The convention needs the product's own domain to apply, and no domain for subops has been established -- so a reverse-DNS identifier cannot be derived without guessing. Deliberately left unminted rather than filled with a placeholder; a maintainer decision, taken when mobile work on subops actually starts. Recorded 2026-08-20."
+      "mobileIdentityNote": "The only include-bucket product without a mobileIdentity block (rexa, gentlenext and lienwise all have one), which reads as an omission but is not. An identifier is recorded when the EAS project is actually created, and minting one here to close the gap would be the precise failure this file exists to prevent: an Apple bundle identifier cannot be changed once a build reaches App Store Connect, and Android treats a changed applicationId as a different application. The convention needs the product's own domain to apply, and no domain for subops has been established -- so a reverse-DNS identifier cannot be derived without guessing. Deliberately left unminted rather than filled with a placeholder; a maintainer decision, taken when mobile work on subops actually starts. Recorded 2026-08-20."
     },
     {
       "productId": "lienwise",
@@ -260,12 +241,6 @@
       "repository": "portfolio-presentation",
       "bucket": "noNative",
       "note": "Recorded 2026-10-14 from the repository README: a local-only presentation and reference-implementation repository under fleetRoot with no configured Git remote. No product or native application surface. No mobile identity is assigned. The personal name of that checkout stays in the private overlay."
-    },
-    {
-      "productId": "mahumtech",
-      "repository": "shmindmaster/mahumtech",
-      "bucket": "noNative",
-      "note": "Marketing site."
     },
     {
       "productId": "saroshhussain",

@@ -80,23 +80,23 @@ class Routing(unittest.TestCase):
         lane = next(l for l in POLICY["lanes"] if l["id"] == "irukadark")
         self.assertIn("Chrome", lane["how"])
         self.assertIn("irukadark.com/ai/video", lane["how"])
-        for identity in ("mahumtech", "abacare", "any"):
+        for identity in ("example-labs", "example-health", "any"):
             self.assertNotEqual(r.route(POLICY, ["image"], identity=identity)[0]["id"], "irukadark")
-        self.assertEqual(r.route(POLICY, ["image"], identity="mahumtech")[0]["id"], "azure-image")
+        self.assertEqual(r.route(POLICY, ["image"], identity="example-labs")[0]["id"], "azure-image")
 
     def test_images_have_two_ready_lanes_and_azure_leads(self):
-        for identity in ("mahumtech", "abacare", "any"):
+        for identity in ("example-labs", "example-health", "any"):
             lanes = [l["id"] for l in r.route(POLICY, ["image"], identity=identity)]
             self.assertIn("runware-image", lanes, identity)
-        mahumtech = r.route(POLICY, ["image"], identity="mahumtech")
-        self.assertEqual(mahumtech[0]["id"], "azure-image")
-        self.assertEqual(mahumtech[0]["status"], "ready")
+        labs = r.route(POLICY, ["image"], identity="example-labs")
+        self.assertEqual(labs[0]["id"], "azure-image")
+        self.assertEqual(labs[0]["status"], "ready")
         self.assertEqual(next(l for l in POLICY["lanes"] if l["id"] == "runware-image")["status"], "ready")
 
     def test_a_lane_tied_to_another_identity_is_not_offered(self):
-        stt = [l["id"] for l in r.route(POLICY, ["word-clock"], identity="mahumtech")]
+        stt = [l["id"] for l in r.route(POLICY, ["word-clock"], identity="example-labs")]
         self.assertNotIn("assemblyai-stt", stt)
-        self.assertIn("assemblyai-stt", [l["id"] for l in r.route(POLICY, ["word-clock"], identity="abacare")])
+        self.assertIn("assemblyai-stt", [l["id"] for l in r.route(POLICY, ["word-clock"], identity="example-health")])
 
     def test_voice_has_no_desktop_or_free_lane(self):
         usable = [l["id"] for l in r.route(POLICY, ["voice"])]
@@ -117,9 +117,9 @@ class Routing(unittest.TestCase):
         self.assertIn("Marin", rules)
         self.assertIn("silent", rules)
 
-    def test_long_narration_is_deepgram_except_abacare_which_adds_assemblyai(self):
-        for identity, expected in (("mahumtech", ["deepgram-flux"]), ("personal", ["deepgram-flux"]),
-                                   ("abacare", ["assemblyai-tts", "deepgram-flux"])):
+    def test_long_narration_is_deepgram_except_example_health_which_adds_assemblyai(self):
+        for identity, expected in (("example-labs", ["deepgram-flux"]), ("personal", ["deepgram-flux"]),
+                                   ("example-health", ["assemblyai-tts", "deepgram-flux"])):
             lanes = r.route(POLICY, ["long-narration"], identity=identity)
             self.assertEqual([lane["id"] for lane in lanes], expected)
             self.assertTrue(all(lane["status"] == "conditional" for lane in lanes))

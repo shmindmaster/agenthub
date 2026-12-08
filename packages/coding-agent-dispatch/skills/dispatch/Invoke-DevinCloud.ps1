@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-  Create and steer Devin Cloud sessions through the v3 API (Linear SH-4969).
+  Create and steer Devin Cloud sessions through the v3 API.
 
 .DESCRIPTION
   One JSON object on stdout per call; refusals and failures go to stderr.

@@ -89,7 +89,7 @@ commands succeeded, not that a fresh host session discovered tools, that OAuth
 finished, or that a licensed host can execute. Restart/reload
 each affected host and verify its skill list and MCP tool discovery before
 claiming parity. Keep remote servers off by default where the host supports
-it, using the switches in [plugin-deployment.md](plugin-deployment.md). Do not
+it, using the host switches documented in the operator overlay's plugin deployment runbook. Do not
 erase OAuth state to repair a disabled server.
 
 The official [CLI](https://github.com/clerk/cli) is the `clerk` executable

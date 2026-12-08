@@ -11,7 +11,7 @@
 
   This file does not provision infrastructure. Run it only from an operator
   session that already has the named profile. See
-  docs/runbooks/codebuild-pr-ci.md.
+  the CodeBuild PR CI runbook in the operator overlay.
 
 .PARAMETER Profile
   AWS CLI profile name. Required unless -SelfTest is set.

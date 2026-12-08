@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-  Native headers helper for the official Devin MCP server (Linear SH-4969).
+  Native headers helper for the official Devin MCP server.
 
 .DESCRIPTION
   A host runs this at connect time (Claude Code `headersHelper`) and reads one
