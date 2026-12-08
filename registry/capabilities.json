@@ -1011,7 +1011,7 @@
       "managedSkillNames": [
         "audit-agents"
       ],
-      "contentHash": "6CAE2E952E6558DA65A4413F9BF9A084D9B8598B0BAFC88AF7BA796D22B57711",
+      "contentHash": "31D5D2E51F05495436E7379ADDDA505142D2ED3F01DDFDD99E150C84CD3C04B1",
       "hashBasis": "packages/doctor",
       "status": "active-canonical",
       "notes": "Public distribution plugin (CORE-279): the audit-agents skill, which runs the pinned doctor CLI (npx -y @shmindmaster/agenthub@0.4.0 doctor --json). Skill-only since 0.2.0: Anthropic's plugin directory accepts local MCP servers only from Verified organizations, so the MCP mode is offered through the MCP Registry listing instead. Listed in the agenthub Claude, Codex and Cursor catalogs for outside users. Not deployed to the fleet: hostMappings is empty, so sync installs it nowhere.",

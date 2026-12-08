@@ -21,7 +21,7 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "AH-Doctor",
-    "shortDescription": "Audit what every coding agent on this machine loads.",
+    "shortDescription": "Audit your coding agents",
     "longDescription": "Audit every coding agent on this machine in one read-only pass: MCP servers, skills, instruction files, secrets written into configs, unpinned packages and drift between agents.",
     "developerName": "AgentHub contributors",
     "category": "Developer Tools",
@@ -32,6 +32,10 @@
       "Audit my coding agents and show me anything HIGH."
     ],
     "brandColor": "#0F766E",
+    "websiteURL": "https://github.com/shmindmaster/agenthub",
+    "supportURL": "https://github.com/shmindmaster/agenthub/issues",
+    "privacyPolicyURL": "https://github.com/shmindmaster/agenthub/blob/main/docs/privacy.md",
+    "termsOfServiceURL": "https://github.com/shmindmaster/agenthub/blob/main/docs/terms.md",
     "composerIcon": "./assets/icon.svg",
     "logo": "./assets/icon.svg",
     "screenshots": []
