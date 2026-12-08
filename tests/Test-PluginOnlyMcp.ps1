@@ -112,7 +112,7 @@ foreach ($name in 'ConvertTo-Hashtable', 'ConvertTo-StableJsonObject', 'Get-Stab
     if ($helperAst) { Invoke-Expression $helperAst.Extent.Text }
 }
 $script:mcpMigrationAliases = @{}
-$script:mcpLegacyUrls = @{ 'docwise-remote' = @('https://docwise.example.com/mcp') }
+$script:mcpLegacyUrls = @{ 'docwise-remote' = @('https://docwise.invalid/mcp') }
 $script:state = @{ managedFiles = @{} }
 $fixtureDir = Join-Path ([IO.Path]::GetTempPath()) ('docwise-writer-' + [guid]::NewGuid())
 $cursorPath = Join-Path $fixtureDir 'cursor.json'
@@ -120,7 +120,7 @@ $grokPath = Join-Path $fixtureDir 'grok.toml'
 try {
     New-Item -ItemType Directory -Path $fixtureDir | Out-Null
     $canonical = @{ 'docwise-remote' = $hostedDocwise }
-    $legacyUrl = 'https://docwise.example.com/mcp'
+    $legacyUrl = 'https://docwise.invalid/mcp'
     $cursorInput = @{ mcpServers = @{ docwise = @{ url = $legacyUrl; disabled = $true }; 'docwise-remote' = @{ url = $docwise.url } } }
     [IO.File]::WriteAllText($cursorPath, ($cursorInput | ConvertTo-Json -Depth 8))
     $null = Sync-HostMcp-ConvertedJsonFile -Path $cursorPath -McpEntries $canonical -Converter ${function:ConvertTo-CursorMcpEntry} -ReplaceExistingEntries

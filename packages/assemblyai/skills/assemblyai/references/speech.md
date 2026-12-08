@@ -22,13 +22,13 @@ Send `voice_id` and leave out `language` and `model_id`: the clone speaks the la
 ```bash
 curl -sS --fail-with-body -D headers.txt https://tts.us.assemblyai.com/v1/speech \
   -H "Authorization: $ASSEMBLYAI_API_KEY" \
-  -d '{"text": "Hello.", "voice_id": "sarosh-hussain", "container": "wav", "stream": false}' \
+  -d '{"text": "Hello.", "voice_id": "owner-clone", "container": "wav", "stream": false}' \
   -o out.wav
 ```
 
 `stream: false` gives a WAV with exact sizes. Keep `x-request-id`, `x-tts-voice-id`, `x-tts-billed-characters` and `x-tts-voice-expires-at` from the headers, and check that `x-tts-voice-id` is the voice you asked for. Billing is per character sent, so reuse an accepted take instead of making it again.
 
-Python: `aai.TTSConfig(voice_id="sarosh-hussain")` with `aai.TextToSpeech(config=...).synthesize(text)` or `aai.TTSSession(config)`. JavaScript: `client.tts.synthesize({ text, voice_id })` or `client.tts.session({ voiceId })`.
+Python: `aai.TTSConfig(voice_id="owner-clone")` with `aai.TextToSpeech(config=...).synthesize(text)` or `aai.TTSSession(config)`. JavaScript: `client.tts.synthesize({ text, voice_id })` or `client.tts.session({ voiceId })`.
 
 Errors: `voice_not_found` (wrong slug, zone or account), `voice_expired` (record and clone again), `voice_blocked` (vendor support), `not_owner` (consent renewal on another account's voice). Retry `429` and `503` after `Retry-After`.
 

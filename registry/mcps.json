@@ -333,7 +333,7 @@
       "scope": "global-default",
       "transport": "http",
       "activationMode": "shared-remote",
-      "url": "https://docwise.example.com/mcp",
+      "url": "https://docwise.invalid/mcp",
       "headers": {
         "Authorization": "Bearer ${env:DOCWISE_MCP_TOKEN}"
       },

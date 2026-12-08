@@ -31,14 +31,14 @@ Optional deep reference: `npx skills add AssemblyAI/assemblyai-skill`. That repo
 
 ## Cloned voices
 
-The two ids below are supplied account configuration, not proof of a live catalog: private to your account, US zone, English, on `assemblyai-tts-1`. Confirm status and consent through an authorized connection before use; a name or similar sound is not identity.
+The two ids below are neutral placeholders; a maintainer's real slugs are account configuration kept in the private overlay (`privacy/assemblyai-clones.json`), not proof of a live catalog: private to your account, US zone, English, on `assemblyai-tts-1`. Confirm status and consent through an authorized connection before use; a name or similar sound is not identity.
 
 | Speaker | `voice_id` | Use it when |
 |---|---|---|
-| Sarosh Hussain | `sarosh-hussain` | A personal narration explicitly identified as Sarosh's, or a technical/business film after the owner asked for his voice on it |
+| the owner | `owner-clone` | A personal narration explicitly identified as the owner's, or a technical/business film after the owner asked for their voice on it |
 | the consented co-founder | `consented-cofounder` | the co-founder is the speaker, including marketing, customer-facing, social and general product films |
 
-- Personal or the owner's own company work only. For personal narration with no other voice named, recommend `sarosh-hussain` first; when "my voice" could mean either speaker, resolve it from explicit conversation context or ask. A film uses a clone only once the owner has asked for that clone on that film; until then it gets the stock default. Never write that approval yourself. For the owner's own company films, use the clone of the person speaking; any other narrator or character gets a stock `aai-` voice. Other companies' work gets a stock voice through `media-studio`.
+- Personal or the owner's own company work only. For personal narration with no other voice named, recommend the owner's clone first; when "my voice" could mean either speaker, resolve it from explicit conversation context or ask. A film uses a clone only once the owner has asked for that clone on that film; until then it gets the stock default. Never write that approval yourself. For the owner's own company films, use the clone of the person speaking; any other narrator or character gets a stock `aai-` voice. Other companies' work gets a stock voice through `media-studio`.
 - Check the clone before a job: `GET https://tts.us.assemblyai.com/v1/voices/<voice_id>` must show `status: active`, `source: customer_upload`, `visibility: private`, the zone and language you need, `assemblyai-tts-1` in `ready_models`, `consent.attested: true` and a future `retention.expires_at`. It makes no speech. The fields are the ones `media-studio` reads; no vendor page lists them.
 - Never swap in a look-alike or stock voice silently. If the clone fails the check, say so and stop before any paid speech.
 - Consent lasts 60 days and an expired clone cannot be revived. Tell the owner when fewer than 14 days remain. `extend_biometric_consent` attests renewed consent for the account: send it only after that speaker said yes in the current task. Renewal is a billed speech request, so the owner approves that spend too.

@@ -297,7 +297,7 @@ export function eligibleAssemblyVoice(v, voice, script, now) {
     v.ready_models?.includes(models.assemblyai);
   if (!common) return false;
   if (v.source === 'assemblyai' && v.visibility === 'public') return true;
-  const approvedOwners = new Set(['sarosh-hussain']);
+  const approvedOwners = new Set([]); // public: none; a maintainer lists clones in the overlay's privacy/assemblyai-clones.json
   const overlayRoot = process.env.AGENTHUB_OVERLAY;
   if (overlayRoot) {
     try {

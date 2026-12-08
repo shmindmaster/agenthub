@@ -83,9 +83,9 @@ export function consentProblem(consent, { now = Date.now(), voiceName } = {}) {
   return null;
 }
 
-// The governed AssemblyAI script records only the voice slug, so a clone is known by slug. Same set as approvedOwners in
-// narration-preflight.mjs (the only private voices it will generate); tests/import-provider.test.mjs fails when they differ.
-export const OWNER_CLONE_VOICES = new Set(['sarosh-hussain']);
+// The governed AssemblyAI script records only the voice slug, so a clone is known by slug. Same public set as approvedOwners in
+// narration-preflight.mjs (empty: named clones live only in the overlay's privacy/assemblyai-clones.json); tests/import-provider.test.mjs fails when they differ.
+export const OWNER_CLONE_VOICES = new Set([]);
 function overlayCloneSlugs() {
   const extra = new Set();
   const root = process.env.AGENTHUB_OVERLAY;

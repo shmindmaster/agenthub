@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, unlinkSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -334,13 +334,27 @@ test('renewal prices only missing wallet spend and preserves the cumulative auth
 
 
 test('private AssemblyAI clone requires scoped approval and current provider consent', () => {
-  const clone = { slug: 'sarosh-hussain', source: 'customer_upload', visibility: 'private', status: 'active', language: 'english', zone: 'us', ready_models: ['assemblyai-tts-1'], consent: { attested: true, attested_at: '2026-11-20T00:00:00Z' }, retention: { expires_at: '2027-01-01T00:00:00Z' } };
-  const approved = { entity: 'example-health', privateVoiceApprovals: [{ voice: 'sarosh-hussain', entity: 'example-health', ownerApproval: 'approved for film' }] };
-  assert.equal(eligibleAssemblyVoice(clone, 'sarosh-hussain', approved, now), true);
-  assert.equal(eligibleAssemblyVoice(clone, 'sarosh-hussain', { entity: 'example-health' }, now), false);
-  assert.equal(eligibleAssemblyVoice(clone, 'other', approved, now), false);
-  assert.equal(eligibleAssemblyVoice({ ...clone, slug: 'other' }, 'other', { ...approved, privateVoiceApprovals: [{ voice: 'other', entity: 'example-health', ownerApproval: 'yes' }] }, now), false);
-  assert.equal(eligibleAssemblyVoice({ ...clone, consent: { attested: false } }, 'sarosh-hussain', approved, now), false);
-  assert.equal(eligibleAssemblyVoice({ ...clone, retention: { expires_at: '2026-11-21T00:00:00Z' } }, 'sarosh-hussain', approved, now), false);
-  assert.equal(eligibleAssemblyVoice(clone, 'sarosh-hussain', { ...approved, entity: 'example-labs' }, now), false);
+  // Named clones come only from the overlay; a public checkout approves none.
+  const overlay = mkdtempSync(join(tmpdir(), 'agenthub-overlay-'));
+  mkdirSync(join(overlay, 'privacy'));
+  writeFileSync(join(overlay, 'privacy', 'assemblyai-clones.json'), JSON.stringify({ 'owner-clone': 'synthetic-id' }));
+  const previous = process.env.AGENTHUB_OVERLAY;
+  try {
+    process.env.AGENTHUB_OVERLAY = overlay;
+    const clone = { slug: 'owner-clone', source: 'customer_upload', visibility: 'private', status: 'active', language: 'english', zone: 'us', ready_models: ['assemblyai-tts-1'], consent: { attested: true, attested_at: '2026-11-20T00:00:00Z' }, retention: { expires_at: '2027-01-01T00:00:00Z' } };
+    const approved = { entity: 'example-health', privateVoiceApprovals: [{ voice: 'owner-clone', entity: 'example-health', ownerApproval: 'approved for film' }] };
+    assert.equal(eligibleAssemblyVoice(clone, 'owner-clone', approved, now), true);
+    assert.equal(eligibleAssemblyVoice(clone, 'owner-clone', { entity: 'example-health' }, now), false);
+    assert.equal(eligibleAssemblyVoice(clone, 'other', approved, now), false);
+    assert.equal(eligibleAssemblyVoice({ ...clone, slug: 'other' }, 'other', { ...approved, privateVoiceApprovals: [{ voice: 'other', entity: 'example-health', ownerApproval: 'yes' }] }, now), false);
+    assert.equal(eligibleAssemblyVoice({ ...clone, consent: { attested: false } }, 'owner-clone', approved, now), false);
+    assert.equal(eligibleAssemblyVoice({ ...clone, retention: { expires_at: '2026-11-21T00:00:00Z' } }, 'owner-clone', approved, now), false);
+    assert.equal(eligibleAssemblyVoice(clone, 'owner-clone', { ...approved, entity: 'example-labs' }, now), false);
+  } finally {
+    if (previous === undefined) delete process.env.AGENTHUB_OVERLAY; else process.env.AGENTHUB_OVERLAY = previous;
+    rmSync(overlay, { recursive: true, force: true });
+  }
+  const clone = { slug: 'owner-clone', source: 'customer_upload', visibility: 'private', status: 'active', language: 'english', zone: 'us', ready_models: ['assemblyai-tts-1'], consent: { attested: true, attested_at: '2026-11-20T00:00:00Z' }, retention: { expires_at: '2027-01-01T00:00:00Z' } };
+  const approved = { entity: 'example-health', privateVoiceApprovals: [{ voice: 'owner-clone', entity: 'example-health', ownerApproval: 'approved for film' }] };
+  assert.equal(eligibleAssemblyVoice(clone, 'owner-clone', approved, now), false, 'without an overlay no clone is approved');
 });

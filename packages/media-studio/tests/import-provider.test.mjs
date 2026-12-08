@@ -292,14 +292,25 @@ test('a clone or private voice in a receipt requires ownerVoice', async () => {
 });
 
 test('a governed owner clone is known by its voice slug, which is all the AssemblyAI script records', async () => {
-  for (const slug of OWNER_CLONE_VOICES) {
-    const f = fixture({ voice: { voiceId: 'fixture-voice' }, mutate: setLines((l) => ({ ...l, receipt: { ...l.receipt, voice: slug } })) });
-    assert.ok(codes(lint(f.spec, f.dir)).includes('owner-voice'), `${slug} in a receipt`);
-    await assert.rejects(voiceStage(ctxFor(f)), /ownerVoice/);
+  // Named clones come only from the overlay's privacy/assemblyai-clones.json; the public set is empty.
+  const overlay = mkdtempSync(join(tmpdir(), 'agenthub-overlay-'));
+  mkdirSync(join(overlay, 'privacy'));
+  writeFileSync(join(overlay, 'privacy', 'assemblyai-clones.json'), JSON.stringify({ 'owner-clone': 'synthetic-id' }));
+  const previous = process.env.AGENTHUB_OVERLAY;
+  try {
+    process.env.AGENTHUB_OVERLAY = overlay;
+    for (const slug of [...OWNER_CLONE_VOICES, 'owner-clone']) {
+      const f = fixture({ voice: { voiceId: 'fixture-voice' }, mutate: setLines((l) => ({ ...l, receipt: { ...l.receipt, voice: slug } })) });
+      assert.ok(codes(lint(f.spec, f.dir)).includes('owner-voice'), `${slug} in a receipt`);
+      await assert.rejects(voiceStage(ctxFor(f)), /ownerVoice/);
+    }
+    const named = fixture({ voice: { voiceId: 'owner-clone' }, mutate: setLines((l) => ({ ...l, receipt: { ...l.receipt, voice: undefined } })) });
+    assert.ok(codes(lint(named.spec, named.dir)).includes('owner-voice'), 'voiceId alone');
+    assert.ok(!codes(lint(fixture().spec, fixture().dir)).includes('owner-voice'), 'a stock voice is unaffected');
+  } finally {
+    if (previous === undefined) delete process.env.AGENTHUB_OVERLAY; else process.env.AGENTHUB_OVERLAY = previous;
+    rmSync(overlay, { recursive: true, force: true });
   }
-  const named = fixture({ voice: { voiceId: [...OWNER_CLONE_VOICES][0] }, mutate: setLines((l) => ({ ...l, receipt: { ...l.receipt, voice: undefined } })) });
-  assert.ok(codes(lint(named.spec, named.dir)).includes('owner-voice'), 'voiceId alone');
-  assert.ok(!codes(lint(fixture().spec, fixture().dir)).includes('owner-voice'), 'a stock voice is unaffected');
 });
 
 test('the clone slugs are exactly the private voices narration-preflight.mjs will generate', () => {

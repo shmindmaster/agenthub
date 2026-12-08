@@ -876,7 +876,7 @@
         "produce",
         "finish"
       ],
-      "contentHash": "3D067E27E7B799DD7A9375792BC61AD36078571DB9DC4D825FE4D53A621D669A",
+      "contentHash": "EBD3E25E9A300472FB552DB2DD52C373852A59D4E81055A8993F1F0EC2735945",
       "hashBasis": "packages/media-studio",
       "status": "active-canonical",
       "hostMappings": [
@@ -1144,7 +1144,7 @@
       "managedSkillNames": [
         "assemblyai"
       ],
-      "contentHash": "26E33CB13164D64C985E6C13F74CC0884AEAF0A5C77765E67BFC93FB187FDB58",
+      "contentHash": "D78942EAB18CB1223794D79870488AC6D34C0DD02A29ADF75D5D95902E5E9BDF",
       "hashBasis": "packages/assemblyai",
       "status": "active-canonical",
       "hostMappings": [
