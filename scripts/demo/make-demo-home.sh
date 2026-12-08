@@ -26,8 +26,8 @@ if [ -e "$H" ] && [ ! -f "$H/.agenthub-demo-home" ] && [ -n "$(ls -A "$H" 2>/dev
   echo "refusing to write into non-empty $H that this script did not create" >&2
   exit 2
 fi
-rm -rf "$H"
 mkdir -p "$H"
+find "$H" -mindepth 1 -delete
 H=$(cd "$H" && pwd)
 echo "synthetic home for the AgentHub doctor demo; safe to delete" > "$H/.agenthub-demo-home"
 
