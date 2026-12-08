@@ -22,7 +22,7 @@ npx approval-capsule
    REFUSED 409 proposal_tampered: The stored proposal no longer matches its hash.
 4. It recomputes the hash so the record looks consistent
    REFUSED 409 proposal_hash_mismatch: The proposal changed after you reviewed it.
-5. The proposal Dana approved runs
+5. The stored proposal is restored, and the one Dana approved runs
    APPLIED: refunded 40.00 USD
 6. The same approval is sent again
    REPLAY: nothing happens a second time
@@ -58,7 +58,8 @@ const proposal = createProposal({
   createdAt: new Date().toISOString(),
 });
 
-// When the reviewer decides: run this inside the transaction that locks the record.
+// When the reviewer decides, in one transaction: load the proposal by tenant, lock
+// the record, load the earlier decisions for this proposal and idempotency key, then:
 const result = decide({
   proposal, // reloaded from your store
   request: { proposalHash: hashTheReviewerWasShown, decision: "approve", idempotencyKey },
@@ -70,7 +71,10 @@ const result = decide({
 });
 
 if (result.outcome === "apply") {
-  // Perform proposal.payload, never what the agent says now; store result.record.
+  // Perform proposal.payload, never what the agent says now.
+}
+if (result.outcome === "apply" || result.outcome === "reject") {
+  // Store result.record. Without it, a rejected proposal can be approved later.
 }
 // For every outcome, refusals included, store result.audit.
 ```
@@ -103,8 +107,9 @@ keys as TypeScript.
 
 The same decision sent twice returns `replay`, with no second side effect.
 
-`createReceipt` and `verifyChain` keep a hash-chained record of each step that
-holds hashes and ids, never prompt or document text.
+`createReceipt` and `verifyChain` keep a hash-chained record of each step. It is
+designed to hold hashes and ids. Do not put prompt or document text in it:
+nothing stops you.
 
 ## What it does not do
 
@@ -117,8 +122,10 @@ holds hashes and ids, never prompt or document text.
 - Self-approval is blocked for `user` proposers. Do not give an agent a
   principal with an approver role.
 - Locking, the transaction and single-use consumption are yours to provide
-  ([spec §5](spec/approval-capsule.md#5-applying)). The adversarial suite checks
-  that you did.
+  ([spec §5](spec/approval-capsule.md#5-applying)). The adversarial suite tests
+  concurrent approvals only if your adapter sets `supportsConcurrency`
+  (`supports_concurrency`), and it does not test how a background worker uses
+  an approval.
 - No signatures in v1. Anyone who can rewrite your store and every copy of the
   latest receipt hash can rebuild a chain. Keep an anchor outside it.
 - It does not judge whether a change is a good idea, only whether it is the one
@@ -128,11 +135,14 @@ holds hashes and ids, never prompt or document text.
 
 Implement the adapter against your real route and run the suite in your tests:
 `assertAdversarialSuite(adapter)` in TypeScript,
-`approval_capsule.adversarial_suite.run_adversarial_suite(adapter)` in Python.
-A route that trusts an actor in the body, skips the lock or forgets to audit a
-refusal fails a named case.
+`approval_capsule.adversarial_suite.assert_adversarial_suite(adapter)` in Python.
+A route that trusts an actor in the body or forgets to audit a refusal fails a
+named case. Set the concurrency flag to catch a missing lock too.
 
 ## Layout
+
+Paths in the repository. The npm package carries the compiled TypeScript, the
+demo, `spec/` and `schemas/`.
 
 | Path | What |
 |---|---|

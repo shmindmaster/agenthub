@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // An agent proposes a refund, a person approves it, the agent then changes the
 // amount. The changed refund is refused. Exits non-zero if any step behaves
-// differently. Runs from the installed package (dist/) or, in a clone, straight
-// from the TypeScript source on Node 22.18+.
+// differently. In a clone it runs the TypeScript source (Node 22.18+); the
+// installed package has only the compiled dist/.
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 
-const built = new URL("../dist/index.js", import.meta.url);
-const kit = await import(existsSync(built) ? built.href : new URL("../ts/index.ts", import.meta.url).href);
+// Source first, so a stale build in a clone is never what gets demonstrated.
+const source = new URL("../ts/index.ts", import.meta.url);
+const kit = await import(existsSync(source) ? source.href : new URL("../dist/index.js", import.meta.url).href);
 const { createProposal, proposalHashOf, decide, createReceipt, verifyChain } = kit;
 
 const NOW = "2026-01-15T10:05:00Z";
@@ -81,7 +82,7 @@ const rehashed = execute(approval);
 assert.equal(rehashed.code, "proposal_hash_mismatch");
 say(`   REFUSED ${rehashed.status} ${rehashed.code}: ${rehashed.message}`);
 
-say("5. The proposal Dana approved runs");
+say("5. The stored proposal is restored, and the one Dana approved runs");
 store.proposal = proposal;
 const applied = execute(approval);
 assert.equal(applied.outcome, "apply");

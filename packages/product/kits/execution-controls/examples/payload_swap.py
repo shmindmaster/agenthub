@@ -97,7 +97,7 @@ rehashed = execute(approval)
 check(rehashed.code == "proposal_hash_mismatch", "rehashed payload was not refused")
 print(f"   REFUSED {rehashed.status} {rehashed.code}: {rehashed.message}")
 
-print("5. The proposal Dana approved runs")
+print("5. The stored proposal is restored, and the one Dana approved runs")
 store["proposal"] = proposal
 applied = execute(approval)
 check(applied.outcome == "apply", "approved proposal did not apply")

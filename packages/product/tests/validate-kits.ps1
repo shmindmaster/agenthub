@@ -101,6 +101,8 @@ try {
         Copy-Item -LiteralPath $kit -Destination $built -Recurse
         Invoke-Checked 'package build' $node @($env:EXECUTION_CONTROLS_TSC, '-p', (Join-Path $built 'ts/tsconfig.build.json'), '--typeRoots', $env:EXECUTION_CONTROLS_TYPE_ROOTS) | Out-Null
         if (-not (Test-Path -LiteralPath (Join-Path $built 'dist/index.js'))) { throw 'package build wrote no dist/index.js.' }
+        # The installed package has no sources, so the demo must run from dist/ alone.
+        Remove-Item -LiteralPath (Join-Path $built 'ts') -Recurse -Force
         Invoke-Checked 'demo against the built package' $node @((Join-Path $built 'examples/payload-swap.mjs')) -Expect 'REFUSED 409 proposal_hash_mismatch' | Out-Null
     } else {
         'SKIP: package build (set EXECUTION_CONTROLS_TSC and EXECUTION_CONTROLS_TYPE_ROOTS to run it).'
