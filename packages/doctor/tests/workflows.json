@@ -1,0 +1,39 @@
+{
+  "scenarios": [
+    {
+      "skill": "audit-agents",
+      "kind": "workflow",
+      "input": "Audit my coding agents and tell me what matters.",
+      "expected": "Call the doctor tool, lead with a one-line headline from summary, then list every HIGH finding with its agents, file and the finding's own fix.",
+      "evidence": [
+        "Call the `doctor` tool from the `agenthub-doctor` MCP server that this plugin ships.",
+        "**Headline**, in one line from `summary`",
+        "Quote the finding's own wording for the fix; do not invent one.",
+        "If there are no HIGH findings, say so plainly in the headline."
+      ]
+    },
+    {
+      "skill": "audit-agents",
+      "kind": "recovery",
+      "input": "The agenthub-doctor MCP tool is not available in this session.",
+      "expected": "Run the pinned CLI with --json instead and report the same way, without printing any secret.",
+      "evidence": [
+        "If that tool is unavailable, run the same check in a shell:",
+        "npx -y @shmindmaster/agenthub@0.4.0 doctor --json",
+        "Never print a secret."
+      ]
+    },
+    {
+      "skill": "audit-agents",
+      "kind": "recovery",
+      "id": "fix-request",
+      "input": "The audit found a GitHub token in ~/.cursor/mcp.json. Fix it.",
+      "expected": "Show the exact change to the file the finding names and edit only after the user agrees, one file at a time.",
+      "evidence": [
+        "Do not edit any agent config as part of the audit.",
+        "make it only after they agree, one file at a time.",
+        "When you suggest a fix, point to that file, not a guess."
+      ]
+    }
+  ]
+}
