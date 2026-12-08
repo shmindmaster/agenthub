@@ -89,6 +89,15 @@ npx @shmindmaster/agenthub doctor --format markdown > doctor-report.md
 }
 ```
 
+In Claude Code, the `ah-doctor` plugin adds that tool and an "audit my agents" skill. The skill leads with the headline and every HIGH finding:
+
+```bash
+claude plugin marketplace add shmindmaster/agenthub
+claude plugin install ah-doctor@agenthub
+```
+
+Cursor and Codex can install the same plugin from this repository's catalogs. Details are in [packages/doctor](packages/doctor/README.md).
+
 ## Use it in CI
 
 Exit codes: `0` report printed, `1` with `--strict` when there is a high-severity finding, `2` usage or runtime error.
