@@ -6,7 +6,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-- Doctor headline summary and launch-readiness cleanup.
+## [0.3.0] - 2026-12-08
+
+### Added
+
+- Doctor opens with a headline: agents, MCP servers, skills and instruction files found, findings by severity, and an estimated always-on context cost in tokens.
+- `--json` output adds `summary.agents`, `summary.instructionFiles` and `summary.alwaysOnContext` (bytes, the bytes-per-token ratio, the token estimate and the method).
+- A demo GIF, demo output from a synthetic home and a script that rebuilds it (`scripts/demo/`).
+- Code of conduct, pull request template, and issue templates for feature requests and new agent hosts.
+
+### Changed
+
+- The README leads with `doctor`; the sync engine is documented in `docs/sync.md`.
+- Doctor ends with one footer line instead of repeating the summary.
+- The npm description matches what the package does.
+
+### Fixed
+
+- Findings use "an" before vowel sounds ("an MCP server").
 
 ## [0.2.0] - 2026-12-08
 
@@ -37,6 +54,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The sync engine and test suite run on macOS and Linux as well as Windows.
 - Published to npm as `@shmindmaster/agenthub`.
 
-[Unreleased]: https://github.com/shmindmaster/agenthub/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/shmindmaster/agenthub/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/shmindmaster/agenthub/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/shmindmaster/agenthub/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/shmindmaster/agenthub/releases/tag/v0.1.0

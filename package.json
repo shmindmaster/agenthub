@@ -1,8 +1,8 @@
 {
   "name": "@shmindmaster/agenthub",
   "mcpName": "io.github.shmindmaster/agenthub",
-  "version": "0.2.0",
-  "description": "See every MCP server, skill and instruction file your coding agents load, and what's broken. Read-only doctor plus a sync engine for Claude Code, Codex, Cursor, Copilot CLI and more.",
+  "version": "0.3.0",
+  "description": "See what your coding agents actually load, and which ones disagree. Read-only audit of MCP servers, skills, instruction files, secrets and context cost for Claude Code, Codex, Cursor, Copilot CLI and more.",
   "license": "Apache-2.0",
   "author": "Sarosh Hussain (https://saroshhussain.com)",
   "homepage": "https://github.com/shmindmaster/agenthub#readme",
