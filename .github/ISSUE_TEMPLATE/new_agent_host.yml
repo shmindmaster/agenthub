@@ -1,0 +1,48 @@
+name: New agent host support
+description: Request support for a new coding agent in doctor.
+labels: [host-request]
+body:
+  - type: markdown
+    attributes:
+      value: Doctor is read-only. Do not include credentials, tokens, real configuration files, customer data, or private paths. Replace every secret in the sample with a placeholder. Report vulnerabilities using SECURITY.md.
+  - type: input
+    id: agent
+    attributes:
+      label: Agent name and version
+      description: Product name and the version you tested.
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      description: Select every system where the agent is installed.
+      multiple: true
+      options:
+        - Windows
+        - macOS
+        - Linux
+    validations:
+      required: true
+  - type: textarea
+    id: paths
+    attributes:
+      label: Configuration file paths
+      description: Where the agent stores its MCP server, skill, and plugin configuration on each operating system. Use placeholders for the home directory.
+    validations:
+      required: true
+  - type: input
+    id: docs
+    attributes:
+      label: Vendor documentation
+      description: Link to the vendor page that documents these paths and file formats.
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: Sample configuration with secrets removed
+      description: A minimal synthetic example. Replace every token, key, header value, and personal path with a placeholder.
+      render: text
+    validations:
+      required: true
