@@ -39,4 +39,6 @@ Copy this list and tick each item.
 Next: `verify`, from a fresh context.
 
 Read when building a UI: [UI standard](../../references/ui-standard.md).
+
+For analysis and charts in a cloud sandbox (optional, needs an E2B account), use [E2B analysis](../../references/e2b-analysis.md).
 Read when applying the detailed patterns, accessibility. [Workflow detail](references/workflow-detail.md)
