@@ -152,7 +152,7 @@ test('--project does not read the real home directory', async () => {
 });
 
 test('action.yml defaults match the package and the documented inputs', () => {
-  const action = readFileSync(join(repoRoot, 'action.yml'), 'utf8');
+  const action = readFileSync(join(repoRoot, 'action.yml'), 'utf8').split(String.fromCharCode(13)).join(''); // Windows checkouts may use CRLF
   const pkg = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8'));
   const input = (name) => new RegExp(`^  ${name}:\\n(?:    .*\\n)*?    default: '?([^'\\n]*)'?\\n`, 'm').exec(action)?.[1];
   assert.equal(input('version'), pkg.version, 'action version default must follow package.json');
