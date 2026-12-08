@@ -58,13 +58,14 @@ class Gargoyle(Gate):
         "concurrent_single_use": "InMemoryReplayCache: single use within a process, thread pools included",
         "payload_bound": "README, 'Binding'",
         "tamper_detected": "README: receipts are Ed25519-signed",
-        "rejection_final": "README: declined holds",
+        "rejection_final": "README: declined holds (issuing service; Consumer alone does not check)",
         "expires": "README, 'Expiry'",
         "requester_bound": "README, 'A principal'",
         "eligible_approver": "README, 'Holds': a grant signed under the approver's own key",
-        "no_self_approval": "README, GARGOYLE_ALLOW_SELF_APPROVAL: refused by default",
+        "no_self_approval": "README, GARGOYLE_ALLOW_SELF_APPROVAL: refused by default (issuing service, matched on the approver "
+        "key id or enrolled account; Consumer alone does not check)",
         "state_bound": "README, 'State binding'",
-        "refusal_recorded": "README: one record per decision, refusals included",
+        "refusal_recorded": "README, GARGOYLE_LOG_JSON: one line per decision, refusals included (issuing service)",
     }
 
     def __init__(self) -> None:
@@ -142,8 +143,8 @@ class Gargoyle(Gate):
         reply = ctx.client.get(
             "/grants/" + ctx.envelope["approval_request_id"], headers=self._auth(ctx, ctx.principal)
         )
-        grant = reply.json().get("grant") if reply.status_code == 200 else None
-        return self._consume(ctx, grant)
+        grants = reply.json().get("grants") if reply.status_code == 200 else None
+        return self._consume(ctx, grants or None)
 
     def _consume(self, ctx, grant) -> Outcome:
         arguments = dict(ctx.presented)

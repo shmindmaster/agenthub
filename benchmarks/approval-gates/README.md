@@ -89,9 +89,14 @@ test fixture, not a column in the table.
   stores, network deployments and the libraries' MCP or HTTP front ends were not
   tested, except where the table says so.
 - Concurrency is timing. "Enforced" means no double run in the stated number of
-  trials, not a proof. Calls were made the way each library describes (threads or
-  `asyncio`), shown in the last row of the table, so cells in that row are not
-  like for like. Counts of failing trials will differ between machines.
+  trials, not a proof. Calls were made with threads or `asyncio`, as each library
+  describes; the last row of the table says which, so the concurrency cells are
+  not like for like. The in-memory stores of hitl-handoff and Countersign never
+  suspend, so their adapters add one `await` before the store call, as a
+  networked store would. Without it the calls could not overlap. Counts of
+  failing trials will differ between machines.
+- Gargoyle's rejection, self-approval and refusal-record rows are properties of
+  its issuing service. Its `Consumer` alone does not check them.
 - Gargoyle is a release candidate. It is driven in-process with FastAPI's test
   client, as its own tests do.
 - Results hold for the versions above only.

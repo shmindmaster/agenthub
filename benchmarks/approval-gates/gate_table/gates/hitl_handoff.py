@@ -20,6 +20,27 @@ class Payment(BaseModel):
     amount: int
 
 
+class YieldingStore(InMemoryApprovalStore):
+    """Gives up the event loop before each store call, as a networked store would.
+
+    The in-memory store never suspends, so without this ``asyncio.gather`` runs
+    the callers one after another and a race could not show. The store's own
+    atomic ``claim`` is unchanged.
+    """
+
+    async def get(self, approval_id):
+        await asyncio.sleep(0)
+        return await super().get(approval_id)
+
+    async def save(self, record):
+        await asyncio.sleep(0)
+        return await super().save(record)
+
+    async def claim(self, approval_id, **kwargs):
+        await asyncio.sleep(0)
+        return await super().claim(approval_id, **kwargs)
+
+
 def requester(user: str = "agent-user", tenant: str = "tenant-a") -> GuardContext:
     return GuardContext(user_id=user, session_id="session-1", tenant_id=tenant)
 
@@ -30,7 +51,7 @@ class HitlHandoff(Gate):
     distribution = "hitl-handoff"
     licence = "MIT"
     source = "https://pypi.org/project/hitl-handoff/"
-    concurrency_model = "asyncio.gather"
+    concurrency_model = "asyncio.gather, store yields before each call"
     claims = {
         "needs_approval": "README, 'Core guarantees' 2",
         "single_use": "README, 'Core guarantees' 8",
@@ -53,7 +74,7 @@ class HitlHandoff(Gate):
             return {"paid": True}
 
         options = {"ttl": SHORT_TTL} if short_ttl else {}
-        ctx.guard = GuardedAction(action, name="pay_invoice", schema=Payment, approval=True, store=InMemoryApprovalStore(), **options)
+        ctx.guard = GuardedAction(action, name="pay_invoice", schema=Payment, approval=True, store=YieldingStore(), **options)
         prepared = ctx.loop.run_until_complete(ctx.guard.prepare(dict(ACTION), context=ctx.context))
         ctx.request = prepared.approval_request
         return ctx

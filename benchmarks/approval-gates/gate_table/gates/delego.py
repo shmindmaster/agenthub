@@ -56,7 +56,13 @@ class Delego(Gate):
         "concurrent_single_use": "README, 'Key properties' 2: exactly once",
         "payload_bound": "README, 'Key properties' 2: bound to one action fingerprint",
         "rejection_final": "CHANGELOG: concurrent decisions converge to one terminal status",
-        "refusal_recorded": "README, 'Key properties' 3: signed receipts, refusals included",
+        "refusal_recorded": "CHANGELOG: every refusal and execution leaves a receipt",
+    }
+
+    limits = {
+        "tamper_detected": "README claims a tamper-evident audit ledger; no claim found for the approval queue. Ledger not tested",
+        "no_self_approval": "README says the proposing agent cannot approve over MCP, which is about the channel, not "
+        "the approver's identity. Not tested",
     }
 
     def setup(self, *, short_ttl: bool = False) -> Context:

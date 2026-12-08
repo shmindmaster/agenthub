@@ -201,6 +201,7 @@ PROPERTIES: tuple[Property, ...] = (
         ("tampered_proposal_is_refused",),
         tamper_detected,
     ),
+    # The kit case approves then rejects; this row is the reverse order.
     Property("rejection_final", "A rejection cannot be turned into an approval", ("reject_after_approve_conflicts",), rejection_final),
     Property("expires", "An approval expires", (), expires),
     Property(

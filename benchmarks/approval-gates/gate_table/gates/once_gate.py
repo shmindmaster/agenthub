@@ -31,6 +31,11 @@ class OnceGate(Gate):
         "refusal_recorded": "README: ledger receipts, refusals recorded too",
     }
 
+    limits = {
+        "no_self_approval": "README says the tool channel cannot approve, and calls the human check a speed bump, "
+        "not an identity check. Not tested",
+    }
+
     def setup(self, *, short_ttl: bool = False) -> Context:
         folder = scratch("oncegate-")
         ctx = Context(db=folder / "claims.db", ledger=folder / "ledger.jsonl", presented=dict(ACTION), short_ttl=short_ttl)

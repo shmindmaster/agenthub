@@ -21,13 +21,25 @@ APPROVER = "approver"
 SECRET = b"synthetic-benchmark-key-not-a-secret-000"
 
 
+class YieldingStore(MemorySpentTokenStore):
+    """Gives up the event loop before marking a token spent, as a networked store
+    would. The in-memory store never suspends, so without this ``asyncio.gather``
+    runs the callers one after another and a race could not show. The store's
+    own atomic mark is unchanged.
+    """
+
+    async def mark_spent(self, jti, expires_at):
+        await asyncio.sleep(0)
+        return await super().mark_spent(jti, expires_at)
+
+
 class CountersignGate(Gate):
     key = "countersign"
     library = "Countersign (agent-tool-confirm)"
     distribution = "agent-tool-confirm"
     licence = "MIT"
     source = "https://github.com/issamYahiaoui/agent-tool-confirm"
-    concurrency_model = "asyncio.gather, in-memory spent-token store"
+    concurrency_model = "asyncio.gather, in-memory store that yields before marking"
     claims = {
         "single_use": "README, 'Replay': the first confirm or reject spends the token",
         "concurrent_single_use": "README: marking a token spent is atomic",
@@ -38,7 +50,8 @@ class CountersignGate(Gate):
         "eligible_approver": "README: a token bound with audience refuses any other approver",
     }
     caller = {
-        "needs_approval": "confirm is the approval; running only after it is the calling code's job",
+        "needs_approval": "core API: confirm is the approval, and running only after it is the calling code's job. "
+        "The MCP wrapper, which runs a tool only inside confirm, was not tested; its README warns the model can call confirm",
     }
     limits = {
         "no_self_approval": "README: it does not authenticate the approver",
@@ -47,7 +60,7 @@ class CountersignGate(Gate):
     def setup(self, *, short_ttl: bool = False) -> Context:
         ctx = Context(clock=time.time(), presented_audience=APPROVER, loop=asyncio.new_event_loop())
         ctx.countersign = Countersign(
-            signer=HmacKey(kid="k1", secret=SECRET), store=MemorySpentTokenStore(), now=lambda: ctx.clock
+            signer=HmacKey(kid="k1", secret=SECRET), store=YieldingStore(), now=lambda: ctx.clock
         )
         ctx.token = ctx.countersign.preview({"name": TOOL, "arguments": dict(ACTION)}, audience=APPROVER).token
         return ctx
