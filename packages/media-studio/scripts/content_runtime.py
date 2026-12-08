@@ -10,6 +10,7 @@ import contextlib
 import ctypes
 import datetime
 import hashlib
+import base64
 import hmac
 import json
 import os
@@ -71,7 +72,7 @@ def default_root() -> pathlib.Path:
 
 
 def canonical_default_root(root: pathlib.Path) -> pathlib.Path:
-    """Follow an OS runtime relocation only to an intact existing ledger.
+    """Follow an OS runtime relocation to an intact or genuinely fresh ledger.
 
     Explicit caller-supplied roots still reject links in secure_directory. A
     relocated default must never silently create a fresh accounting database or
@@ -81,9 +82,10 @@ def canonical_default_root(root: pathlib.Path) -> pathlib.Path:
     if not any(linked_path(path) for path in (root, *root.parents)):
         return root
     target = root.resolve()
-    if (not (target / "ledger.sqlite3").is_file()
-            or not (target / "namespace-salt").is_file()
-            or (target / "namespace-salt").stat().st_size != 32):
+    ledger, salt = target / "ledger.sqlite3", target / "namespace-salt"
+    if linked_path(ledger) or linked_path(salt) or (
+            (ledger.exists() or salt.exists())
+            and (not ledger.is_file() or not salt.is_file() or salt.stat().st_size != 32)):
         raise RuntimeError("Relocated content ledger is incomplete; restore the original "
                            "ledger.sqlite3 and namespace-salt together before paid submissions")
     # Check the resolved target with the normal local-disk and link safeguards.
@@ -285,16 +287,24 @@ def _epoch_ledger(raw, workspace, text, model_id, request):
     project_v4 = project_v2 and policy.get("model_id") == "eleven_v4"
     selected_model = (lane["model"] if lane else "eleven_v4" if project_v4
                       else "eleven_multilingual_v2" if project_v2 else "eleven_flash_v2_5")
-    # Only a v4 manifest may approve less than the limit; every other kind keeps its one fixed grant.
-    project_grant = ceiling if project_v4 else project_limit
+    # The owner grant records the approval ceiling. The adapter's `maximum_credits`
+    # remains an independent operational ceiling and may be lower, but never higher.
+    if project_v4:
+        project_grant = policy.get("owner_authorized_maximum_credits")
+        if type(project_grant) is not int:
+            raise RuntimeError("Project epoch requires exact owner approval and pinned speech request")
+    else:
+        project_grant = project_limit
     project_approval = f"Approve {project_grant:,} existing credits" if project_v2 else "Authorize 12,000 existing credits"
     if project:
         # A separate, explicitly approved project authorization never raises the
         # generic recovery ceiling or rewrites an existing epoch's authority.
-        if (ceiling > project_limit or policy.get("owner_authorized_maximum_credits") != project_grant
-                or (project_v4 and type(policy.get("owner_authorized_maximum_credits")) is not int)
+        if (ceiling > project_limit
+                or (project_v4 and (type(project_grant) is not int or project_grant < ceiling))
+                or (not project_v4 and policy.get("owner_authorized_maximum_credits") != project_grant)
                 or policy.get("owner_authorization") != project_approval
-                or (project_v2 and (ceiling != project_grant or policy.get("model_id") != selected_model))
+                or (project_v2 and (not project_v4 and ceiling != project_grant
+                                    or policy.get("model_id") != selected_model))
                 or not epoch.startswith("elevenlabs-project-")
                 or policy.get("additional_batch_id") is not None
                 or not isinstance(request, dict)
@@ -608,6 +618,21 @@ def secure_directory(root: pathlib.Path):
         root.chmod(0o700)
 
 
+def accepted_output_hashes(row, raw):
+    """Hashes a gate may bind to: the stored bytes and, for a timestamped-speech JSON response, its decoded audio.
+
+    The ledger stores the provider response as received. A timestamped TTS response is JSON carrying the audio
+    in audio_base64, and the delivered file (and the gates that measure it) is that decoded audio.
+    """
+    hashes = {row["sha256"]}
+    if str(row.get("content_type", "")).startswith("application/json"):
+        try:
+            audio = base64.b64decode(json.loads(raw)["audio_base64"], validate=True)
+        except (KeyError, TypeError, ValueError):
+            audio = b""
+        if audio:
+            hashes.add(hashlib.sha256(audio).hexdigest())
+    return hashes
 class Ledger:
     @contextlib.contextmanager
     def session(self):
@@ -628,6 +653,10 @@ class Ledger:
         self.assets.mkdir(exist_ok=True, mode=0o700)
         if linked_path(self.db) or linked_path(self.assets):
             raise RuntimeError("Linked ledger or asset directory refused")
+        # A nonempty ledger (or its un-checkpointed WAL) is existing accounting:
+        # its original namespace salt is required, never replaced.
+        ledger_existed = (self.db.is_file() and self.db.stat().st_size > 0) or \
+            (self.db.parent / f"{self.db.name}-wal").is_file()
         with self.connect() as con:
             con.execute("PRAGMA journal_mode=WAL")
             con.executescript("""
@@ -640,6 +669,11 @@ class Ledger:
                     receipt TEXT, gates TEXT NOT NULL, acceptance TEXT,
                     PRIMARY KEY(namespace,key), FOREIGN KEY(bucket) REFERENCES budgets(bucket));
             """)
+        # A fresh runtime is complete before configure/status can use it. Exclusive
+        # creation keeps concurrent initializers on the first salt, never a replacement.
+        # An existing ledger keeps its original salt: a missing one fails closed
+        # rather than silently renaming every recorded request namespace.
+        self._namespace_salt(create=not ledger_existed)
 
     @contextlib.contextmanager
     def connect(self, write=False):
@@ -660,22 +694,34 @@ class Ledger:
         finally:
             con.close()
 
-    def namespace(self, credential: str, workspace: str) -> str:
-        if not credential or not workspace:
-            raise RuntimeError("Explicit credential and authorized cache workspace required")
+    def _namespace_salt(self, create=False):
         # Hash with a local random salt. Never store keys, raw prompts or account responses.
         salt_path = self.root / "namespace-salt"
-        try:
-            with salt_path.open("xb") as handle:
-                handle.write(os.urandom(32))
-                handle.flush()
-                os.fsync(handle.fileno())
-        except FileExistsError:
-            pass
+        if linked_path(salt_path):
+            raise RuntimeError("Linked namespace salt refused")
+        if create:
+            try:
+                with salt_path.open("xb") as handle:
+                    handle.write(os.urandom(32))
+                    handle.flush()
+                    os.fsync(handle.fileno())
+            except FileExistsError:
+                pass
+        elif not salt_path.is_file():
+            raise RuntimeError("Existing content ledger missing its namespace salt; restore the "
+                               "original namespace-salt before paid submissions")
+        if linked_path(salt_path):
+            raise RuntimeError("Linked namespace salt refused")
         salt = salt_path.read_bytes()
         if len(salt) != 32:
             raise RuntimeError("Namespace initialization incomplete; retry without provider submission")
-        return hmac.new(salt, (credential + "\0" + workspace).encode(), hashlib.sha256).hexdigest()
+        return salt
+
+    def namespace(self, credential: str, workspace: str) -> str:
+        if not credential or not workspace:
+            raise RuntimeError("Explicit credential and authorized cache workspace required")
+        return hmac.new(self._namespace_salt(), (credential + "\0" + workspace).encode(),
+                        hashlib.sha256).hexdigest()
 
     @staticmethod
     def committed(con, bucket):
@@ -922,11 +968,12 @@ class Ledger:
             row = con.execute("SELECT * FROM requests WHERE namespace=? AND key=?", (namespace, key)).fetchone()
             if not row or row["state"] not in ("pending", "accepted"):
                 raise RuntimeError("Only generated pending content can pass acceptance gates")
+            bound = accepted_output_hashes(dict(row), self.read_asset(dict(row)))
             for name in json.loads(row["gates"]):
                 if name in ADVISORY_GATES:
                     continue
                 gate = gates.get(name, {})
-                if gate.get("pass") is not True or gate.get("output_sha256") != row["sha256"] or not re.fullmatch("[0-9a-f]{64}", str(gate.get("evidence_sha256", ""))):
+                if gate.get("pass") is not True or gate.get("output_sha256") not in bound or not re.fullmatch("[0-9a-f]{64}", str(gate.get("evidence_sha256", ""))):
                     raise RuntimeError("Missing passing, hash-bound acceptance gate: " + name)
             self.read_asset(dict(row))
             con.execute("UPDATE requests SET state='accepted',acceptance=? WHERE namespace=? AND key=?",

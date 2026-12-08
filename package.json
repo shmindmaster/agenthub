@@ -44,7 +44,7 @@
     "init": "node ./scripts/agenthub-cli.mjs init",
     "validate": "node ./scripts/agenthub-cli.mjs validate",
     "sync": "node ./scripts/agenthub-cli.mjs sync",
-    "test": "node --test \"test/doctor/*.test.mjs\"",
+    "test": "node --test test/doctor",
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {

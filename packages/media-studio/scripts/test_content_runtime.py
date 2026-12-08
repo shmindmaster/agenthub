@@ -130,20 +130,95 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(salt.read_bytes(), b"s" * 32)
         self.assertEqual(Ledger(self.root).status()["budgets"][0]["committed"], 4)
 
-    def test_default_relocation_refuses_missing_or_partial_accounting(self):
+    def test_default_relocation_initializes_genuinely_fresh_accounting(self):
+        target = self.root / "fresh-relocated"
+        local = self.root / "local"
+        alias = local / "AgentHub/runtime/content-controls"
+        self.assertFalse(target.exists())
+        with patch.dict(os.environ, {"LOCALAPPDATA": str(local)}), \
+                patch("content_runtime.running_on_windows", return_value=True), \
+                patch("content_runtime.linked_path", side_effect=lambda path: path == alias), \
+                patch.object(pathlib.Path, "resolve", return_value=target):
+            ledger = Ledger()
+        self.assertEqual(ledger.root, target)
+        ledger.configure("fixture/credits", 10)
+        salt_path = target / "namespace-salt"
+        original_salt = salt_path.read_bytes()
+        self.assertTrue((target / "ledger.sqlite3").is_file())
+        self.assertEqual(len(original_salt), 32)
+        namespace = ledger.namespace("synthetic-credential", "fixture")
+        self.assertEqual(Ledger(target).namespace("synthetic-credential", "fixture"), namespace)
+        self.assertEqual(salt_path.read_bytes(), original_salt)
+
+    def test_default_relocation_refuses_partial_or_corrupt_accounting(self):
+        only_ledger = Ledger(self.root / "only-ledger")
+        (only_ledger.root / "namespace-salt").unlink()
+        only_salt = self.root / "only-salt"
+        only_salt.mkdir()
+        (only_salt / "namespace-salt").write_bytes(b"s" * 32)
+        bad_salt = Ledger(self.root / "bad-salt")
+        (bad_salt.root / "namespace-salt").write_bytes(b"partial")
+        linked_salt = Ledger(self.root / "linked-salt")
+        linked_salt_path = linked_salt.root / "namespace-salt"
+        linked_salt_path.write_bytes(b"l" * 32)
+
         alias = self.root.parent / (self.root.name + "-alias")
-        absent = self.root / "absent-ledger"
-        for target in (absent, self.root):
-            with patch("content_runtime.linked_path", side_effect=lambda path: path == alias), \
+        for target in (only_ledger.root, only_salt, bad_salt.root):
+            with self.subTest(target=target.name), \
+                    patch("content_runtime.linked_path", side_effect=lambda path: path == alias), \
                     patch.object(pathlib.Path, "resolve", return_value=target):
                 with self.assertRaisesRegex(RuntimeError, "restore the original"):
                     canonical_default_root(alias)
-        self.assertFalse(absent.exists())
-        (self.root / "namespace-salt").write_bytes(b"partial")
-        with patch("content_runtime.linked_path", side_effect=lambda path: path == alias), \
-                patch.object(pathlib.Path, "resolve", return_value=self.root):
+        self.assertFalse((only_ledger.root / "namespace-salt").exists())
+        self.assertFalse((only_salt / "ledger.sqlite3").exists())
+        self.assertEqual((bad_salt.root / "namespace-salt").read_bytes(), b"partial")
+
+        # Simulate a link to a readable, valid-length target without requiring
+        # platform-specific symlink privileges. Neither route may read that target.
+        with patch("content_runtime.linked_path", side_effect=lambda path: path in (alias, linked_salt_path)), \
+                patch.object(pathlib.Path, "resolve", return_value=linked_salt.root):
             with self.assertRaisesRegex(RuntimeError, "restore the original"):
                 canonical_default_root(alias)
+        with patch("content_runtime.linked_path", side_effect=lambda path: path == linked_salt_path), \
+                patch.object(pathlib.Path, "read_bytes", side_effect=AssertionError("linked salt was read")):
+            with self.assertRaisesRegex(RuntimeError, "Linked namespace salt"):
+                Ledger(linked_salt.root)
+        self.assertEqual(linked_salt_path.read_bytes(), b"l" * 32)
+
+    def test_reopen_nonempty_ledger_without_salt_fails_closed(self):
+        target = self.root / "saltless-reopen"
+        ledger = Ledger(target)
+        ledger.configure("fixture/credits", 10)
+        ledger.claim("account-a", "same", "fixture/credits", 4, 1)
+        salt_path = target / "namespace-salt"
+        original_salt = salt_path.read_bytes()
+        ledger_bytes = (target / "ledger.sqlite3").read_bytes()
+        salt_path.unlink()
+        self.assertFalse(salt_path.exists())
+        with self.assertRaisesRegex(RuntimeError, "missing its namespace salt"):
+            Ledger(target)
+        self.assertFalse(salt_path.exists())
+        self.assertEqual((target / "ledger.sqlite3").read_bytes(), ledger_bytes)
+        # The namespace accessor stays read-only too: no salt, no silent re-key.
+        reopened = object.__new__(Ledger)
+        reopened.root = target
+        with self.assertRaisesRegex(RuntimeError, "missing its namespace salt"):
+            reopened.namespace("synthetic-credential", "fixture")
+        self.assertFalse(salt_path.exists())
+        # Restoring the original salt reopens the same accounting and namespace.
+        salt_path.write_bytes(original_salt)
+        restored = Ledger(target)
+        self.assertEqual(restored.namespace("synthetic-credential", "fixture"),
+                         ledger.namespace("synthetic-credential", "fixture"))
+
+    def test_empty_ledger_without_salt_still_initializes_fresh(self):
+        target = self.root / "empty-ledger"
+        target.mkdir()
+        (target / "ledger.sqlite3").write_bytes(b"")
+        ledger = Ledger(target)
+        self.assertEqual(len((target / "namespace-salt").read_bytes()), 32)
+        ledger.configure("fixture/credits", 10)
+        self.assertEqual(Ledger(target).status()["budgets"][0]["ceiling"], 10)
 
     def test_recovery_epoch_preserves_cap_and_fences_other_text(self):
         text = "New synthetic sentence."
@@ -512,7 +587,8 @@ class LedgerTests(unittest.TestCase):
 
     def v4_ceiling(self, ceiling, approval, fixture=None, **changes):
         text, request, _, _, policy, manifest = (fixture or self.project_v4_fixture)()
-        policy.update({'maximum_credits': ceiling, 'owner_authorized_maximum_credits': ceiling,
+        owner_ceiling = changes.pop('owner_authorized_maximum_credits', ceiling)
+        policy.update({'maximum_credits': ceiling, 'owner_authorized_maximum_credits': owner_ceiling,
                        'owner_authorization': approval, **changes})
         manifest.write_text(json.dumps(policy))
         return text, request, manifest
@@ -546,6 +622,24 @@ class LedgerTests(unittest.TestCase):
                     text, request, manifest = self.v4_ceiling(ceiling, approval, **changes)
                     with self.assertRaisesRegex((RuntimeError, ValueError), 'exact owner approval|Cost/ceiling must be'):
                         recovery_epoch_ledger(manifest, 'fixture', text, 'eleven_v4', request=request)
+            secure.assert_not_called()
+
+    def test_project_v4_operational_ceiling_can_be_lower_than_owner_approval(self):
+        with self.project_v2_environment():
+            text, request, manifest = self.v4_ceiling(
+                4200, 'Approve 4,452 existing credits', owner_authorized_maximum_credits=4452)
+            ledger = recovery_epoch_ledger(manifest, 'fixture', text, 'eleven_v4', request=request)
+            self.assertEqual(ledger.status()['budgets'][0]['ceiling'], 4200)
+            ledger.claim('one', 'one', 'elevenlabs/credits', 4200)
+            with self.assertRaisesRegex(RuntimeError, 'ceiling'):
+                ledger.claim('two', 'two', 'elevenlabs/credits', 1)
+
+    def test_project_v4_operational_ceiling_never_exceeds_approval(self):
+        text, request, manifest = self.v4_ceiling(
+            4200, 'Approve 4,199 existing credits', owner_authorized_maximum_credits=4199)
+        with patch('content_runtime.secure_directory') as secure:
+            with self.assertRaisesRegex(RuntimeError, 'exact owner approval'):
+                recovery_epoch_ledger(manifest, 'fixture', text, 'eleven_v4', request=request)
             secure.assert_not_called()
 
     def test_only_v4_gets_a_smaller_ceiling(self):
@@ -796,6 +890,19 @@ class LedgerTests(unittest.TestCase):
     def gate_set(self, sha, names):
         return {name: {"pass": True, "output_sha256": sha, "evidence_sha256": "a" * 64} for name in names}
 
+    def test_timestamped_json_accepts_gates_bound_to_the_decoded_audio(self):
+        import base64
+        audio = b"decoded mp3 bytes"
+        body = json.dumps({"audio_base64": base64.b64encode(audio).decode(), "alignment": {}}).encode()
+        claim = self.claim()
+        self.ledger.submitted(claim)
+        result = self.ledger.complete(claim, body, "application/json", "receipt-1")
+        real = ("content", "pronunciation", "listening", "artifact")
+        audio_sha = hashlib.sha256(audio).hexdigest()
+        self.assertNotEqual(audio_sha, result["sha256"])
+        self.assertEqual(self.ledger.accept("account-a", "same", self.gate_set(audio_sha, real))["state"], "accepted")
+        with self.assertRaisesRegex(RuntimeError, "gate"):
+            self.ledger.accept("account-a", "same", self.gate_set("0" * 64, real))
     def test_speaker_identity_is_advisory_and_never_blocks_acceptance(self):
         # Owner direction 2026-10-27: "identity is advisory only; never fail, block or re-voice on speaker similarity".
         claim = self.claim()

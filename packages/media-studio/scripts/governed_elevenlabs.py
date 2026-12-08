@@ -34,6 +34,7 @@ def lane_spec(operation):
 def speech_request(args, voice_id, model_id, output_format, payload):
     return {"provider": "elevenlabs/rest/v1", "voice_id": voice_id, "model_id": model_id,
             "output_format": output_format, "revision": args.cache_revision, "payload": payload,
+            "with_timestamps": bool(getattr(args, "with_timestamps", False)),
             "quality_policy": "owner-voice-five-gates-v1"}
 
 
@@ -191,8 +192,9 @@ def generate(cli, args, authorized, voice_id, model_id, output_format, payload):
 
     def submit(received):
         query = urllib.parse.urlencode({"output_format": output_format})
+        timestamp_path = "/with-timestamps" if getattr(args, "with_timestamps", False) else ""
         return cli._request_full(
-            f"/text-to-speech/{urllib.parse.quote(voice_id, safe='')}?{query}",
+            f"/text-to-speech/{urllib.parse.quote(voice_id, safe='')}{timestamp_path}?{query}",
             method="POST", body=json.dumps(payload).encode("utf-8"),
             content_type="application/json", timeout=300, on_headers=received,
             governed_submission=True)
@@ -255,8 +257,12 @@ def _run(ledger, cli, args, model_id, output_format, request, text, preflight, s
             try:
                 _, ctype, raw, headers = submit(received)
                 received(headers)
-                if not raw or not (ctype.startswith("audio/") or ctype == "application/octet-stream"):
+                valid_type = ctype.startswith("audio/") or ctype == "application/octet-stream"
+                valid_timestamp_json = getattr(args, "with_timestamps", False) and ctype == "application/json"
+                if not raw or not (valid_type or valid_timestamp_json):
                     raise RuntimeError("Provider returned no audio")
+                if valid_timestamp_json:
+                    cli.decode_timestamped_response(raw, text)
                 delivered[:] = [raw]
                 row = ledger.complete(row, raw, ctype, bound[0] if bound else None)
             except BaseException as exc:

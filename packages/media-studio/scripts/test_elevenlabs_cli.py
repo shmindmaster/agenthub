@@ -1,5 +1,6 @@
 """Synthetic, offline checks for the owner-authorized speech adapter. No request ever leaves this process."""
 import contextlib
+import base64
 import email.message
 import hashlib
 import io
@@ -104,16 +105,18 @@ class OfflineCase(unittest.TestCase):
         return self.invoke("tts", "--voice-id", voice, "--model-id", model, "--text", text, "--output", str(target),
                            "--cache-workspace", workspace, "--cache-revision", REVISION, *settings, *extra)
 
-    def quote(self, voice=VOICE, model="eleven_v4", workspace=WORKSPACE, text=TEXT, settings=V4_SETTINGS):
+    def quote(self, voice=VOICE, model="eleven_v4", workspace=WORKSPACE, text=TEXT, settings=V4_SETTINGS,
+              with_timestamps=False):
+        timestamp_flag = ("--with-timestamps",) if with_timestamps else ()
         code = self.invoke("quote", "--voice-id", voice, "--model-id", model, "--text", text,
-                           "--cache-workspace", workspace, "--cache-revision", REVISION, *settings)
+                           "--cache-workspace", workspace, "--cache-revision", REVISION, *settings, *timestamp_flag)
         self.assertEqual(code, 0, self.err)
         return json.loads(self.out)
 
     def authorize(self, texts=(TEXT,), voice=VOICE, workspace=WORKSPACE, model="eleven_v4", settings=V4_SETTINGS,
-                  name="authorization.json", **changes):
+                  name="authorization.json", with_timestamps=False, **changes):
         """An owner manifest built from offline `quote` output, as the owner would."""
-        quotes = [self.quote(voice, model, workspace, text, settings) for text in texts]
+        quotes = [self.quote(voice, model, workspace, text, settings, with_timestamps) for text in texts]
         digests = [q["text_sha256"] for q in quotes]
         proof = {"kind": "elevenlabs-new-input-inventory", "enumerated_scopes": ["Synthetic fixture inventory"],
                  "new_text_sha256": digests, "historical_text_sha256": [], "ambiguous_text_sha256": []}
@@ -308,7 +311,8 @@ class ModelSettings(OfflineCase):
         payload = {"text": TEXT, "model_id": "eleven_v4", "voice_settings": {"stability": 0.5, "similarity_boost": 0.75},
                    "apply_text_normalization": "auto"}
         request = {"provider": "elevenlabs/rest/v1", "voice_id": VOICE, "model_id": "eleven_v4", "output_format": FORMAT,
-                   "revision": REVISION, "payload": payload, "quality_policy": "owner-voice-five-gates-v1"}
+                   "revision": REVISION, "payload": payload, "with_timestamps": False,
+                   "quality_policy": "owner-voice-five-gates-v1"}
         self.assertEqual(result["request_sha256"], content_runtime.request_key(request))
         self.assertEqual(result["text_sha256"], hashlib.sha256(TEXT.encode()).hexdigest())
         self.assertEqual(result["pronunciation_locators_sha256"], content_runtime.request_key([]))
@@ -640,6 +644,31 @@ class PaidSpeech(PaidFixture):
         self.assertEqual(sent, {"text": TEXT, "model_id": "eleven_v4", "apply_text_normalization": "auto",
                                 "voice_settings": {"stability": 0.5, "similarity_boost": 0.75}})
 
+    def test_timestamped_tts_uses_the_governed_endpoint_and_preserves_character_alignment(self):
+        self.manifest = self.authorize(with_timestamps=True)
+        target = self.root / "timed.mp3"
+        raw_audio = b"timestamped fixture audio"
+        chars = list(TEXT)
+        starts = [i * 0.1 for i in range(len(chars))]
+        ends = [start + 0.05 for start in starts]
+        provider_json = json.dumps({"audio_base64": base64.b64encode(raw_audio).decode(),
+                                    "alignment": {"characters": chars,
+                                                  "character_start_times_seconds": starts,
+                                                  "character_end_times_seconds": ends}}).encode()
+        response = (200, "application/json", provider_json, {"request-id": "fixture-timed-request"})
+        with patch.object(cli, "_request_full", return_value=response) as post:
+            self.assertEqual(self.tts(target, "--authorization-manifest", str(self.manifest),
+                                      "--max-credits", "100", "--with-timestamps"), 0, self.err)
+        self.assertEqual(post.call_args.args[0], f"/text-to-speech/{VOICE}/with-timestamps?output_format={FORMAT}")
+        self.assertEqual(target.read_bytes(), raw_audio)
+        sidecar = target.with_suffix(".mp3.alignment.json")
+        alignment = json.loads(sidecar.read_text())
+        self.assertEqual(alignment["schema"], "media-studio/elevenlabs-timestamped-tts/1")
+        self.assertEqual(alignment["alignment"]["characters"], chars)
+        receipt = json.loads(target.with_suffix(".mp3.provenance.json").read_text())
+        self.assertEqual(receipt["alignment"]["method"], "elevenlabs-timestamped-tts")
+        self.assertEqual(receipt["request_id"], "fixture-timed-request")
+
     def test_the_v2_model_still_runs_with_its_own_settings(self):
         self.manifest = self.authorize(model="eleven_multilingual_v2", settings=V2_SETTINGS)
         with self.paid() as post:
@@ -826,5 +855,13 @@ class PaidSpeech(PaidFixture):
         post.assert_not_called()
 
 
+class TimestampFlagOnOtherLanes(unittest.TestCase):
+    """dialogue, sfx and music parsers define no --with-timestamps; the shared runner must not require it."""
+    def test_speech_request_without_the_flag(self):
+        request = governed.speech_request(SimpleNamespace(cache_revision=1), "v", "m", "mp3_44100_128", {})
+        self.assertFalse(request["with_timestamps"])
+    def test_runner_reads_the_flag_defensively(self):
+        source = pathlib.Path(governed.__file__).read_text(encoding="utf-8")
+        self.assertNotIn("args.with_timestamps", source)
 if __name__ == "__main__":
     unittest.main()
