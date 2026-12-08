@@ -696,7 +696,11 @@
       },
       "hosts": [],
       "experimentalFlagsEnabled": [],
-      "notes": "Registered 2026-12-08 (CORE-279). Shipped only by packages/doctor for outside users of the agenthub catalogs. hosts is empty and scope is on-demand-desktop, so sync writes it to no fleet host. Pinned to the published CLI version; move the pin with the package's .mcp.json, mcp.json and audit-agents skill together."
+      "notes": "Registered 2026-12-08 (CORE-279). Shipped only by packages/doctor for outside users of the agenthub catalogs. hosts is empty and scope is on-demand-desktop, so sync writes it to no fleet host. Pinned to the published CLI version; move the pin with the package's .mcp.json, mcp.json and audit-agents skill together.",
+      "localProcessPolicy": {
+        "instancing": "one-process-per-plugin-connection",
+        "note": "Each host connection runs one short-lived Node process through npx. It reads files on demand and holds no state between calls."
+      }
     }
   ]
 }

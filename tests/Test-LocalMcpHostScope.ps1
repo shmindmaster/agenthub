@@ -53,9 +53,10 @@ Report 'the inventory names at least one installed host' ($installed.Count -gt 0
 $installedSet = @{}
 foreach ($h in $installed) { if ($h) { $installedSet[[string]$h] = $true } }
 
-# No on-demand-local server is intentionally unscoped today (arxiv-research was
-# retired 2026-11-03). Add an id here only to declare it unscoped on purpose.
-$intentionallyUnscoped = @()
+# agenthub-doctor is unscoped on purpose (2026-12-08, CORE-279): only the ah-doctor
+# plugin ships it, for outside users of the public catalogs, and no fleet host
+# receives it from the registry. Add an id here only to declare it unscoped on purpose.
+$intentionallyUnscoped = @('agenthub-doctor')
 $localServers = @($mcp.mcpServers | Where-Object { $_.activationMode -eq 'on-demand-local' })
 Report 'the registry declares at least one on-demand-local server' ($localServers.Count -gt 0) `
     'No server matched activationMode on-demand-local. If that field was renamed, every scope check below silently disappears.'
