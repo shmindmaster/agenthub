@@ -15,6 +15,13 @@ litellm_settings:
 router_settings:
   allowed_fails: 1
   cooldown_time: 10
+  # Hard daily cap on every bedrock-provider row (Claude 4.x and the other Bedrock models); over it, the
+  # router refuses them ("No deployments available - crossed budget"), fallbacks into them included.
+  # In-memory (no Redis): a container restart starts the day's count again. Sized in the private policy.
+  provider_budget_config:
+    bedrock:
+      budget_limit: 3.0
+      time_period: 1d
   # Azure-hosted coding aliases retry on a non-Azure group after ANY error: 400, 401, 429 / peak-load, 5xx,
   # timeout, and over-window prompts too (tested on LiteLLM 1.110.3; general fallbacks do not filter by error
   # type, and context_window_fallbacks does not stop that). llm-* has no fallback.
