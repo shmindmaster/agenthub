@@ -42,10 +42,20 @@ try {
     $clineConfig = Join-Path $clineDir 'cline_mcp_settings.json'
     $clineOriginal = '{"mcpServers":{"enabled":{"disabled":false},"deferred":{"disabled":true},"default":{}}}'
     [IO.File]::WriteAllText($clineConfig, $clineOriginal)
+    New-Item -ItemType Directory -Path (Join-Path $fixture '.claude'), (Join-Path $fixture '.codex') -Force | Out-Null
+    $claudeConfig = Join-Path $fixture '.claude/settings.json'
+    [IO.File]::WriteAllText($claudeConfig, '{"model":"owner-model","modelSettings":{"claude-opus-5-5":{"autoCompactWindow":"400k"}}}')
+    $codexConfig = Join-Path $fixture '.codex/config.toml'
+    [IO.File]::WriteAllText($codexConfig, "model = `"owner-model`"`nmodel_provider = `"owner-provider`"`nmodel_auto_compact_token_limit = 180000`ntool_output_token_limit = 4000`n")
     $realRegistryScript = Join-Path $repoRoot 'scripts/Set-ContextLimits.py'
     $realRegistryApply = @(& python $realRegistryScript --home $fixture --registry $registryPath --apply 2>&1 | ForEach-Object { "$_" })
     Assert-True ($LASTEXITCODE -eq 0) "real registry fixture apply failed: $($realRegistryApply -join ' ')"
     Assert-True ([IO.File]::ReadAllText($clineConfig) -ceq $clineOriginal) 'context apply changed Cline per-server activation state'
+    $claudeAfter = [IO.File]::ReadAllText($claudeConfig) | ConvertFrom-Json
+    Assert-True ($claudeAfter.model -eq 'owner-model' -and
+        $claudeAfter.modelSettings.'claude-opus-5-5'.autoCompactWindow -eq '400k') 'context apply changed Claude model or compaction threshold'
+    Assert-True ([IO.File]::ReadAllText($codexConfig) -match 'model_auto_compact_token_limit = 180000' -and
+        [IO.File]::ReadAllText($codexConfig) -match 'model_provider = "owner-provider"') 'context apply changed Codex provider or compaction threshold'
 
     $secret = 'fixture-secret-value-do-not-print'
     New-Item -ItemType Directory -Path (Join-Path $fixture 'a') | Out-Null

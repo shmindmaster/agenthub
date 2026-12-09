@@ -32,6 +32,35 @@ step: it does not deploy instructions, so a policy change reaches no host
 through it (2026-12-02). Deployments write only to documented host user-level
 config locations; they never carry credentials.
 
+### Startup context
+
+Instruction sync uses `global-agent-policy.startup.md` beside the resolved
+canonical policy when present. The compact startup policy is limited to 8,000
+UTF-8 bytes after substitution; `{{policyPath}}` becomes the absolute path to
+the unchanged `global-agent-policy.md`. Load only task-relevant detailed
+sections, not the whole document at session start. Overlay resolution still
+owns both files: a private deployment never imports the public bootstrap.
+Older deployments without a startup file retain their existing full-policy
+render. `PAYLOAD` reports the loaded bytes and approximate tokens (bytes / 4),
+not the model's context-window capacity or a measured whole-session token count.
+
+Apply and then audit host-native context settings separately:
+
+```powershell
+python .\scripts\Set-ContextLimits.py --apply
+python .\scripts\Set-ContextLimits.py
+```
+
+These operations preserve compaction thresholds, model/provider selections, credentials, and MCP
+activation. Existing conversations retain their loaded context; verify the
+effect in a new session. A compaction threshold is not a startup payload.
+
+For an explicitly requested context-only repair of an alternate or retired
+profile, `Sync-Instructions.ps1 -ExistingManagedInstructionFiles <paths>`
+accepts only existing managed files under the target user profile. It preserves
+native front matter and does not install, enable, or recreate the host. Ordinary
+sync still skips retired/inventory-only hosts and refuses owner-authored files.
+
 A Cursor marketplace is pinned to the commit it resolved when added, and
 `cursor-agent plugin marketplace update` only re-indexes that pin. The sync
 reports a pin behind the remote HEAD as `drift` and `-Apply` re-registers the

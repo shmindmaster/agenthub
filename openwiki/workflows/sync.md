@@ -24,4 +24,11 @@ Run `sync` for a read-only drift audit. `sync --apply` validates first and stops
 
 Host instruction files without AgentHub's managed marker are reported as unmanaged and left alone. Registry MCP entries reference environment variables or OAuth rather than recording secret values. An alternate `-UserProfile` allows rehearsal against a separate home directory.
 
+Instruction sync prefers the compact `global-agent-policy.startup.md` beside
+the resolved public or overlay canonical policy. It substitutes an absolute
+detail-policy path and rejects startup payloads over 8,000 UTF-8 bytes. Detailed
+policy remains mandatory but is read by task, not all at startup. Explicit
+context-only migrations accept existing managed instruction files without
+enabling retired hosts. See the [sync runbook](../../docs/runbooks/sync-and-validate.md).
+
 See [Doctor](../architecture/doctor.md) for inventory and [quickstart](../quickstart.md) for entry points.
