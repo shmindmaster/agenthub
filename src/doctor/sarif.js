@@ -3,8 +3,8 @@
 // consumers. One rule per finding code; severity high/warn/info maps to
 // error/warning/note. Locations are repository-relative; a path outside the
 // scanned root is shown relative to ~ and never as an absolute path, so a
-// username or machine layout cannot leak. Secret values are never in the
-// report to begin with.
+// username or machine layout cannot leak. Recognised secret values are
+// redacted before they reach the report.
 
 export const SARIF_SCHEMA = 'https://json.schemastore.org/sarif-2.1.0.json';
 /** Used when a finding has no config file (for example a cross-agent drift note). */

@@ -1,28 +1,36 @@
 // @ts-check
 // Reads each host's MCP server map into one shape and flags risky entries.
-// Nothing here starts a server or contacts the network.
+// Nothing here starts a server or contacts the network. Every string that
+// comes from a config passes through ./scrub.js before it is stored, so a
+// McpServer never holds a secret value.
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { delimiter, isAbsolute, join } from 'node:path';
 import { parseJsonc, parseToml } from './parsers.js';
+import {
+  checkUrl, isReference, isSensitiveName, literalSecretKind, MAX_SCAN, REDACTED,
+  scrubArgs, scrubCommand, scrubNamed, tokenKind, urlCredential,
+} from './scrub.js';
+
+export { isReference, isSensitiveName, tokenKind, urlCredential };
 
 /**
  * @typedef {object} McpServer
  * @property {string} name
  * @property {'stdio' | 'http' | 'sse' | 'unknown'} transport
- * @property {string | null} command
- * @property {string[]} args
+ * @property {string | null} command   Scrubbed: credentials in a command line are masked.
+ * @property {string[]} args           Scrubbed: credentials are masked.
  * @property {string | null} url       Redacted when it carries a credential.
  * @property {Record<string, string>} env      Values redacted unless they are references.
  * @property {Record<string, string>} headers  Values redacted unless they are references.
  * @property {boolean} enabled
  * @property {boolean} authConfigured  Headers, bearer env var or OAuth settings are present.
- * @property {string} fingerprint      Stable summary used to compare hosts.
+ * @property {string} fingerprint      Stable summary of the scrubbed definition, used to compare hosts. Not printed in findings.
  * @property {SecretHit[]} secrets
  * @property {string} [source]         Config file the entry was read from.
  */
 
-/** @typedef {{ where: string, kind: string }} SecretHit */
+/** @typedef {import('./scrub.js').SecretHit} SecretHit */
 
 /**
  * @typedef {object} McpReadResult
@@ -52,7 +60,7 @@ export function readMcpSource(source) {
   try {
     doc = source.format === 'toml' ? parseToml(text) : text.trim() === '' ? {} : parseJsonc(text);
   } catch (error) {
-    result.error = `could not parse ${source.format.toUpperCase()}: ${error instanceof Error ? error.message : String(error)}`;
+    result.error = parseFailure(source, error);
     return result;
   }
   const map = objectOrEmpty(doc)[source.key] ??
@@ -77,6 +85,18 @@ export function readMcpSource(source) {
   }
   result.servers.sort((a, b) => a.name.localeCompare(b.name));
   return result;
+}
+
+/**
+ * Parser errors can quote the config text around the mistake (V8 does), and
+ * that text may be a secret. The report gets the file and the position only.
+ * @param {import('./hosts.js').McpSource} source
+ * @param {unknown} error
+ */
+function parseFailure(source, error) {
+  const { line, column } = /** @type {{ line?: unknown, column?: unknown }} */ (error ?? {});
+  const where = typeof line === 'number' ? ` at line ${line}:${typeof column === 'number' ? column : 1}` : '';
+  return `could not parse ${source.format.toUpperCase()} in ${source.path}${where}`;
 }
 
 const zcodeCommonFields = ['type', 'enabled', 'alwaysLoad', 'isolation', 'protocolVersion', 'timeoutMs'];
@@ -124,6 +144,7 @@ export function normalizeServer(name, raw, dialect) {
   // Cline's CLI nests connection fields. Activation and OAuth stay on the server entry.
   const nativeTransport = objectOrEmpty(raw.transport);
   const connection = dialect === 'cline' && typeof nativeTransport.type === 'string' ? nativeTransport : raw;
+  /** @type {string | null} */
   let command = null;
   /** @type {string[]} */
   let args = [];
@@ -165,7 +186,7 @@ export function normalizeServer(name, raw, dialect) {
   let transport = 'unknown';
   if (command) transport = 'stdio';
   else if (url) {
-    const isSse = type === 'sse' || (dialect === 'cline' ? type === '' : /\/sse\/?$/.test(url));
+    const isSse = type === 'sse' || (dialect === 'cline' ? type === '' : /\/sse\/?$/.test(url.slice(0, MAX_SCAN)));
     transport = isSse ? 'sse' : 'http';
   }
   if (type === 'stdio' || type === 'local') transport = command ? 'stdio' : transport;
@@ -175,30 +196,29 @@ export function normalizeServer(name, raw, dialect) {
   if (Object.keys(headersRaw).some((k) => /^(authorization|x-api-key|api-key|x-auth-token|cookie)$/i.test(k))) {
     authConfigured = true;
   }
-  args = args.map((arg, index) => {
-    const kind = tokenKind(arg);
-    if (kind) {
-      secrets.push({ where: `args[${index}]`, kind });
-      return '[redacted]';
-    }
-    const credential = urlCredential(arg);
-    if (credential) {
-      secrets.push({ where: `args[${index}]`, kind: credential.kind });
-      return credential.masked;
-    }
-    return arg;
-  });
+  if (command) {
+    const scrubbed = scrubCommand(command);
+    command = scrubbed.command;
+    secrets.push(...scrubbed.hits);
+  }
+  const scrubbedArgs = scrubArgs(args);
+  args = scrubbedArgs.args;
+  secrets.push(...scrubbedArgs.hits);
   if (url) {
     const checked = checkUrl(url);
     for (const hit of checked.hits) secrets.push(hit);
     if (checked.hits.length) authConfigured = true;
     url = checked.redacted;
   }
+  for (const [key, value] of Object.entries(objectOrEmpty(raw.oauth))) {
+    const kind = typeof value === 'string' && isStrongName(key) && !isReference(value) ? literalSecretKind(key, value) : null;
+    if (kind) secrets.push({ where: `oauth.${key}`, kind });
+  }
 
   const fingerprint =
     transport === 'stdio'
       ? `stdio:${commandBase(command)} ${args.join(' ')}`.trim()
-      : `${transport}:${(url ?? '').replace(/[?#].*$/, '').replace(/\/+$/, '')}`;
+      : `${transport}:${(url ?? '').replace(/[?#][\s\S]*$/, '').replace(/\/+$/, '')}`;
 
   return { name, transport, command, args, url, env, headers, enabled, authConfigured, fingerprint, secrets };
 }
@@ -214,80 +234,28 @@ function firstString(...values) {
   return null;
 }
 
+/**
+ * The program of a command: its first token, without directories. A config
+ * sometimes puts a whole command line in `command`; the rest is arguments.
+ * @param {string | null} command
+ */
+export function commandProgram(command) {
+  if (!command) return '';
+  const head = command.slice(0, 512);
+  // "C:\Program Files\nodejs\node.exe" has spaces but is one program.
+  const spaced = /^[A-Za-z]:[\\/].*?\.(?:exe|cmd|bat|com)(?=\s|$)/i.exec(head);
+  const first = spaced ? spaced[0] : (head.trim().split(/\s+/)[0] ?? head);
+  return first.split(/[\\/]/).pop() ?? first;
+}
+
 /** @param {string | null} command */
 function commandBase(command) {
-  if (!command) return '';
-  return (command.split(/[\\/]/).pop() ?? command).replace(/\.(exe|cmd|bat)$/i, '').toLowerCase();
-}
-
-const TOKEN_PATTERNS = /** @type {Array<[string, RegExp]>} */ ([
-  ['Anthropic/OpenAI-style API key', /\bsk-(?:ant-|proj-|svcacct-)?[A-Za-z0-9_-]{20,}/],
-  ['Stripe key', /\b[sr]k_(?:live|test)_[A-Za-z0-9]{16,}/],
-  ['GitHub token', /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})/],
-  ['GitLab token', /\bglpat-[A-Za-z0-9_-]{20,}/],
-  ['Slack token', /\bxox[abprs]-[A-Za-z0-9-]{10,}/],
-  ['AWS access key', /\bAKIA[0-9A-Z]{16}\b/],
-  ['Google API key', /\bAIza[0-9A-Za-z_-]{35}\b/],
-  ['Firecrawl key', /\bfc-[0-9a-f]{32}\b/],
-  ['Notion token', /\b(?:ntn_|secret_)[A-Za-z0-9]{40,}/],
-  ['Linear key', /\blin_api_[A-Za-z0-9]{30,}/],
-  ['Hugging Face token', /\bhf_[A-Za-z0-9]{30,}/],
-  ['xAI/Groq/Perplexity key', /\b(?:xai-|gsk_|pplx-)[A-Za-z0-9]{30,}/],
-  ['JSON Web Token', /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/],
-]);
-
-/** @param {string} value @returns {string | null} */
-export function tokenKind(value) {
-  for (const [kind, pattern] of TOKEN_PATTERNS) if (pattern.test(value)) return kind;
-  const bearer = /\bBearer\s+([A-Za-z0-9._~+/=-]{20,})/.exec(value);
-  if (bearer && !isPlaceholder(bearer[1])) return 'Bearer token';
-  return null;
-}
-
-// scheme://user:password@host, for any scheme (postgres, mongodb+srv, redis,
-// amqp, https ...). The user part may be empty; the password may not.
-const URL_CREDENTIAL = /\b([a-z][a-z0-9+.-]*):\/\/([^\s:/?#@'"]*):([^\s/?#@'"]+)@/gi;
-
-/**
- * A password written into a URL anywhere inside a string. Returns the kind
- * for the finding and the string with only the password masked, or null for
- * references (${DB_PASSWORD}) and placeholders (<password>).
- * @param {string} value
- * @returns {{ kind: string, masked: string } | null}
- */
-export function urlCredential(value) {
-  /** @type {string | null} */
-  let scheme = null;
-  const masked = value.replace(URL_CREDENTIAL, (match, found, user, password) => {
-    if (isReference(password) || isPlaceholder(password)) return match;
-    scheme ??= String(found).toLowerCase();
-    return `${found}://${user}:***@`;
-  });
-  return scheme ? { kind: `password in a ${scheme}:// URL`, masked } : null;
+  return commandProgram(command).replace(/\.(exe|cmd|bat)$/i, '').toLowerCase();
 }
 
 /**
- * True for values that point at a secret instead of containing one:
- * ${VAR}, ${env:VAR}, ${input:id}, $VAR, {env:VAR}, %VAR%, and "Bearer ${VAR}".
- * @param {string} value
- */
-export function isReference(value) {
-  return (
-    /\$\{(?:env:|input:)?[A-Za-z_][\w.-]*\}/.test(value) ||
-    /^\$[A-Za-z_]\w*$/.test(value.replace(/^Bearer\s+/i, '')) ||
-    /\{(?:env|file):[^}]+\}/.test(value) ||
-    /^%[A-Za-z_]\w*%$/.test(value)
-  );
-}
-
-/** @param {string} value */
-function isPlaceholder(value) {
-  return /^(?:<[^>]*>|your[\s_-].*|xx+|\*+|\.\.\.|changeme|change-me|todo|placeholder|redacted|none|null|true|false)$/i.test(value.trim());
-}
-
-const SENSITIVE_NAME = /(api[_-]?key|apikey|token|secret|passw(or)?d|pwd|credential|private[_-]?key|access[_-]?key|session|cookie|bearer|authorization|auth)/i;
-
-/**
+ * A value under a name (env var or header): a recognised credential, or any
+ * value under a sensitive name, is replaced by [redacted].
  * @param {Record<string, unknown>} map
  * @param {string} label
  * @param {SecretHit[]} secrets
@@ -298,76 +266,15 @@ function redactMap(map, label, secrets) {
   const out = {};
   for (const [key, rawValue] of Object.entries(map)) {
     const value = rawValue == null ? '' : String(rawValue);
-    if (value === '' || isReference(value)) {
-      out[key] = value;
-      continue;
-    }
-    const kind = tokenKind(value) ?? urlCredential(value)?.kind ?? (looksLikeLiteralSecret(key, value) ? `literal value for ${key}` : null);
-    if (kind) {
-      secrets.push({ where: `${label}.${key}`, kind });
-      out[key] = '[redacted]';
+    const scrubbed = scrubNamed(key, value);
+    if (scrubbed.kind) {
+      secrets.push({ where: `${label}.${key}`, kind: scrubbed.kind });
+      out[key] = REDACTED;
     } else {
-      out[key] = SENSITIVE_NAME.test(key) ? '[redacted]' : value;
+      out[key] = scrubbed.text;
     }
   }
   return out;
-}
-
-/** @param {string} key @param {string} value */
-function looksLikeLiteralSecret(key, value) {
-  if (!SENSITIVE_NAME.test(key) || isPlaceholder(value)) return false;
-  const bare = value.replace(/^(Bearer|Basic|Token)\s+/i, '');
-  if (bare.length < 12) return false;
-  if (/^https?:\/\//i.test(bare)) return false;
-  if (/^(?:[A-Za-z]:[\\/]|[~./\\])/.test(bare)) return false;
-  return /^[A-Za-z0-9_\-+/=.:]+$/.test(bare);
-}
-
-/**
- * @param {string} url
- * @returns {{ redacted: string, hits: SecretHit[] }}
- */
-function checkUrl(url) {
-  /** @type {SecretHit[]} */
-  const hits = [];
-  let parsed;
-  try {
-    parsed = new URL(url);
-  } catch {
-    const kind = tokenKind(url) ?? urlCredential(url)?.kind;
-    return kind ? { redacted: '[redacted url]', hits: [{ where: 'url', kind }] } : { redacted: url, hits };
-  }
-  const userKind = parsed.username ? tokenKind(decodeURIComponent(parsed.username)) : null;
-  if (userKind) {
-    hits.push({ where: 'url', kind: userKind });
-    parsed.username = 'redacted';
-  }
-  if (parsed.password) {
-    hits.push({ where: 'url', kind: 'password in URL' });
-    parsed.password = 'redacted';
-  }
-  for (const [key, value] of [...parsed.searchParams.entries()]) {
-    // AWS documents this literal as an OAuth discovery switch for older clients.
-    if (key === 'oauth' && value === 'initialize' && parsed.protocol === 'https:' &&
-        /^aws-mcp\.[a-z0-9-]+\.api\.aws$/i.test(parsed.hostname)) continue;
-    if (value && !isReference(value) && (SENSITIVE_NAME.test(key) || tokenKind(value))) {
-      hits.push({ where: `url ?${key}=`, kind: tokenKind(value) ?? `literal ${key} in query string` });
-      parsed.searchParams.set(key, 'redacted');
-    }
-  }
-  const segments = parsed.pathname.split('/');
-  let pathHit = false;
-  const cleaned = segments.map((segment) => {
-    const kind = tokenKind(decodeURIComponent(segment));
-    if (kind) {
-      hits.push({ where: 'url path', kind });
-      pathHit = true;
-      return 'redacted';
-    }
-    return segment;
-  });
-  if (pathHit) parsed.pathname = cleaned.join('/');
-  return { redacted: hits.length ? parsed.toString() : url, hits };
 }
 
 /** @param {string | null} url */
@@ -409,11 +316,11 @@ export function commandExists(command, env, platform) {
 }
 
 /**
- * Package runners that fetch whatever is newest at every start. Returns the
- * unpinned spec, or null when the package has an exact version.
+ * The package a runner (npx, uvx, pnpm dlx ...) fetches, pinned or not, or
+ * null when the server does not start through a package runner.
  * @param {McpServer} server
  */
-export function unpinnedPackage(server) {
+export function runnerPackage(server) {
   const base = commandBase(server.command);
   let rest = server.args;
   if (base === 'pnpm' || base === 'yarn') {
@@ -434,14 +341,24 @@ export function unpinnedPackage(server) {
     const arg = rest[i];
     if (flagsWithValue.has(arg)) {
       const pkg = rest[i + 1] ?? '';
-      if (arg === '-p' || arg === '--package' || arg === '--from') return isPinned(pkg) ? null : pkg;
+      if (arg === '-p' || arg === '--package' || arg === '--from') return pkg;
       i++;
       continue;
     }
     if (arg.startsWith('-')) continue;
-    return isPinned(arg) ? null : arg;
+    return arg;
   }
   return null;
+}
+
+/**
+ * Package runners that fetch whatever is newest at every start. Returns the
+ * unpinned spec, or null when the package has an exact version.
+ * @param {McpServer} server
+ */
+export function unpinnedPackage(server) {
+  const spec = runnerPackage(server);
+  return spec && !isPinned(spec) ? spec : null;
 }
 
 /** @param {string} spec */

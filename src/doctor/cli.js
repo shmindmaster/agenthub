@@ -48,7 +48,10 @@ Options:
 Every finding prints a concrete fix: the file to open and the edit or command.
 The sarif format reports one rule per finding code with repository-relative
 locations, and the fix in each message. The markdown format is a GitHub-safe report with findings grouped by severity,
-a per-agent table and the context-cost estimate. Secret values are never printed.
+a per-agent table and the context-cost estimate. Doctor redacts the secrets it
+recognises (by name or by format) in env values, headers, URLs, arguments and
+command lines before printing anything. Recognition is heuristic: read a report
+before you post it publicly.
 
 Exit codes: 0 report printed; 1 --strict and high findings; 2 usage or runtime error.
 `;

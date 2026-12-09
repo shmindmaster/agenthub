@@ -47,7 +47,26 @@ export function parseJsonc(text) {
     out += ch;
     i++;
   }
-  return JSON.parse(stripTrailingCommas(out));
+  const cleaned = stripTrailingCommas(out);
+  try {
+    return JSON.parse(cleaned);
+  } catch (error) {
+    // V8's message can quote the config text around the error. Keep only where it is.
+    const position = /position (\d+)/.exec(error instanceof Error ? error.message : '');
+    const offset = position ? Number(position[1]) : cleaned.length;
+    const before = cleaned.slice(0, offset);
+    throw new JsonError(before.split('\n').length, offset - before.lastIndexOf('\n'));
+  }
+}
+
+/** A JSON syntax error that carries only its position, never config text. */
+export class JsonError extends SyntaxError {
+  /** @param {number} line @param {number} column */
+  constructor(line, column) {
+    super(`line ${line}:${column}: invalid JSON`);
+    this.line = line;
+    this.column = column;
+  }
 }
 
 /** @param {string} text */
@@ -82,10 +101,11 @@ function stripTrailingCommas(text) {
 }
 
 export class TomlError extends Error {
-  /** @param {string} message @param {number} line */
-  constructor(message, line) {
+  /** @param {string} message @param {number} line @param {number} [column] */
+  constructor(message, line, column = 1) {
     super(`line ${line}: ${message}`);
     this.line = line;
+    this.column = column;
   }
 }
 
@@ -122,7 +142,8 @@ export function parseToml(text) {
 
 /** Throws the parser's TomlError, stamped with the line at the cursor. @param {TomlCursor} c @param {string} message @returns {never} */
 function tomlFail(c, message) {
-  throw new TomlError(message, c.src.slice(0, c.pos).split('\n').length);
+  const before = c.src.slice(0, c.pos);
+  throw new TomlError(message, before.split('\n').length, c.pos - before.lastIndexOf('\n'));
 }
 
 /** Skips spaces and tabs. @param {TomlCursor} c */

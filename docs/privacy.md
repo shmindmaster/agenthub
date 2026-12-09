@@ -6,7 +6,7 @@ AgentHub doctor and the `ah-agent-audit` plugin collect no data. There is no acc
 
 Doctor reads the configuration files of the coding agents on the machine where you run it: MCP server lists, skills and instruction files such as `CLAUDE.md` or `AGENTS.md`. It reads them to build a report, prints that report to your terminal or to the agent that ran it, and keeps nothing afterwards.
 
-- **Secret values are redacted.** When a config file holds a key or token, the report names where it is and never prints the value.
+- **Secret values are redacted.** When a config file holds a key or token, the report names where it is and prints `[redacted]` instead of the value. This covers env values, headers, URLs (password, user, query, fragment), arguments, the command line and parse errors. Detection is by name (`API_KEY`, `--token`, `X-Api-Key`) and by format (provider token prefixes, URL passwords, connection strings, private key blocks), so it is heuristic: read a report before you post it publicly.
 - **Nothing is written.** Doctor never changes a file.
 - **No network by default.** Doctor makes no network requests unless you pass one of these options:
   - `--probe-remote` sends one unauthenticated MCP `initialize` request to each remote server in your configs that has no credentials configured.

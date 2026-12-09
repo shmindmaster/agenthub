@@ -70,4 +70,4 @@ npx -y @shmindmaster/agenthub@<version> doctor --project . --format sarif --stri
 - Severity maps `high` to `error`, `warn` to `warning` and `info` to `note`. Secret and plain-text-transport rules also carry a `security-severity` so GitHub ranks them as security alerts.
 - Each result message ends with the concrete fix: the file to open and the edit to make.
 - Locations are paths relative to the audited project, for example `.mcp.json`. A finding with no config file (such as a drift note between agents) uses the fixed location `agenthub-doctor`; a config under the home directory is shown as `~/...`. Absolute paths and user names are never written.
-- Secret values are never in the report. The finding names the file and the key (`env.GITHUB_TOKEN`), not the value.
+- Recognised secret values are redacted before they reach the report. The finding names the file and the key (`env.GITHUB_TOKEN`), not the value. Detection is by name and by format, so review a report before you publish it.

@@ -13,7 +13,7 @@ Node 20+ on Windows, macOS and Linux. Read-only. No account. No network. Nothing
 You use more than one coding agent. Each keeps its own MCP servers, skills and instruction files, and they quietly drift apart. Doctor reads all of them and tells you:
 
 - **What you pay for in always-on context:** agents found, MCP servers, skills, and an estimated token footprint for instruction files and skill descriptions.
-- **What is unsafe:** secrets written into MCP config and plain-`http://` remote servers. Secret values are never printed.
+- **What is unsafe:** secrets written into MCP config and plain-`http://` remote servers. Doctor redacts the secrets it recognises (by name or by format) before printing anything; it cannot recognise a secret that has neither, so read a report before you post it publicly.
 - **Where your agents disagree:** the same MCP server defined differently, a server one agent has and another lacks, and instruction files that diverge.
 
 ## Sample output (synthetic demo home)
@@ -58,7 +58,7 @@ npx @shmindmaster/agenthub doctor [options]
 | Option | What it does |
 | --- | --- |
 | `--format <text|markdown|json>` | Choose the output. `markdown` prints a GitHub-safe report (headline counts, findings grouped by severity, a per-agent table and the context-cost estimate with its method); paste it into an issue or PR. `json` is the same as `--json`. |
-| `--json` | Print the full report as JSON (secret values stay redacted) |
+| `--json` | Print the full report as JSON (recognised secret values are redacted) |
 | `--strict` | Exit 1 when any high-severity finding is reported |
 | `--host <id>` | Only check these agents (repeat the flag or comma-separate) |
 | `--all` | Also list agents that were not found |
@@ -73,7 +73,7 @@ npx @shmindmaster/agenthub doctor [options]
 
 `agenthub doctor --help` prints the same list.
 
-Every finding prints a concrete fix: the file to open and the edit or command to run. Fixes never include secret values.
+Every finding prints a concrete fix: the file to open and the edit or command to run. Findings and fixes name the file and the key, and never include a recognised secret value; arguments and command lines are shown with recognised credentials masked.
 
 ```bash
 npx @shmindmaster/agenthub doctor --format markdown > doctor-report.md
@@ -120,7 +120,7 @@ As of December 2026. These tools mostly do different jobs and work well together
 
 | | Audits what is loaded | Shows cross-agent disagreement | Writes config | Checks for secrets |
 | --- | --- | --- | --- | --- |
-| AgentHub doctor | Yes | Yes | No (read-only) | Yes, values never printed |
+| AgentHub doctor | Yes | Yes | No (read-only) | Yes, recognised values are redacted |
 | ruler | — | — | Yes | — |
 | rulesync | — | — | Yes | — |
 | `npx skills` | — | — | Yes (installs skills) | — |

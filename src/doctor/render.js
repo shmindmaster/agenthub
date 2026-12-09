@@ -2,8 +2,26 @@
 // Human-readable doctor output. JSON output is the report object itself.
 
 import { agentGroups } from './doctor.js';
+import { stripControl } from './scrub.js';
 
 const INFO_LIMIT = 8;
+
+/**
+ * Config text (server names, paths, messages built from them) is untrusted:
+ * strip terminal escapes and control characters from every string in the
+ * report before anything is printed.
+ * @template T
+ * @param {T} value
+ * @returns {T}
+ */
+function cleanDeep(value) {
+  if (typeof value === 'string') return /** @type {any} */ (stripControl(value));
+  if (Array.isArray(value)) return /** @type {any} */ (value.map(cleanDeep));
+  if (value && typeof value === 'object') {
+    return /** @type {any} */ (Object.fromEntries(Object.entries(value).map(([key, item]) => [stripControl(key), cleanDeep(item)])));
+  }
+  return value;
+}
 
 /**
  * @param {boolean} enabled
@@ -34,11 +52,12 @@ export function colorEnabled(stream, env, flag) {
 }
 
 /**
- * @param {Awaited<ReturnType<typeof import('./doctor.js').runDoctor>>} report
+ * @param {Awaited<ReturnType<typeof import('./doctor.js').runDoctor>>} input
  * @param {{ color?: boolean, verbose?: boolean, all?: boolean, command?: string }} [options]
  *   `all` lists the agents that were not found; `command` is the name the user ran (doctor or audit).
  */
-export function renderText(report, options = {}) {
+export function renderText(input, options = {}) {
+  const report = cleanDeep(input);
   const c = palette(Boolean(options.color));
   const tilde = (/** @type {string} */ p) =>
     p && report.home && p.toLowerCase().startsWith(report.home.toLowerCase()) ? (report.scope === 'project' ? '.' : '~') + p.slice(report.home.length) : p;
@@ -271,16 +290,19 @@ const SEVERITY_TITLES = { high: 'High', warn: 'Warnings', info: 'Info' };
 /**
  * Markdown report for pasting into an issue, PR or wiki. GitHub-safe: pipes
  * and newlines in cells are escaped, and the home directory is shown as ~.
- * @param {Awaited<ReturnType<typeof import('./doctor.js').runDoctor>>} report
+ * @param {Awaited<ReturnType<typeof import('./doctor.js').runDoctor>>} input
  * @param {{ all?: boolean, command?: string }} [options]
  */
-export function renderMarkdown(report, options = {}) {
+export function renderMarkdown(input, options = {}) {
+  const report = cleanDeep(input);
   const s = report.summary;
   const home = report.home;
   const tilde = (/** @type {string} */ text) => (home ? text.split(home).join(report.scope === 'project' ? '.' : '~') : text);
-  const cell = (/** @type {string} */ text) =>
+  const plain = (/** @type {string} */ text) =>
     tilde(String(text ?? '')).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ').replace(/</g, '&lt;').trim() || '-';
-  const code = (/** @type {string} */ text) => (text ? '`' + cell(text).replace(/`/g, "'") + '`' : '-');
+  // Link and image syntax from a config (a server named "[x](https://evil)") must not render.
+  const cell = (/** @type {string} */ text) => plain(text).replace(/[[\]!(]/g, '\\$&');
+  const code = (/** @type {string} */ text) => (text ? '`' + plain(text).replace(/`/g, "'") + '`' : '-');
   const n = (/** @type {number} */ count, /** @type {string} */ noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
   const ctx = s.alwaysOnContext;
   const out = [];

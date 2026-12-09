@@ -6,7 +6,8 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { buildHostCatalog, buildProjectCatalog, createPathContext, packageRoot } from './hosts.js';
-import { commandExists, isLoopback, readMcpSource, unpinnedPackage } from './mcp.js';
+import { commandExists, commandProgram, isLoopback, readMcpSource, runnerPackage, unpinnedPackage } from './mcp.js';
+import { scrubString } from './scrub.js';
 import { listRuleFiles, listSkills, readInstructionFile } from './files.js';
 import { checkGrokMcp, inspectAutoClaw, inspectDevin, inspectZCode } from './native.js';
 
@@ -409,7 +410,7 @@ function expandHome(command, home) {
 
 /** @param {string | null} command */
 function commandName(command) {
-  return (command ?? '').split(/[\\/]/).pop() ?? '';
+  return commandProgram(command);
 }
 
 /**
@@ -465,6 +466,8 @@ function compareHosts(hosts, findings, scope = { instructions: true }) {
   /** @type {Map<string, Map<string, string[]>>} */
   const byServer = new Map();
   /** @type {Map<string, string>} */
+  const labels = new Map();
+  /** @type {Map<string, string>} */
   const pathOf = new Map();
   for (const host of hosts) {
     const sourceKey = host.mcp.sources.filter((s) => s.exists).map((s) => s.path).join('|');
@@ -472,7 +475,10 @@ function compareHosts(hosts, findings, scope = { instructions: true }) {
       const key = server.name.toLowerCase();
       /** @type {Map<string, string[]>} */
       const fingerprints = byServer.get(key) ?? new Map();
+      // The fingerprint only decides whether two definitions are the same. What
+      // a finding prints is driftLabel: the runner and package, never arguments.
       const fp = bridgeFingerprint(server);
+      labels.set(`${key}\u0000${fp}`, driftLabel(server));
       const list = fingerprints.get(fp) ?? [];
       if (!list.some((/** @type {string} */ id) => pathOf.get(id) === sourceKey && sourceKey)) list.push(host.id);
       pathOf.set(host.id, sourceKey);
@@ -482,7 +488,11 @@ function compareHosts(hosts, findings, scope = { instructions: true }) {
   }
   for (const [name, fingerprints] of byServer) {
     if (fingerprints.size < 2) continue;
-    const groups = [...fingerprints.entries()].map(([fp, ids]) => `${ids.join(', ')} -> ${fp}`);
+    const entries = [...fingerprints.entries()].map(([fp, ids]) => ({ ids, label: labels.get(`${name}\u0000${fp}`) ?? '' }));
+    const groups = entries.map(({ ids, label }) => {
+      const same = entries.filter((other) => other.label === label).length > 1;
+      return `${ids.join(', ')} -> ${label}${same ? (label.includes('://') ? ' (URL differs)' : ' (arguments differ)') : ''}`;
+    });
     findings.push({
       severity: 'warn',
       code: 'DRIFT_SERVER_DIFFERS',
@@ -543,9 +553,31 @@ function bridgeFingerprint(server) {
   if (server.transport === 'stdio') {
     const idx = server.args.findIndex((a) => /^mcp-remote(@|$)/.test(a));
     const url = idx >= 0 ? server.args.slice(idx + 1).find((a) => /^https?:\/\//.test(a)) : undefined;
-    if (url) return `http:${url.replace(/[?#].*$/, '').replace(/\/+$/, '')}`;
+    if (url) return `http:${url.replace(/[?#][\s\S]*$/, '').replace(/\/+$/, '')}`;
   }
   return server.fingerprint.replace(/^sse:/, 'http:');
+}
+
+/**
+ * What a drift finding prints for one definition: "npx some-mcp@1.2.0" for a
+ * package runner, the program for anything else, the origin for a remote
+ * server. Never the arguments, which can hold credentials.
+ * @param {import('./mcp.js').McpServer} server
+ */
+function driftLabel(server) {
+  const remote = server.transport === 'stdio'
+    ? bridgeFingerprint(server).startsWith('http:') ? bridgeFingerprint(server).slice(5) : null
+    : server.url;
+  if (remote !== null) {
+    try {
+      return new URL(remote).origin;
+    } catch {
+      return 'http (unparsed url)';
+    }
+  }
+  const runner = commandProgram(server.command).replace(/\.(exe|cmd|bat)$/i, '');
+  const spec = runnerPackage(server);
+  return [runner || server.transport, spec ? spec.slice(0, 120) : ''].filter(Boolean).join(' ');
 }
 
 /**
@@ -668,14 +700,16 @@ async function probeRemoteServers(hosts, findings, options) {
   for (const [key, hostIds] of targets) {
     const [name, url] = key.split('\u0000');
     const result = await probeOne(url, doFetch, options.probeTimeoutMs ?? 5000);
-    results.push({ server: name, url, hosts: hostIds, ...result });
+    // Reports show where a server lives, not its query string or fragment.
+    const shown = url.replace(/[?#][\s\S]*$/, '');
+    results.push({ server: name, url: shown, hosts: hostIds, ...result });
     if (result.outcome === 'open') {
       findings.push({
         severity: 'warn',
         code: 'MCP_REMOTE_UNAUTHENTICATED',
         hosts: hostIds,
         subject: name,
-        message: `MCP server '${name}' (${url}) answered an initialize request with no credentials (HTTP ${result.status}). Tool calls can still require sign-in.`,
+        message: `MCP server '${name}' (${shown}) answered an initialize request with no credentials (HTTP ${result.status}). Tool calls can still require sign-in.`,
         fix: `If '${name}' should require sign-in, edit its entry in ${[...(sources.get(key) ?? [])].join(', ') || `the MCP config of ${hostIds.join(', ')}`} to add its token as an environment variable reference under headers, then confirm tool calls ask for sign-in in the host. If it is meant to be public, no change is needed.`,
         ...(sources.get(key)?.size === 1 ? { path: [...(sources.get(key) ?? [])][0] } : {}),
       });
@@ -719,7 +753,8 @@ export async function probeOne(url, doFetch, timeoutMs) {
       void response.body?.cancel().catch(() => {});
     }
   } catch (error) {
-    return { outcome: 'error', status: null, detail: error instanceof Error ? error.message : String(error) };
+    const detail = scrubString(error instanceof Error ? error.message : String(error)).text;
+    return { outcome: 'error', status: null, detail: detail.slice(0, 200) };
   } finally {
     clearTimeout(timer);
   }
@@ -797,9 +832,9 @@ export function isDirectory(p) {
 export function envNameFor(server, where, kind = '') {
   const norm = (/** @type {string} */ text) => text.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
   const key = norm(
-    /^[A-Za-z0-9_.-]+\.([A-Za-z0-9_-]+)$/.exec(where)?.[1] ??
-    /^url \?([^=]+)=$/.exec(where)?.[1] ??
-    (where === 'url' || /URL/.test(kind) ? 'URL' : 'TOKEN'),
+    (/^[A-Za-z0-9_.-]+\.([A-Za-z0-9_-]+)$/.exec(where)?.[1] ??
+    /^url [?#]([^=]+)=$/.exec(where)?.[1] ??
+    (where === 'url' || /URL/.test(kind) ? 'URL' : 'TOKEN')).replace(/([a-z0-9])([A-Z])/g, '$1_$2'),
   );
   const name = norm(server);
   if (!name || key === name || `_${key}_`.includes(`_${name}_`)) return key;

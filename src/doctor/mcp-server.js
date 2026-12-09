@@ -12,7 +12,7 @@ export const DOCTOR_TOOL = {
   name: 'doctor',
   title: 'Check what every coding agent on this machine loads',
   description:
-    'Read the config files of the coding agents on this machine (Claude Code, Codex, Cursor, Copilot CLI and more) and report their MCP servers, skills and instruction files, with findings for secrets written into configs, unpinned packages and drift between agents. Read-only and offline. Secret values are redacted.',
+    'Read the config files of the coding agents on this machine (Claude Code, Codex, Cursor, Copilot CLI and more) and report their MCP servers, skills and instruction files, with findings for secrets written into configs, unpinned packages and drift between agents. Read-only and offline. Recognised secret values are redacted.',
   inputSchema: {
     type: 'object',
     properties: {
