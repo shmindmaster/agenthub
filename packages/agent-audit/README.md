@@ -2,7 +2,7 @@
 
 One skill, **audit-agents**. Ask your agent to "audit my agents" and it checks every coding agent on the machine: the MCP servers, skills and instruction files each one loads, secrets written into configs, unpinned packages, and drift between agents. It leads with the headline and every HIGH finding with its fix.
 
-The skill runs the published CLI, pinned: `npx -y @shmindmaster/agenthub@0.4.0 doctor --json`. Doctor reads files only, never calls the network, and redacts secret values. The plugin bundles no MCP server; if you want doctor as an MCP tool, add `npx -y @shmindmaster/agenthub mcp` to your agent's MCP config (it is listed in the official MCP Registry as `io.github.shmindmaster/agenthub`).
+The skill runs the published CLI, pinned: `npx -y @shmindmaster/agenthub@0.5.0 audit --json`. Audit reads files only, never calls the network, and redacts the secret values it recognises. The plugin bundles no MCP server; if you want doctor as an MCP tool, add `npx -y @shmindmaster/agenthub mcp` to your agent's MCP config (it is listed in the official MCP Registry as `io.github.shmindmaster/agenthub`).
 
 ## Install
 

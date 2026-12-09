@@ -1,18 +1,18 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.shmindmaster/agenthub",
-  "title": "AgentHub doctor",
-  "description": "Read-only check of the MCP servers, skills and instructions your coding agents load.",
+  "title": "AgentHub audit",
+  "description": "Read-only audit of the MCP servers, skills and instructions your coding agents load.",
   "repository": {
     "url": "https://github.com/shmindmaster/agenthub",
     "source": "github"
   },
-  "version": "0.4.0",
+  "version": "0.5.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@shmindmaster/agenthub",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "transport": {
         "type": "stdio"
       },

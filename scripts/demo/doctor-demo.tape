@@ -26,7 +26,7 @@ Sleep 300ms
 Show
 
 Sleep 700ms
-Type "npx @shmindmaster/agenthub doctor"
+Type "npx @shmindmaster/agenthub audit"
 Sleep 600ms
 Enter
 Sleep 11s

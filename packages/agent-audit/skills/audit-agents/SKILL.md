@@ -2,19 +2,19 @@
 name: audit-agents
 description: Audits every coding agent on this machine and reports the headline plus each HIGH finding with its fix. Use when asked to audit or check my agents, find secrets in agent configs, or see which MCP servers and skills each agent loads.
 metadata:
-  version: "0.3.0"
+  version: "0.3.1"
 ---
 
 # Audit my agents
 
-AgentHub doctor reads the config files of the coding agents on this machine (Claude Code, Codex, Cursor, Copilot CLI, Windsurf, Cline and more) and reports what each one loads. It is read-only and offline: it never changes a file, never calls the network, and redacts every secret value it finds.
+AgentHub doctor reads the config files of the coding agents on this machine (Claude Code, Codex, Cursor, Copilot CLI, Windsurf, Cline and more) and reports what each one loads. It is read-only and offline: it never changes a file, never calls the network, and redacts the secret values it recognises.
 
 ## Run it
 
 Run the published CLI, pinned, in a shell:
 
 ```sh
-npx -y @shmindmaster/agenthub@0.4.0 doctor --json
+npx -y @shmindmaster/agenthub@0.5.0 audit --json
 ```
 
 - Add `--host claude,codex` only when the user names specific agents, and `--all` only when they ask which agents were not found.

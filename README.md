@@ -2,18 +2,21 @@
 
 **See what your coding agents actually load, and which ones disagree.**
 
-![AgentHub doctor demo](docs/assets/doctor-demo.gif)
+![AgentHub audit demo](docs/assets/doctor-demo.gif)
 
 ```bash
-npx @shmindmaster/agenthub doctor
+npx @shmindmaster/agenthub audit
 ```
+
+`agenthub doctor` is an alias of `audit` and works the same way.
+
 
 Node 20+ on Windows, macOS and Linux. Read-only. No account. No network. Nothing is written.
 
-You use more than one coding agent. Each keeps its own MCP servers, skills and instruction files, and they quietly drift apart. Doctor reads all of them and tells you:
+You use more than one coding agent. Each keeps its own MCP servers, skills and instruction files, and they quietly drift apart. `audit` reads all of them and tells you:
 
 - **What you pay for in always-on context:** agents found, MCP servers, skills, and an estimated token footprint for instruction files and skill descriptions.
-- **What is unsafe:** secrets written into MCP config and plain-`http://` remote servers. Doctor redacts the secrets it recognises (by name or by format) before printing anything; it cannot recognise a secret that has neither, so read a report before you post it publicly.
+- **What is unsafe:** secrets written into MCP config and plain-`http://` remote servers. Recognised secrets are redacted (by name or by format) before printing anything; it cannot recognise a secret that has neither, so read a report before you post it publicly.
 - **Where your agents disagree:** the same MCP server defined differently, a server one agent has and another lacks, and instruction files that diverge.
 
 ## Sample output (synthetic demo home)
@@ -52,7 +55,7 @@ Claude Code, Claude Desktop, OpenAI Codex, Cursor, Cursor Agent CLI, GitHub Copi
 ## Options
 
 ```bash
-npx @shmindmaster/agenthub doctor [options]
+npx @shmindmaster/agenthub audit [options]
 ```
 
 | Option | What it does |
@@ -76,7 +79,7 @@ npx @shmindmaster/agenthub doctor [options]
 Every finding prints a concrete fix: the file to open and the edit or command to run. Findings and fixes name the file and the key, and never include a recognised secret value; arguments and command lines are shown with recognised credentials masked.
 
 ```bash
-npx @shmindmaster/agenthub doctor --format markdown > doctor-report.md
+npx @shmindmaster/agenthub audit --format markdown > doctor-report.md
 ```
 
 **Audit from inside your agent.** `npx @shmindmaster/agenthub mcp` serves doctor as one read-only MCP tool over stdio, so an agent can audit itself:
@@ -103,7 +106,7 @@ Cursor and Codex can install the same plugin from this repository's catalogs. De
 Exit codes: `0` report printed, `1` with `--strict` when there is a high-severity finding, `2` usage or runtime error.
 
 ```bash
-npx @shmindmaster/agenthub doctor --strict --no-color
+npx @shmindmaster/agenthub audit --strict --no-color
 ```
 
 Doctor inspects the home directory of the machine it runs on. In CI, point `--home` at a directory that holds the agent config files you want checked.

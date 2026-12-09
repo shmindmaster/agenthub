@@ -19,7 +19,7 @@
       "expected": "Add --project <dir> to the pinned CLI and report the same way, without printing any secret.",
       "evidence": [
         "add `--project <dir>`.",
-        "npx -y @shmindmaster/agenthub@0.4.0 doctor --json",
+        "npx -y @shmindmaster/agenthub@0.5.0 audit --json",
         "Never print a secret."
       ]
     },

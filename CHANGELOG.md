@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-08
+
+### Security
+
+- **Upgrade from 0.4.0.** 0.4.0 could print MCP server arguments that contain secrets (for example `--api-key <value>`) in drift findings and in reports you share. 0.5.0 scrubs every string read from a config before it reaches any report. If you posted a 0.4.0 report anywhere, rotate any credential you passed to an MCP server as a literal argument.
+
+
 ### Added
 
 - `agenthub audit` is an alias of `agenthub doctor`: same options, output and exit codes. The header reads "AgentHub audit" when invoked that way. The JSON report still says `tool: "agenthub doctor"`.
@@ -90,7 +97,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The sync engine and test suite run on macOS and Linux as well as Windows.
 - Published to npm as `@shmindmaster/agenthub`.
 
-[Unreleased]: https://github.com/shmindmaster/agenthub/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/shmindmaster/agenthub/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/shmindmaster/agenthub/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/shmindmaster/agenthub/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/shmindmaster/agenthub/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/shmindmaster/agenthub/compare/v0.1.0...v0.2.0
