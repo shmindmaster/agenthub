@@ -11,7 +11,7 @@ Set Shell "bash"
 Set FontFamily "JetBrains Mono"
 Set FontSize 13
 Set Width 1560
-Set Height 1330
+Set Height 1450
 Set Padding 22
 Set Theme "Catppuccin Mocha"
 Set TypingSpeed 45ms
