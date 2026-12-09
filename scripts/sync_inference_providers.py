@@ -8,6 +8,8 @@ assignments. Never prints secret values.
 The public registry holds placeholders. A private overlay's
 privacy/inference-providers.json replaces provider, models and legacyProviderIds;
 while the base URL is still a .invalid placeholder, nothing is written to any host.
+A host that takes one model (Cline) gets provider.defaultModel when the catalog names
+it, else the first model; catalog order alone never picks it once defaultModel is set.
 """
 
 from __future__ import annotations
@@ -247,6 +249,17 @@ def load_spec(repo_root: Path) -> dict[str, Any]:
         extra = load_json(private)
         spec.update({k: extra[k] for k in OVERLAY_KEYS if k in extra})
     return spec
+
+
+def default_model_id(spec: dict[str, Any]) -> str:
+    """provider.defaultModel when the catalog names one (it must be a model id), else the first model."""
+    ids = [m["id"] for m in spec["models"]]
+    want = spec["provider"].get("defaultModel")
+    if want is None:
+        return ids[0]
+    if want not in ids:
+        raise RuntimeError(f"provider.defaultModel {want!r} is not an id in models")
+    return want
 
 
 def is_placeholder_spec(spec: dict[str, Any]) -> bool:
@@ -840,7 +853,7 @@ def sync_cline(spec: dict[str, Any], user_home: Path, _roaming: Path, _repo: Pat
         "settings": {
             "provider": "openai-compatible",
             "apiKey": key,
-            "model": spec["models"][0]["id"],
+            "model": default_model_id(spec),
             "baseUrl": prov["baseUrl"],
         },
         "updatedAt": now,

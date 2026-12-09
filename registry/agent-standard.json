@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "rule": "One standard for every coding host's default model, escalation ladder, retired models and dead providers. scripts/Set-AgentStandard.py applies it; audit is the default and --apply writes. Values never live here: the provider id, the ladder and the retired ids come from the private overlay file privacy/agent-standard.json, which may also carry owner-specific rows.",
+  "formats": "A row is {host, file, format json|jsonc|toml|yaml, op, key[]} plus the op's fields. Ops: set (key, value, optional onlyIfPresent), delete (key), prune (key, by key|field, field, retired models|providers|[ids], optional matchPrefix and stripPrefix), prune-tables (toml only: key, retired), upsert (json, jsonc and yaml only: key, value object, matchField, optional entryKey), edit-items (json and jsonc only: key of a list, optional where {field, equals and/or prefix}, set object, delete list of field names; edits the matching dict items in place). Strings in value, set and entryKey may use {provider} and {ladder.<role>}; other brace text stays literal. File paths accept ~, %APPDATA% and %LOCALAPPDATA% at the start. deleteFiles entries are {host, glob, why} with optional dirs and recursive. See the header of scripts/Set-AgentStandard.py for the editing limits per format.",
+  "settings": [],
+  "deleteFiles": [
+    {
+      "host": "cline",
+      "glob": "~/.cline/data/logs/hooks.jsonl",
+      "why": "Verbose hook event log (98 MB on 2026-12-09); Cline recreates it. Session history lives in the db folder, not here."
+    },
+    {
+      "host": "cline",
+      "glob": "~/.cline/data/logs/hub-daemon.log",
+      "why": "Verbose hub daemon log (40 MB on 2026-12-09); Cline recreates it. Skipped while the daemon holds it open."
+    }
+  ],
+  "notes": "Neutral efficiency rows live here; the provider id, ladder and owner-specific rows come from the private overlay"
+}

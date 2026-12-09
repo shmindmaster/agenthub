@@ -876,6 +876,18 @@ assert not ref_before["processRefreshed"] and ref_before["requiresExplicitRestar
 ref_after = sip.evaluate_env_refresh("hash-a", "hash-b", process_restarted=True)
 assert ref_after["processRefreshed"] and not ref_after["requiresExplicitRestart"], ref_after
 
+# Cline takes provider.defaultModel when the catalog names it, else the first model; an unknown name is refused.
+_dm_spec = {"provider": {"id": "fx"}, "models": [{"id": "app-alias"}, {"id": "agent-default"}]}
+assert sip.default_model_id(_dm_spec) == "app-alias"
+_dm_spec["provider"]["defaultModel"] = "agent-default"
+assert sip.default_model_id(_dm_spec) == "agent-default"
+_dm_spec["provider"]["defaultModel"] = "not-listed"
+try:
+    sip.default_model_id(_dm_spec)
+    raise AssertionError("an unknown provider.defaultModel must be refused")
+except RuntimeError:
+    pass
+
 print("PY_UNIT_PASS")
 '@
 
@@ -1003,6 +1015,26 @@ try {
             Assert-True ($env:OPENAI_API_KEY -eq 'synthetic-oai-payg-do-not-use') 'Invoke-CodexQwen4 must restore parent OPENAI_API_KEY'
             $codexQ4Cfg = Get-Content (Join-Path $env:LOCALAPPDATA 'AgentHub\codex-qwen4\config.toml') -Raw -Encoding UTF8
             Assert-True ($codexQ4Cfg -match 'requires_openai_auth = false' -and $codexQ4Cfg -notmatch 'fallback_provider') 'Codex Qwen4 profile must disable OpenAI auth and omit fallback_provider'
+
+            # The launchers pick the qwen4-family model, not whatever the catalog lists first.
+            $orderedRoot = Join-Path $tmpRoot 'overlay-ordered'
+            New-Item -ItemType Directory -Force -Path (Join-Path $orderedRoot 'privacy') | Out-Null
+            $ordered = Get-Content -LiteralPath (Join-Path $overlayRoot 'privacy' 'inference-providers.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+            $appAlias = $ordered.models[0] | ConvertTo-Json -Depth 20 | ConvertFrom-Json
+            $appAlias.id = 'app-alias-example'
+            $appAlias.family = 'example'
+            $ordered.models = @($appAlias) + @($ordered.models)
+            [IO.File]::WriteAllText((Join-Path $orderedRoot 'privacy' 'inference-providers.json'), ($ordered | ConvertTo-Json -Depth 20))
+            $savedOverlay = $env:AGENTHUB_OVERLAY
+            try {
+                $env:AGENTHUB_OVERLAY = $orderedRoot
+                foreach ($launcher in @('Invoke-ClaudeQwen4.ps1', 'Invoke-CodexQwen4.ps1')) {
+                    $orderedOut = (& pwsh -NoProfile -File (Join-Path $repoRoot 'scripts' $launcher) 2>&1 | Out-String)
+                    Assert-True ($LASTEXITCODE -eq 0 -and ($orderedOut | ConvertFrom-Json).model -eq 'qwen4-35b-example') "$launcher must pick the qwen4 model when another model is listed first: $orderedOut"
+                }
+            } finally {
+                $env:AGENTHUB_OVERLAY = $savedOverlay
+            }
         }
         finally {
             $env:AGENTHUB_LAUNCHER_DRY_RUN = $prevDryRun
