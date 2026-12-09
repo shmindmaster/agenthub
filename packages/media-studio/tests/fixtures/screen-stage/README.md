@@ -1,6 +1,6 @@
 # Screen-stage fixture
 
-A synthetic product and a proof-job generator for the full-bleed "screen stage" film. No real data, no customer names, no network.
+An example product and a proof-job generator for the full-bleed "screen stage" film. No real data, no customer names, no network.
 
 - `ledger/index.html` is "Tally", a one-file household expense ledger laid out for 1280x720. Flow: click the Amount header
   (`col-amount`), open `menu-format`, open `item-number`, click `sub-currency`. A `toast` confirms and `body[data-format]` becomes `currency`.

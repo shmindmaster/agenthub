@@ -24,20 +24,20 @@ Canonical Remotion kit: `kit/` (scene-archetype library, plus `kit/screencast/` 
 
 **Creative forms, not a single product template:** Read
 `skills/studio/references/creative-formats.md`. Media Studio supports
-verified current-product demos, hybrid films, fictional day-in-the-life
-stories, entirely synthetic human scenes, patients/children/families,
+verified current-product demos, hybrid films, story-driven day-in-the-life
+stories, entirely AI-generated human scenes, patients/children/families,
 documentary, education, abstract visuals and envisioned future interfaces.
 The marketing ad `creativeMode` selects these contexts; only the
 `verified-demo` form requires the strict source-proven UI flow and
 prescribed story beats. Other modes can build their own narrative or
-nonlinear structure, with no synthetic-human age ban, default blur,
+nonlinear structure, with no AI-generated-human age ban, default blur,
 mandatory text suppression, or arbitrary product-screen percentage.
 Marketing-specific lint is not a replacement for the general film
 crew's creative development and encoded review.
 
 **Flexible storytelling schemas and preflight:** In addition to the
 existing verified-product storyboard, `schemas/creative-storyboard.schema.json`
-accepts free-form scene roles, generated images/video/3D, fictional
+accepts free-form scene roles, generated images/video/3D, scripted
 people, children/patients, full speculative UI, intentional silence,
 non-linear order and form-specific transitions. `job.creativeMode`
 is available to the wider studio workflow. The general screenplay
@@ -94,7 +94,7 @@ Viewer-facing `briefing`, `training`, `explainer`, and `series-episode` require 
 Governed Deepgram Flux batch TTS uses `scripts/deepgram_cli.py`. Select `--voice flux-haley-en` for prepared support prompts. Existing calls default to Sienna. The CLI quotes by default. Execution requires intact shared accounting or a reviewed owner-authorized bounded epoch. See `skills/produce/references/content-controls.md`.
 
 Runware training stills: `kit/cloud/cloud-ai.mjs illustration` provides an explicitly selected,
-synthetic-only, single-model job with resumable polling, a $1 per-job spend bound, private
+generated-stills-only, single-model job with resumable polling, a $1 per-job spend bound, private
 hash-bound output, a content-hashed output inventory (`jobs/runware/<id>/inventory.json`) and
 human review.
 See `kit/cloud/README.md` for the job and retention contract. It does not publish an asset,

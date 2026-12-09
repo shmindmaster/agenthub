@@ -34,12 +34,12 @@ node cloud-ai.mjs qa     --images <contact-sheet.jpg> [...] --prompt <context> -
   `{ "subscriptionId": "<id>", "azureOpenAI": { "endpoint": "https://<account>.cognitiveservices.azure.com/", "deployment": "gpt-6-luna" } }`.
 * Keys are read by name from the environment, then the Windows user environment, and are never printed.
 
-### Synthetic Runware training stills
+### Generated Runware training stills
 
 `cloud-ai.mjs illustration --provider runware` is separate from product capture and produces
-one or more **illustrative** stills, never a published training asset. It supports only
-`runware:z-image@0` and synthetic source material. Product repositories remain read-only
-media inputs; put the private input JSON and synthetic source file in `MEDIA_STUDIO_ROOT`
+one or more **generated concept** stills, never a published training asset. It supports only
+`runware:z-image@0` and generated source material. Product repositories remain read-only
+media inputs; put the private input JSON and generated source file in `MEDIA_STUDIO_ROOT`
 (or `%LOCALAPPDATA%\AgentHub\media-studio`). The adapter snapshots and hashes the source,
 records the source revision, objective, scope, prompt/config hashes and cost estimate, and
 stores downloaded PNGs by content hash in that workspace. New job directories are private

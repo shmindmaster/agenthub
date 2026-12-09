@@ -19,9 +19,9 @@ You use more than one coding agent. Each keeps its own MCP servers, skills and i
 - **What is unsafe:** secrets written into MCP config and plain-`http://` remote servers. Recognised secrets are redacted (by name or by format) before printing anything; it cannot recognise a secret that has neither, so read a report before you post it publicly.
 - **Where your agents disagree:** the same MCP server defined differently, a server one agent has and another lacks, and instruction files that diverge.
 
-## Sample output (synthetic demo home)
+## Sample output (example home directory)
 
-This is real `audit` output against a made-up home directory with fake tokens, trimmed. The full text is in [`docs/assets/doctor-demo.txt`](docs/assets/doctor-demo.txt). Your own run will show your machine.
+This is real `audit` output against a constructed example home directory with planted test tokens, trimmed. The full text is in [`docs/assets/doctor-demo.txt`](docs/assets/doctor-demo.txt). Your own run will show your machine.
 
 ```text
 AgentHub audit: 6 agents · 25 MCP servers · 37 skills · 6 instruction files
