@@ -650,15 +650,15 @@ agent:
 
     # a URL carrying user info prints as "set" even under a key that does not look secret
     $urlFile = Join-Path $fx '.fx/url.json'
-    Write-Bytes $urlFile '{"baseURL":"https://fxuser:FAKE-URLPASS@host.example/v1","cache":"fxuser:FAKE-CACHEPASS@cache.example:6379"}'
+    Write-Bytes $urlFile '{"baseURL":"https://fxuser:FAKE-URLPASS@example.com/v1","cache":"fxuser:FAKE-CACHEPASS@example.com:6379"}'
     $registry = Join-Path $root 'reg-url.json'
     New-RegistryFile $registry @(
-        @{ host = 'url'; file = '~/.fx/url.json'; format = 'json'; op = 'set'; key = @('baseURL'); value = 'https://host.example/v1' }
-        @{ host = 'url'; file = '~/.fx/url.json'; format = 'json'; op = 'set'; key = @('cache'); value = 'cache.example:6379' }
+        @{ host = 'url'; file = '~/.fx/url.json'; format = 'json'; op = 'set'; key = @('baseURL'); value = 'https://example.com/v1' }
+        @{ host = 'url'; file = '~/.fx/url.json'; format = 'json'; op = 'set'; key = @('cache'); value = 'example.com:6379' }
     )
     $run = Invoke-Std @('--home', $fx, '--registry', $registry, '--overlay-file', $overlay)
-    Assert-True ($run.Text -match 'baseURL: drift \(set -> https://host.example/v1\)' -and -not $run.Text.Contains('FAKE-URLPASS')) "a URL with user info must print as set: $($run.Text)"
-    Assert-True ($run.Text -match 'cache: drift \(set -> cache.example:6379\)' -and -not $run.Text.Contains('FAKE-CACHEPASS')) "user:password@host without a scheme must print as set: $($run.Text)"
+    Assert-True ($run.Text -match 'baseURL: drift \(set -> https://example.com/v1\)' -and -not $run.Text.Contains('FAKE-URLPASS')) "a URL with user info must print as set: $($run.Text)"
+    Assert-True ($run.Text -match 'cache: drift \(set -> example.com:6379\)' -and -not $run.Text.Contains('FAKE-CACHEPASS')) "user:password@host without a scheme must print as set: $($run.Text)"
 
     # --- deleteFiles --------------------------------------------------------------------------
     $stale = Join-Path $fx '.fx/stale'
