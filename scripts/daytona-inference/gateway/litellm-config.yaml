@@ -15,5 +15,19 @@ litellm_settings:
 router_settings:
   allowed_fails: 1
   cooldown_time: 10
-  fallbacks: []
+  # Azure-hosted coding aliases retry on a non-Azure group after ANY error: 400, 401, 429 / peak-load, 5xx,
+  # timeout, and over-window prompts too (tested on LiteLLM 1.110.3; general fallbacks do not filter by error
+  # type, and context_window_fallbacks does not stop that). llm-* has no fallback.
+  fallbacks:
+    - azure-deepseek-v4-pro: ["deepseek-v4-pro"]
+    - coding-balanced: ["deepseek-v4-pro"]
+    - azure-deepseek-v4.1-flash: ["deepseek-v4.1-flash"]
+    - coding-economy: ["deepseek-v4.1-flash"]
+    - azure-kimi-k2.7-code: ["kimi-k3.1-pro"]
+    - coding-fast: ["kimi-k3.1-pro"]
+    - azure-kimi-k3.1-pro: ["kimi-k3.1-pro"]
+    - coding-premium: ["kimi-k3.1-pro"]
+    - coding-review: ["claude-sonnet-4-6"]
+    - long-context: ["claude-sonnet-5-5"]
+  # No context-window fallback for the own-GPU model: an over-window prompt must fail, not become a paid call elsewhere.
   context_window_fallbacks: []
