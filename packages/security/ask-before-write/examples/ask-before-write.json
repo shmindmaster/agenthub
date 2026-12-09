@@ -1,0 +1,13 @@
+{
+  "read": [
+    "mcp__*__get_*",
+    "mcp__*__list_*",
+    "mcp__*__search_*",
+    "mcp__*__read_*",
+    { "tool": "mcp__mail__send_email", "args": { "dry_run": true } }
+  ],
+  "write": ["mcp__*__create_*", "mcp__*__update_*"],
+  "deny": ["mcp__*__delete_*", "mcp__*__drop_*"],
+  "unmatched": "ask",
+  "bypass": "deny"
+}
