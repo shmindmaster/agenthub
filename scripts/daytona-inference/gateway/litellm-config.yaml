@@ -15,5 +15,17 @@ litellm_settings:
 router_settings:
   allowed_fails: 1
   cooldown_time: 10
-  fallbacks: []
-  context_window_fallbacks: []
+  # Azure token-rate / peak-load errors (429 or a mid-stream "exceeds the maximum usage size allowed during peak load"
+  # event) retry on a non-Azure route. Only the coding aliases and their Azure targets: the llm-* aliases must stay on Azure.
+  fallbacks:
+    - azure-deepseek-v4-pro: ["deepseek-v4-pro"]
+    - coding-balanced: ["deepseek-v4-pro"]
+    - azure-deepseek-v4.1-flash: ["deepseek-v4.1-flash"]
+    - coding-economy: ["deepseek-v4.1-flash"]
+    - azure-kimi-k2.7-code: ["kimi-k3.1-pro"]
+    - coding-fast: ["kimi-k3.1-pro"]
+    - azure-kimi-k3.1-pro: ["kimi-k3.1-pro"]
+    - coding-premium: ["kimi-k3.1-pro"]
+  # A prompt larger than the own-GPU model's window overflows to a 1M-context alias.
+  context_window_fallbacks:
+    - qwen4-35b-uncensored: ["claude-sonnet-5-5"]
