@@ -14,6 +14,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createRunRecord, handleExportOutcome, reconcileCleanup, sanitizeText } from './remote-lifecycle.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const SDK = '2.2.0';
@@ -24,11 +25,12 @@ const quote = (s) => `'${s.split("'").join("'\"'\"'")}'`;
 export function parseArgs(argv) {
   const cut = argv.indexOf('--');
   const head = cut < 0 ? argv : argv.slice(0, cut);
-  const o = { repo: '.', cpu: 8, memory: 16, disk: 40, minutes: 60, put: [], get: [], command: '' };
+  const o = { repo: '.', cpu: 8, memory: 16, disk: 40, minutes: 60, put: [], get: [], command: '', preserveOnExportFailure: false };
   const words = cut < 0 ? [] : argv.slice(cut + 1);
   o.command = words.length === 1 ? words[0] : words.map((w) => (/^[A-Za-z0-9_@%+=:,./-]+$/.test(w) ? w : quote(w))).join(' ');
   for (let i = 0; i < head.length; i += 2) {
     const key = head[i].replace(/^--/, '');
+    if (key === 'preserve-on-export-failure') { o.preserveOnExportFailure = true; i--; continue; }
     const value = head[i + 1];
     if (!head[i].startsWith('--') || value === undefined) throw new Error(`unexpected argument ${head[i]}`);
     if (key === 'put' || key === 'get') {
@@ -39,8 +41,10 @@ export function parseArgs(argv) {
       const n = Number(value);
       if (!(n > 0) || n > MAX[key]) throw new Error(`--${key} must be above 0 and at most ${MAX[key]}`);
       o[key] = n;
-    } else if (['owner', 'repo', 'image', 'script'].includes(key)) o[key] = value;
-    else throw new Error(`unknown option --${key}`);
+    } else if (['owner', 'repo', 'image', 'script', 'run-record', 'checkpoint', 'task-id', 'policy-revision'].includes(key)) {
+      const camel = key.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+      o[camel] = value;
+    } else throw new Error(`unknown option --${key}`);
   }
   if (!/^[a-z0-9][a-z0-9-]*$/.test(o.owner || '')) throw new Error('--owner <project> is required (lower case, digits, hyphens): every box is labelled with who it is for');
   if (o.script && o.command.trim()) throw new Error('give --script or a command after --, not both');
@@ -138,8 +142,40 @@ export async function main(argv) {
   let box;
   let code = null;
   let stopping = false;
+  let preserveBox = false;
+  const runRecord = createRunRecord({
+    runId: `${o.owner}-${started.toString(36)}`,
+    taskId: o.taskId || null,
+    parentOwner: o.owner,
+    policyRevision: o.policyRevision || 'unspecified',
+    provider: 'daytona',
+    sourceRevision: revision,
+    templateRevision: o.image || 'default',
+    timeoutSeconds: Math.round(o.minutes * 60),
+    persistenceMode: o.preserveOnExportFailure ? 'bounded_recovery' : 'ephemeral',
+  });
+  const writeRecord = () => {
+    const targets = [o.runRecord, o.checkpoint].filter(Boolean);
+    for (const target of targets) {
+      const out = resolve(target);
+      mkdirSync(dirname(out), { recursive: true });
+      writeFileSync(out, JSON.stringify(runRecord, null, 2) + '\n');
+    }
+  };
   const cleanup = async () => {
-    if (box) { const b = box; box = null; try { await daytona.v2.delete(b); say('box deleted'); } catch (e) { say(`box ${b.id} was not deleted (${e.message}); its hard limit removes it`); } }
+    if (box && !preserveBox) {
+      const b = box;
+      box = null;
+      reconcileCleanup(runRecord, { requested: true, providerConfirmed: false, state: 'delete_requested' });
+      try {
+        await daytona.v2.delete(b);
+        reconcileCleanup(runRecord, { requested: true, providerConfirmed: true, guestStopped: true, state: 'deleted' });
+        say('box deleted');
+      } catch (e) {
+        say(`box ${b.id} was not deleted (${sanitizeText(e.message)}); its hard limit removes it`);
+      }
+    }
+    writeRecord();
     rmSync(tmp, { recursive: true, force: true });
   };
   const onSignal = async () => { if (stopping) return; stopping = true; say('stopped; deleting the box'); await cleanup(); process.exit(130); };
@@ -149,8 +185,10 @@ export async function main(argv) {
     const { Daytona, ImageBuilder } = loadSdk();
     daytona = new Daytona();
     const image = o.image || await ensureImage(daytona.v2, ImageBuilder, say);
+    runRecord.templateRevision = image;
     const run = `${o.owner}-${started.toString(36)}`;
     box = await daytona.v2.create(image, { resources: { cpu: o.cpu, memory: o.memory, disk: o.disk }, lifecyclePolicy: { timeoutSeconds: Math.round(o.minutes * 60), onTimeout: 'delete' }, labels: { owner: o.owner, run }, waitSeconds: 300 });
+    runRecord.resourceIds.sandboxId = box.id;
     if (box.state !== 'started') await box.wait();
     say(`box ${box.id}, run ${run}, ${o.cpu} cores, ${o.memory} GiB, hard limit ${o.minutes} min, revision ${revision.slice(0, 12)}`);
     const again = (step) => retry(step, { say });
@@ -164,11 +202,35 @@ export async function main(argv) {
     await again(() => box.fs.uploadFile(join(tmp, 'cmd.sh'), '/work/cmd.sh'));
     const handle = await box.process.start('bash /work/cmd.sh', { tag: 'run' });
     code = await follow(handle, { again: (step) => retry(step, { say, tries: 60 }) }); // a long run may be cut more than once
+    const artifacts = [];
+    const exportErrors = [];
     for (const [from, to] of o.get) {
       try {
         const local = await fetchVerified(box, from, resolve(to), again);
+        artifacts.push({ remotePath: from, localPath: resolve(to), sha256: local.sha, sizeBytes: local.size, verified: true });
         say(`${to} ${local.sha.slice(0, 12)} ${local.size} bytes`);
-      } catch (e) { code ||= 1; say(`${from}: ${e.message}`); }
+      } catch (e) {
+        code ||= 1;
+        exportErrors.push(`${from}: ${e.message}`);
+        say(`${from}: ${e.message}`);
+      }
+    }
+    if (o.get.length > 0) {
+      if (exportErrors.length > 0) {
+        preserveBox = Boolean(o.preserveOnExportFailure);
+        handleExportOutcome(runRecord, {
+          ok: false,
+          error: exportErrors.join('; '),
+          checkpointPath: o.checkpoint || o.runRecord || null,
+          preserveOnFailure: o.preserveOnExportFailure,
+        });
+      } else {
+        handleExportOutcome(runRecord, {
+          ok: true,
+          artifacts,
+          checkpointPath: o.checkpoint || o.runRecord || null,
+        });
+      }
     }
   } finally {
     if (!stopping) await cleanup();

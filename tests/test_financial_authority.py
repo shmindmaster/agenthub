@@ -1073,3 +1073,317 @@ def test_json_policy_loads_without_yaml_and_keeps_hash(tmp_path, monkeypatch):
     js.write_text(json.dumps(pol.load_policy(yml), default=str), encoding="utf-8")
     monkeypatch.setitem(sys.modules, "yaml", None)  # any yaml import now fails
     assert pol.policy_hash(pol.load_policy(js)) == pol.policy_hash(p)
+
+
+# 17 Wave 3 FIN-01..19 unittest suite (synthetic accounts/amounts only)
+import importlib.util  # noqa: E402
+import tempfile  # noqa: E402
+import unittest  # noqa: E402
+
+
+def _load_cli_module():
+    spec = importlib.util.spec_from_file_location("agenthub_finance_cli_w3", CLI)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+class TestWave3FinancialAuthority(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp_dir = Path(self._tmp.name)
+        self.clock = Clock(T0)
+        self.cli = _load_cli_module()
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _mk_ledger(self, policy=None, name="w3.sqlite", reconcile=True):
+        led = Ledger(str(self.tmp_dir / name), policy or base_policy(), self.clock)
+        if reconcile:
+            for a in led.policy["accounts"]:
+                led.touch_reconciled(a)
+        return led
+
+    def test_fin_01_combined_inference_and_category_independence(self):
+        led = self._mk_ledger()
+        self.assertTrue(res(led, "alpha", "gpu", 60, "fin01-g").approved)
+        self.assertTrue(res(led, "alpha", "bedrock", 39, "fin01-b").approved)
+        d = res(led, "alpha", "bedrock", 1, "fin01-over")
+        self.assertFalse(d.approved)
+        self.assertIn("insufficient_inference", d.codes)
+        # Category independence: other_services cannot borrow from inference or vice versa
+        self.assertTrue(res(led, "alpha", "other_services", 49, "fin01-o").approved)
+        self.assertFalse(res(led, "alpha", "other_services", 1, "fin01-o2").approved)
+
+    def test_fin_02_simultaneous_monthly_and_annual_ceilings(self):
+        p = base_policy()
+        p["accounts"]["alpha"]["annual_total_usd"] = 150
+        led = self._mk_ledger(p)
+        d = res(led, "alpha", "inference", 99, "fin02-m1")
+        self.assertTrue(d.approved)
+        led.settle(d.reservation_id, 99)
+        led.reconcile_actual("alpha", "2026-03", "inference", 99, self.clock())
+        self.clock.advance(days=30)
+        led.touch_reconciled("alpha")
+        d2 = res(led, "alpha", "inference", 60, "fin02-m2")
+        self.assertFalse(d2.approved)
+        self.assertEqual(d2.codes, ["insufficient_annual_total"])
+        self.assertTrue(res(led, "alpha", "inference", 50, "fin02-m3").approved)
+
+    def test_fin_03_safety_allowance_and_scope_validation(self):
+        led = self._mk_ledger()
+        self.assertFalse(res(led, "beta", "inference", 40, "fin03-safe").approved)
+        self.assertIn("ceiling_override_attempt",
+                      led.reserve("alpha", "inference", 1, "fin03-ov", 60, {**scope(), "raise_ceiling": True}).codes)
+        self.assertIn("missing_scope_field",
+                      led.reserve("alpha", "inference", 1, "fin03-ms", 60, {"task_id": "t"}).codes)
+        self.assertIn("scope_account_mismatch",
+                      led.reserve("alpha", "inference", 1, "fin03-mm", 60, scope("beta")).codes)
+
+    def test_fin_04_client_coverage_and_role_separation(self):
+        led = self._mk_ledger()
+        with self.assertRaises(PermissionDenied):
+            led.reconcile_actual("alpha", "2026-03", "inference", 0, T0, caller_role="scoped_agent")
+        with self.assertRaises(PermissionDenied):
+            led.update_policy(base_policy(), caller_role="scoped_agent")
+        self.assertEqual(pol.client_coverage(base_policy(), ["agent-one", "agent-two"]), [])
+
+    def test_fin_05_07_flexible_preference_subordinate_to_caps_ownership_residency(self):
+        led = self._mk_ledger(overlay_policy())
+        # Fill alpha inference up to ceiling - safety (100 - 15 = 85)
+        self.assertTrue(res(led, "alpha", "gpu", 85, "fin05-fill").approved)
+        cands = [
+            cand("a-gpu", "warm_gpu", "alpha", cost=1.0),
+            cand("b-bed", "bedrock_ondemand", "beta", cost=1.2),
+        ]
+        # 70/30 preference yields to alpha's exhausted cap and routes to beta
+        p = router.plan(task("fin05-1"), cands, led)
+        self.assertTrue(p.approved)
+        self.assertEqual(p.chosen.account, "beta")
+        # Yields to ownership
+        owned = router.plan(task("fin05-2", accounts=["alpha"]), cands, led)
+        self.assertFalse(owned.approved)
+        # Yields to residency / region
+        bad_reg = [router.Candidate("r1", "bedrock_ondemand", "beta", "eu-west-1", "m", execution_usd=1.0,
+                                    capabilities=frozenset({"chat"}))]
+        reg_plan = router.plan(task("fin05-3", accounts=["beta"]), bad_reg, led)
+        self.assertFalse(reg_plan.approved)
+        self.assertEqual(reg_plan.rejected[0]["reason"], "region_not_approved")
+
+    def test_fin_06_policy_invariants_rejected(self):
+        p = base_policy()
+        p["budget_rules"]["cross_category_borrowing"] = True
+        self.assertTrue(any("cross_category_borrowing" in e for e in pol.validate_policy(p)))
+
+    def test_fin_08_utc_month_boundary_chicago_display_and_undefined_annual_period(self):
+        fmt = self.cli.format_utc_and_chicago("2027-01-01T00:00:00Z")
+        self.assertEqual(fmt["utc_month"], "2027-01")
+        self.assertEqual(fmt["utc_year"], "2027")
+        self.assertEqual(fmt["display_chicago"], "2026-12-31 18:00:00 America/Chicago")
+        p = base_policy()
+        p["annual_period"] = None
+        led = Ledger(str(self.tmp_dir / "undef_ann.sqlite"), p, self.clock)
+        led.touch_reconciled("alpha")
+        d = self.cli.admit_with_period_check(led, "alpha", "inference", 1.0, "fin08-undef", 60, scope("alpha"))
+        self.assertFalse(d.approved)
+        self.assertEqual(d.codes, ["undefined_annual_period"])
+
+    def test_fin_09_authority_cost_vs_net_payable_promo_credits(self):
+        costs = self.cli.compute_authority_and_net_cost(
+            gross_usd=100.0, contract_discount_usd=20.0, fees_taxes_usd=5.0, promo_credit_usd=50.0
+        )
+        self.assertEqual(costs["authority_cost_usd"], 85.0)
+        self.assertEqual(costs["net_payable_usd"], 35.0)
+        led = self._mk_ledger()
+        # Ceiling is 100 - 1 safety = 99; promo credit NEVER enlarges ceiling to allow 85 + 20 = 105
+        self.assertTrue(res(led, "alpha", "inference", costs["authority_cost_usd"], "fin09-auth").approved)
+        d_over = res(led, "alpha", "inference", 20.0, "fin09-promo-no-expand")
+        self.assertFalse(d_over.approved)
+        self.assertIn("insufficient_inference", d_over.codes)
+
+    def test_fin_10_retired_daily_50_and_hourly_2_50_rules(self):
+        led = self._mk_ledger()
+        # 49 + 2 = 51 in one day is allowed when monthly/annual headroom exists
+        self.assertTrue(res(led, "alpha", "inference", 49.0, "fin10-49").approved)
+        self.assertTrue(res(led, "alpha", "inference", 2.0, "fin10-2").approved)
+        # $2.40/hr without explicit account/resource authority is DENIED
+        c = router.Candidate("unauth", "warm_gpu", "gamma", "us-east-1", "m", execution_usd=2.40,
+                             capabilities=frozenset({"chat"}))
+        p = router.plan(task("fin10-noauth", accounts=["alpha"]), [c], led)
+        self.assertFalse(p.approved)
+        self.assertEqual(p.rejected[0]["reason"], "account_not_allowed")
+
+    def test_fin_11_ordinary_services_separate_and_protected(self):
+        p = overlay_policy()
+        p["accounts"]["alpha"]["protected_services"] = ["ecs:us-east-1:alpha-prod"]
+        led = self._mk_ledger(p)
+        self.assertTrue(res(led, "alpha", "other_services", 40.0, "fin11-oth").approved)
+        self.assertEqual(led.status("alpha")["envelopes"]["inference"]["available_usd"], 85.0)
+        cont = self.cli.verify_existing_reservation_or_continuity(
+            led, "alpha", essential_continuity=True, service_id="ecs:us-east-1:alpha-prod"
+        )
+        self.assertTrue(cont["allowed"])
+
+    def test_fin_12_matched_billing_replaces_estimate_without_double_count(self):
+        p = base_policy()
+        p["accounts"]["alpha"]["monthly_inference_usd"] = 300
+        p["accounts"]["alpha"]["monthly_total_usd"] = 350
+        p["safety_allowance_usd"] = 5.0
+        led = self._mk_ledger(p)
+        led.reconcile_actual("alpha", "2026-03", "inference", 50.0, self.clock())
+        d_est = res(led, "alpha", "gpu", 10.0, "fin12-est")
+        led.settle(d_est.reservation_id, 10.0)
+        self.assertTrue(res(led, "alpha", "gpu", 20.0, "fin12-fut").approved)
+        # Before matched billing: 300 - 50 - 10 - 20 - 5 = 215
+        self.assertEqual(led.status("alpha")["envelopes"]["inference"]["available_usd"], 215.0)
+        self.clock.advance(minutes=5)
+        led.reconcile_actual("alpha", "2026-03", "inference", 60.0, self.clock(), breakdown={"gpu": 60.0, "bedrock": 0.0})
+        inf = led.status("alpha")["envelopes"]["inference"]
+        self.assertEqual(inf["incurred_usd"], 60.0)
+        self.assertEqual(inf["unreported_incurred_estimate_usd"], 0.0)
+        self.assertEqual(inf["outstanding_reservations_usd"], 20.0)
+        self.assertEqual(inf["available_usd"], 215.0)
+
+    def test_fin_13_unknown_category_constrains_all_candidates_counts_once(self):
+        led = self._mk_ledger()
+        uid = led.record_unclassified("alpha", "2026-03", 10.0, ["inference", "other_services"])
+        st = led.status("alpha")["envelopes"]
+        self.assertEqual(st["inference"]["available_usd"], 89.0)
+        self.assertEqual(st["other_services"]["available_usd"], 39.0)
+        # Account liability counted ONCE ($10, not $20): 150 - 10 - 1(safety) = 139
+        self.assertEqual(st["monthly_total"]["available_usd"], 139.0)
+        led.classify_spend(uid, "other_services")
+        st2 = led.status("alpha")["envelopes"]
+        self.assertEqual(st2["inference"]["available_usd"], 99.0)
+        self.assertEqual(st2["other_services"]["available_usd"], 39.0)
+        self.assertEqual(st2["monthly_total"]["available_usd"], 139.0)
+
+    def test_fin_14_synchronized_last_dollar_and_idempotency(self):
+        p = base_policy()
+        p["accounts"]["alpha"]["monthly_inference_usd"] = 2.0
+        p["accounts"]["alpha"]["monthly_total_usd"] = 52.0
+        p["safety_allowance_usd"] = 1.0
+        led = self._mk_ledger(p)  # available = 1.00
+        outcomes = []
+        lock = threading.Lock()
+
+        def try_reserve(i):
+            d = res(led, "alpha", "inference", 0.75, f"fin14-conc-{i}")
+            with lock:
+                outcomes.append(d.approved)
+
+        with ThreadPoolExecutor(max_workers=2) as ex:
+            list(ex.map(try_reserve, range(2)))
+        self.assertEqual(sum(outcomes), 1)
+        self.assertAlmostEqual(led.status("alpha")["envelopes"]["inference"]["available_usd"], 0.25)
+        # Idempotency key deduplication
+        a = res(led, "alpha", "inference", 0.20, "fin14-idem")
+        b = res(led, "alpha", "inference", 0.20, "fin14-idem")
+        self.assertTrue(a.approved and b.approved and b.idempotent_replay)
+        self.assertEqual(a.reservation_id, b.reservation_id)
+
+    def test_fin_15_period_rollover_retains_unresolved_reservation_no_unused_carryover(self):
+        led = self._mk_ledger()
+        d = res(led, "alpha", "inference", 20.0, "fin15-lease", ttl=86400 * 60)
+        self.assertTrue(d.approved)
+        self.clock.dt = datetime(2026, 4, 1, 0, 1, tzinfo=timezone.utc)
+        led.touch_reconciled("alpha")
+        inf = led.status("alpha")["envelopes"]["inference"]
+        self.assertEqual(inf["outstanding_reservations_usd"], 20.0)
+        # Ceiling remains 100 (unused March allowance does NOT carry forward): 100 - 20 - 1 = 79
+        self.assertEqual(inf["available_usd"], 79.0)
+
+    def test_fin_16_stale_missing_unverifiable_ledger_fail_closed(self):
+        led = self._mk_ledger()
+        existing = res(led, "alpha", "inference", 5.0, "fin16-existing", ttl=7200)
+        self.assertTrue(existing.approved)
+        self.clock.advance(seconds=3601)  # stale
+        self.assertFalse(res(led, "alpha", "inference", 1.0, "fin16-new").approved)
+        # Discretionary denied
+        deny = self.cli.verify_existing_reservation_or_continuity(led, "alpha")
+        self.assertFalse(deny["allowed"])
+        # Referenced verifiable existing reservation allowed
+        ok_res = self.cli.verify_existing_reservation_or_continuity(led, "alpha", reservation_id=existing.reservation_id)
+        self.assertTrue(ok_res["allowed"])
+        # Documented essential continuity allowed
+        ok_cont = self.cli.verify_existing_reservation_or_continuity(led, "alpha", essential_continuity=True)
+        self.assertTrue(ok_cont["allowed"])
+
+    def test_fin_17_fallback_and_retry_readmission_zero_disallowed_calls(self):
+        led = self._mk_ledger()
+        calls = []
+
+        def invoke(c, dec):
+            calls.append((c.id, dec.reservation_id))
+
+        disallowed = [
+            cand("wallet_overage", "wallet_overage", "alpha", cost=1.0),
+            cand("payg_wallet", "payg_wallet", "alpha", cost=1.0),
+            cand("bedrock_plan_overflow", "bedrock_plan_overflow", "alpha", cost=1.0),
+            cand("ondemand_ec2_from_api_perm", "ondemand_ec2_from_api_perm", "alpha", cost=1.0),
+            cand("od", "ondemand_gpu", "alpha", cost=1.0),
+            cand("new_acct", "bedrock_ondemand", "gamma", cost=1.0),
+            cand("bad_reg", "bedrock_ondemand", "alpha", cost=1.0),
+        ]
+        disallowed[-1].region = "eu-central-1"
+        r1 = self.cli.admit_fallback(task("fin17-bad"), disallowed, led, retry_attempt=1, invoke_fn=invoke)
+        self.assertFalse(r1["approved"])
+        self.assertFalse(r1["invoked"])
+        self.assertEqual(len(calls), 0)
+
+        # Permitted alternate re-admits full retry liability
+        permitted = [cand("bed-ok", "bedrock_ondemand", "alpha", cost=2.0)]
+        r2 = self.cli.admit_fallback(task("fin17-ok"), permitted, led, retry_attempt=1, invoke_fn=invoke)
+        self.assertTrue(r2["approved"])
+        self.assertTrue(r2["invoked"])
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(led.status("alpha")["envelopes"]["inference"]["outstanding_reservations_usd"], 2.0)
+
+    def test_fin_18_shared_inference_pool_covers_all_inference_components(self):
+        led = self._mk_ledger()
+        comps = [
+            {"component": "gpu_serving", "amount_usd": 40.0},
+            {"component": "managed_bedrock", "amount_usd": 20.0},
+            {"component": "embeddings", "amount_usd": 10.0},
+            {"component": "serving_storage", "amount_usd": 10.0},
+            {"component": "warmup", "amount_usd": 10.0},
+            {"component": "retry", "amount_usd": 9.0},
+        ]
+        decs = self.cli.admit_shared_inference_components(led, "alpha", comps, "fin18", 3600, scope("alpha"))
+        self.assertTrue(all(d.approved for d in decs))
+        self.assertEqual(led.status("alpha")["envelopes"]["inference"]["available_usd"], 0.0)
+        # Overlap beyond shared pool is denied
+        over = self.cli.admit_shared_inference_components(
+            led, "alpha", [{"component": "overlap", "amount_usd": 1.0}], "fin18-ov", 3600, scope("alpha")
+        )
+        self.assertFalse(over[0].approved)
+
+    def test_fin_19_ambiguous_launch_and_controller_safe_shutdown(self):
+        led = self._mk_ledger()
+        fleet = spot.WorkerFleet()
+        fleet.request("req-19", "poolA", 0.0)
+        fleet.advance("req-19", "provisioning", 1.0)
+        d = res(led, "alpha", "gpu", 15.0, "fin19-lease")
+        self.assertTrue(d.approved)
+        # Ambiguous launch retains reservation until reconciled
+        amb = self.cli.reconcile_ambiguous_launch(fleet, led, "req-19", d.reservation_id, observed_instance_id=None)
+        self.assertFalse(amb["released"])
+        self.assertEqual(amb["status"], "retained_pending_reconciliation")
+        self.assertEqual(led.status("alpha")["envelopes"]["inference"]["outstanding_reservations_usd"], 15.0)
+        # Controller shutdown disables replacement desire BEFORE releasing resources and itemizes retained liability
+        shut = self.cli.safe_controller_shutdown(
+            fleet,
+            led,
+            "req-19",
+            now=2.0,
+            reservation_id=d.reservation_id,
+            retained_resources=[{"type": "ebs_snapshot", "id": "snap-001"}],
+            ambiguous_launch=False,
+        )
+        self.assertTrue(shut["replacement_disabled_before_release"])
+        self.assertFalse(shut["should_recreate"])
+        self.assertTrue(shut["released_reservation"])
+        self.assertEqual(shut["retained_liability"], [{"type": "ebs_snapshot", "id": "snap-001"}])
+        self.assertEqual(led.status("alpha")["envelopes"]["inference"]["outstanding_reservations_usd"], 0.0)
+

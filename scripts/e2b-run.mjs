@@ -7,19 +7,21 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createRunRecord, handleExportOutcome, reconcileCleanup, sanitizeText } from './remote-lifecycle.mjs';
 
 const SDK = '2.67.1';
 const quote = (s) => `'${s.split("'").join("'\"'\"'")}'`;
 
 export function parseArgs(argv) {
   const cut = argv.indexOf('--');
-  const options = { repo: '.', minutes: 60, put: [], get: [], command: '' };
+  const options = { repo: '.', minutes: 60, put: [], get: [], command: '', preserveOnExportFailure: false };
   const head = cut < 0 ? argv : argv.slice(0, cut);
   const words = cut < 0 ? [] : argv.slice(cut + 1);
   options.command = words.length === 1 ? words[0] : words.map(quote).join(' ');
   for (let i = 0; i < head.length; i += 2) {
     const key = head[i].replace(/^--/, '');
     if (key === 'archive' || key === 'openwiki') { options[key] = true; i--; continue; }
+    if (key === 'preserve-on-export-failure') { options.preserveOnExportFailure = true; i--; continue; }
     const value = head[i + 1];
     if (!head[i].startsWith('--') || value === undefined) throw new Error(`unexpected argument ${head[i]}`);
     if (key === 'put' || key === 'get') {
@@ -29,8 +31,10 @@ export function parseArgs(argv) {
     } else if (key === 'minutes') {
       options.minutes = Number(value);
       if (!Number.isFinite(options.minutes) || options.minutes <= 0 || options.minutes > 1440) throw new Error('--minutes must be above 0 and at most 1440');
-    } else if (['owner', 'repo', 'template', 'script'].includes(key)) options[key] = value;
-    else throw new Error(`unknown option --${key}`);
+    } else if (['owner', 'repo', 'template', 'script', 'run-record', 'checkpoint', 'task-id', 'policy-revision'].includes(key)) {
+      const camel = key.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+      options[camel] = value;
+    } else throw new Error(`unknown option --${key}`);
   }
   if (!/^[a-z0-9][a-z0-9-]*$/.test(options.owner || '')) throw new Error('--owner <project> is required');
   if (options.script && options.command.trim()) throw new Error('give --script or a command after --, not both');
@@ -71,15 +75,42 @@ export async function main(argv) {
   let box;
   let creation;
   let stopping = false;
+  let preserveSandbox = false;
+  const runRecord = createRunRecord({
+    runId: `${options.owner}-${Date.now().toString(36)}`,
+    taskId: options.taskId || null,
+    parentOwner: options.owner,
+    policyRevision: options.policyRevision || 'unspecified',
+    provider: 'e2b',
+    sourceRevision: revision,
+    templateRevision: options.template || 'default',
+    timeoutSeconds: Math.round(options.minutes * 60),
+    persistenceMode: options.preserveOnExportFailure ? 'bounded_recovery' : 'ephemeral',
+  });
+  const writeRecord = () => {
+    const targets = [options.runRecord, options.checkpoint].filter(Boolean);
+    for (const target of targets) {
+      const out = resolve(target);
+      mkdirSync(dirname(out), { recursive: true });
+      writeFileSync(out, JSON.stringify(runRecord, null, 2) + '\n');
+    }
+  };
   const cleanup = async () => {
     if (creation && !box) {
       try { box = await creation; } catch { /* Creation failed without a sandbox to clean up. */ }
     }
-    if (box) {
+    if (box && !preserveSandbox) {
       const sandbox = box;
       box = null;
-      try { await sandbox.kill(); } catch (error) { process.stderr.write(`Sandbox cleanup failed: ${error.message}\n`); }
+      reconcileCleanup(runRecord, { requested: true, providerConfirmed: false, state: 'delete_requested' });
+      try {
+        await sandbox.kill();
+        reconcileCleanup(runRecord, { requested: true, providerConfirmed: true, guestStopped: true, state: 'deleted' });
+      } catch (error) {
+        process.stderr.write(`Sandbox cleanup failed: ${sanitizeText(error.message)}\n`);
+      }
     }
+    writeRecord();
     rmSync(temp, { recursive: true, force: true });
   };
   const stop = async () => { if (stopping) return; stopping = true; await cleanup(); process.exit(130); };
@@ -92,6 +123,7 @@ export async function main(argv) {
     const createOptions = { timeoutMs: Math.round(options.minutes * 60000), metadata: { owner: options.owner } };
     creation = options.template ? Sandbox.create(options.template, createOptions) : Sandbox.create(createOptions);
     box = await creation;
+    runRecord.resourceIds.sandboxId = box.sandboxId;
     if (stopping) return 130;
     process.stderr.write(`E2B sandbox ${box.sandboxId}, revision ${revision.slice(0, 12)}, limit ${options.minutes} minutes\n`);
     const remoteSource = options.archive ? '/home/user/src.tar' : '/home/user/src.bundle';
@@ -116,17 +148,42 @@ export async function main(argv) {
     await box.files.write('/home/user/command.sh', `export TERM=dumb\n${options.openwiki ? 'export PATH="$HOME/.local/bin:$PATH"\n' : ''}cd /home/user/repo\n${command}\n`);
     const result = await runCommand(box, 'bash /home/user/command.sh', { timeoutMs: Math.round(options.minutes * 60000), envs: { E2B_SANDBOX_ID: box.sandboxId, E2B_SOURCE_REVISION: revision }, onStdout: (data) => process.stdout.write(data), onStderr: (data) => process.stderr.write(data) });
     let code = result.exitCode;
+    const artifacts = [];
+    const exportErrors = [];
     for (const [from, to] of options.get) {
       try {
         const remote = await runCommand(box, `sha256sum ${quote(from)}`);
         if (remote.exitCode !== 0) throw new Error(remote.stderr || 'remote file missing');
         const data = await box.files.read(from, { format: 'bytes' });
-        if (createHash('sha256').update(data).digest('hex') !== remote.stdout.trim().split(/\s+/)[0]) throw new Error('download hash mismatch');
+        const sha256 = createHash('sha256').update(data).digest('hex');
+        if (sha256 !== remote.stdout.trim().split(/\s+/)[0]) throw new Error('download hash mismatch');
         const local = resolve(to);
         mkdirSync(dirname(local), { recursive: true });
         const part = `${local}.part`;
         try { writeFileSync(part, data); renameSync(part, local); } finally { rmSync(part, { force: true }); }
-      } catch (error) { code ||= 1; process.stderr.write(`${from}: ${error.message}\n`); }
+        artifacts.push({ remotePath: from, localPath: local, sha256, sizeBytes: data.length, verified: true });
+      } catch (error) {
+        code ||= 1;
+        exportErrors.push(`${from}: ${error.message}`);
+        process.stderr.write(`${from}: ${error.message}\n`);
+      }
+    }
+    if (options.get.length > 0) {
+      if (exportErrors.length > 0) {
+        preserveSandbox = Boolean(options.preserveOnExportFailure);
+        handleExportOutcome(runRecord, {
+          ok: false,
+          error: exportErrors.join('; '),
+          checkpointPath: options.checkpoint || options.runRecord || null,
+          preserveOnFailure: options.preserveOnExportFailure,
+        });
+      } else {
+        handleExportOutcome(runRecord, {
+          ok: true,
+          artifacts,
+          checkpointPath: options.checkpoint || options.runRecord || null,
+        });
+      }
     }
     return code;
   } finally {
