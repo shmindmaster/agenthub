@@ -58,7 +58,7 @@
     },
     {
       "id": "exa",
-      "reason": "Exa is in the Claude official marketplace and is installed (exa@claude-plugins-official 3.4.1). AgentHub registers no duplicate."
+      "reason": "Exa is in the Claude official marketplace and is installed (exa@claude-plugins-official 3.4.1). AgentHub publishes no Exa package; the keyless hosted entry each host carries is listed under activationPolicy.pluginOnly."
     },
     {
       "id": "descript",
@@ -96,7 +96,8 @@
           "higgsfield": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
           "opencode_console": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
           "runway": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
-          "web_search": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it."
+          "web_search": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
+          "exa": "Keyless hosted Exa at https://mcp.exa.ai/mcp?tools=web_search_exa,web_fetch_exa,web_search_advanced_exa, added with `claude mcp add --scope user` because every running session rewrites ~/.claude.json. The exa@claude-plugins-official plugin stays: its URL has no tools= list, so it lacks web_search_advanced_exa and Decisions, and it forces an Exa sign-in that bills the signed-in team. This entry gives Claude Decisions and a route for company work that bills no team."
         },
         "codex": {
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. Shared repository index for public repos. Private indexes stay on the authenticated devin server.",
