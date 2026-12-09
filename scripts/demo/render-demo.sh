@@ -50,7 +50,7 @@ echo "== doctor-demo.txt"
 (
   cd "$DEMO"
   env -u XDG_CONFIG_HOME -u XDG_DATA_HOME HOME="$DEMO" PATH="$DEMO/bin:$PATH" \
-    node "$ROOT/scripts/agenthub-cli.mjs" doctor --no-color > "$OUT/doctor-demo.txt"
+    node "$ROOT/scripts/agenthub-cli.mjs" audit --no-color > "$OUT/doctor-demo.txt"
 )
 grep -q $'\x1b' "$OUT/doctor-demo.txt" && { echo "ANSI codes in doctor-demo.txt" >&2; exit 1; }
 wc -l "$OUT/doctor-demo.txt"; head -2 "$OUT/doctor-demo.txt"
@@ -74,7 +74,7 @@ const { createRequire } = require('node:module');
 const { chromium } = createRequire(pw + '/package.json')('playwright');
 const lines = fs.readFileSync(root + '/docs/assets/doctor-demo.txt', 'utf8').split('\n');
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-const l1 = esc(lines[0]).replace(/^AgentHub doctor:/, '<span class="h">AgentHub doctor:</span>');
+const l1 = esc(lines[0]).replace(/^AgentHub (doctor|audit):/, '<span class="h">AgentHub $1:</span>');
 const l2 = esc(lines[1])
   .replace(/(\d+ high)/, '<span class="hi">$1</span>')
   .replace(/(\d+ warn)/, '<span class="wa">$1</span>')
