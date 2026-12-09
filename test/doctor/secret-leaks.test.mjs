@@ -339,3 +339,17 @@ test('12: markdown output escapes link and image syntax', async () => {
   assert.ok(!/(?<!\\)\[click here\]/.test(md), md);
   assert.ok(!/(?<!\\)\]\(/.test(md), md);
 });
+
+// Coverage added after the fixes, for paths the review did not name ---------
+
+test('5: a URL the WHATWG parser rejects (a ${HOST} template) still has its query credentials masked', () => {
+  const server = norm({ type: 'http', url: 'https://${HOST}/mcp?token=tplSecret77&mode=fast' });
+  assert.ok(!dump(server).includes('tplSecret77'), dump(server));
+  assert.match(server.url, /mode=fast/, 'non-secret parameters stay readable');
+  assert.ok(server.secrets.length > 0);
+});
+
+test('4: prose that merely contains the word Basic is not a credential', () => {
+  assert.equal(tokenKind('Basic authentication is enabled'), null);
+  assert.ok(tokenKind('Basic dXNlcjpodW50ZXIy'));
+});
