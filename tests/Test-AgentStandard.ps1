@@ -8,7 +8,7 @@ Covers, all against synthetic fixture homes and synthetic overlays (never a real
 - the public registry skeleton: valid, no rows, nothing personal;
 - placeholder mode (no overlay) and every refusal of a malformed overlay, registry row or token;
 - json: set (nested, '*', templates, literal ${ENV} text, onlyIfPresent), delete, prune (dict by key,
-  nested dict, list by field, stripPrefix, matchPrefix), upsert (list replace/append, dict entry);
+  nested dict, list by field, stripPrefix, matchPrefix), upsert (list replace/append, dict entry), edit-items (where equals/prefix, set, delete);
 - toml: set, insert, delete, prune-tables with quoted names and sub-tables, byte-exact output;
 - jsonc: plain, comment refusal, allowCommentLoss; yaml: scalar set/insert, delete, prune, upsert, refusals;
 - BOM, CRLF, trailing-newline preservation, no-op leaves bytes identical, atomic writes without backups;
@@ -739,6 +739,54 @@ agent:
     $apply = Invoke-Std @('--home', $fx, '--registry', $registry, '--overlay-file', $overlay, '--apply')
     Assert-True ((-not (Test-Path -LiteralPath $emptyDir)) -and (-not (Test-Path -LiteralPath $recursiveDir))) 'dirs rows should remove an empty directory and a recursive one'
     Assert-True ((Test-Path -LiteralPath (Join-Path $fullDir 'sub/x.txt')) -and $apply.Text -match 'skipped: .*fulldir is not empty') 'a non-empty directory without recursive must be kept'
+
+    # --- json: edit-items ----------------------------------------------------------------------
+    $catalogFile = Join-Path $fx '.fx/catalog.json'
+    $catalogText = '{"models":[{"slug":"keep-a","vis":"list","patch":"x","lvl":["low"],"dlvl":"medium"},{"slug":"azure-one","vis":"hide","patch":"x","lvl":["low"],"dlvl":"medium"},{"slug":"coding-two","vis":"hide","patch":"x","lvl":["low"]},"plain",{"slug":"fx-default","vis":"list","patch":"x"}],"other":1}'
+    Write-Bytes $catalogFile $catalogText
+    $catalogRows = @(
+        @{ host = 'e'; file = '~/.fx/catalog.json'; format = 'json'; op = 'edit-items'; key = @('models'); delete = @('patch') }
+        @{ host = 'e'; file = '~/.fx/catalog.json'; format = 'json'; op = 'edit-items'; key = @('models'); where = @{ field = 'slug'; prefix = @('azure-', 'coding-') }; set = [ordered]@{ vis = 'list'; lvl = @(); note = 'for {provider}' }; delete = @('dlvl') }
+        @{ host = 'e'; file = '~/.fx/catalog.json'; format = 'json'; op = 'edit-items'; key = @('models'); where = @{ field = 'slug'; equals = 'fx-default' }; set = @{ label = '{ladder.default}' } }
+        @{ host = 'e'; file = '~/.fx/catalog.json'; format = 'json'; op = 'edit-items'; key = @('models'); where = @{ field = 'slug'; equals = @('nothing-like-this') }; set = @{ vis = 'x' } }
+        @{ host = 'e'; file = '~/.fx/catalog.json'; format = 'json'; op = 'edit-items'; key = @('absent'); set = @{ vis = 'x' } }
+    )
+    $catalogRegistry = Join-Path $root 'reg-edit-items.json'
+    New-RegistryFile $catalogRegistry $catalogRows
+    $catalogArgs = @('--home', $fx, '--registry', $catalogRegistry, '--overlay-file', $overlay)
+    $catalogSha = Get-Sha $catalogFile
+    $audit = Invoke-Std $catalogArgs
+    Assert-True ($audit.Exit -eq 0 -and (Get-Sha $catalogFile) -eq $catalogSha) "edit-items audit must not write: $($audit.Text)"
+    Assert-True ($audit.Text -match '\[e\] edit-items models: drift \(4 of 4 matching items changed\)') "audit should count every dict item for a row without where: $($audit.Text)"
+    Assert-True ($audit.Text -match '\[e\] edit-items models: drift \(2 of 2 matching items changed\)') "audit should count the prefix matches: $($audit.Text)"
+    Assert-True ($audit.Text -match '\[e\] edit-items models: drift \(1 of 1 matching items changed\)') 'audit should count the equals match'
+    Assert-True ($audit.Text -match '\[e\] edit-items models: current \(no matching items\)') 'a where that matches nothing is current, not drift'
+    Assert-True ($audit.Text -match '\[e\] edit-items absent: no-match \(no such list\)') 'a missing list is not drift'
+    $apply = Invoke-Std ($catalogArgs + '--apply')
+    Assert-True ($apply.Exit -eq 0 -and $apply.Text -match 'files written=1') "edit-items apply failed: $($apply.Text)"
+    $catalog = Read-Raw $catalogFile | ConvertFrom-Json
+    Assert-True (@($catalog.models).Count -eq 5 -and $catalog.models[3] -ceq 'plain') 'edit-items must leave non-dict items alone'
+    Assert-True (@($catalog.models | Where-Object { $_ -isnot [string] -and $null -ne $_.PSObject.Properties['patch'] }).Count -eq 0) 'the unfiltered delete must reach every dict item'
+    Assert-True ($catalog.models[0].vis -ceq 'list' -and $catalog.models[0].dlvl -ceq 'medium' -and @($catalog.models[0].lvl).Count -eq 1) 'items outside where must keep their fields'
+    Assert-True ($catalog.models[1].vis -ceq 'list' -and @($catalog.models[1].lvl).Count -eq 0 -and $null -eq $catalog.models[1].PSObject.Properties['dlvl'] -and $catalog.models[1].note -ceq 'for fx-prov') 'prefix match should set, empty a list, add a templated field and delete one'
+    Assert-True ($catalog.models[2].vis -ceq 'list' -and $catalog.models[2].note -ceq 'for fx-prov') 'a second prefix match was not edited'
+    Assert-True ($catalog.models[4].label -ceq 'fx-default' -and $catalog.models[4].vis -ceq 'list') 'equals match with a ladder token wrong'
+    Assert-True ($catalog.other -eq 1) 'keys beside the list must be untouched'
+    $again = Invoke-Std ($catalogArgs + '--apply')
+    Assert-True ($again.Exit -eq 0 -and $again.Text -match 'files written=0' -and @($again.Lines | Where-Object { $_ -match '^changed ' }).Count -eq 0) "a second edit-items apply must write nothing: $($again.Text)"
+    Assert-True ((Invoke-Std ($catalogArgs + '--check')).Exit -eq 0) '--check after edit-items should be clean'
+    $badEdits = @(
+        @{ Row = @{ host = 'v'; file = '~/x.toml'; format = 'toml'; op = 'edit-items'; key = @('a'); set = @{ b = 1 } }; Match = 'edit-items is json/jsonc only' }
+        @{ Row = @{ host = 'v'; file = '~/x.json'; format = 'json'; op = 'edit-items'; key = @('a') }; Match = 'needs a non-empty set object' }
+        @{ Row = @{ host = 'v'; file = '~/x.json'; format = 'json'; op = 'edit-items'; key = @('a'); set = @{ b = 1 }; delete = @('b') }; Match = 'both set and deleted' }
+        @{ Row = @{ host = 'v'; file = '~/x.json'; format = 'json'; op = 'edit-items'; key = @('a'); set = @{ b = 1 }; where = @{ field = 'slug' } }; Match = 'where needs field' }
+        @{ Row = @{ host = 'v'; file = '~/x.json'; format = 'json'; op = 'edit-items'; key = @('a', '*'); set = @{ b = 1 } }; Match = '\* is not allowed as the last key part of edit-items' }
+        @{ Row = @{ host = 'v'; file = '~/x.json'; format = 'json'; op = 'edit-items'; key = @('a'); set = @{ b = '{ladder.nope}' } }; Match = "unknown ladder role 'nope'" }
+    )
+    foreach ($case in $badEdits) {
+        $bad = Invoke-Std @('--home', $fx, '--registry', (New-ProbeRows $case.Row), '--overlay-file', $overlay)
+        Assert-True ($bad.Exit -eq 2 -and $bad.Text -match $case.Match) "edit-items row should be refused with '$($case.Match)': $($bad.Text)"
+    }
 
     # --- secrecy over the whole run ----------------------------------------------------------
     Assert-True (-not (($script:allOutput -join "`n").Contains($secret))) 'a secret beside a managed key reached the output'

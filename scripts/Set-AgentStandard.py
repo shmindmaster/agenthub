@@ -33,8 +33,12 @@ Rows ("host", "file", "format" json|jsonc|toml|yaml, then one op):
                  (else the value is appended); a dict gets dict[entryKey or value[matchField]].
                  yaml supports dict entries under an existing mapping only; toml is not supported
                  (use set rows on an existing table).
-Strings anywhere in `value` and `entryKey` may use {provider} and {ladder.<role>}. Key parts are
-never substituted.
+    edit-items   key, [where], [set], [delete]   json/jsonc only. Edit the dict items of the list at
+                 key. where {"field", "equals" and/or "prefix"} (a string or a list of strings) picks
+                 the items whose string field equals or starts with one of them; without where every
+                 item is edited. set writes those fields (added when absent); delete removes fields.
+Strings anywhere in `value`, `set` and `entryKey` may use {provider} and {ladder.<role>}. Key parts
+are never substituted.
 deleteFiles entries: {"host","glob","why"[, "dirs":true, "recursive":true]}.
 
 Output never shows file contents beyond what the registry or overlay names: before-values print
@@ -79,7 +83,7 @@ except ImportError:  # reported per row; json, jsonc and toml rows still run
 
 ROOT = Path(__file__).resolve().parent.parent
 FORMATS = ('json', 'jsonc', 'toml', 'yaml')
-OPS = ('set', 'delete', 'prune', 'prune-tables', 'upsert')
+OPS = ('set', 'delete', 'prune', 'prune-tables', 'upsert', 'edit-items')
 ABSENT = object()
 DRIFT_STATES = {'drift', 'added', 'key-missing', 'table-missing', 'stale-file', 'stale-dir'}
 ERROR_STATES = {'error', 'refused'}
@@ -287,6 +291,54 @@ def dm_prune(root, key, row, retired, tables_only=False):
                 changes.append(('list', path, list(keep), gone))
     detail = ('removed: ' + ', '.join(sorted(removed))) if removed else 'none present'
     return Res('drift' if changes else 'current', changes=changes, detail=detail)
+
+
+def item_matches(item, where):
+    """True when a list item is a dict whose where.field equals one of where.equals or starts with one of where.prefix."""
+    if not isinstance(item, dict):
+        return False
+    if not where:
+        return True
+    probe = item.get(where['field'])
+    if not isinstance(probe, str):
+        return False
+    if probe in where.get('equals', ()):
+        return True
+    return any(probe.startswith(prefix) for prefix in where.get('prefix', ()))
+
+
+def dm_edit_items(root, key, row, value):
+    """Set and delete fields on the dict items of a list that match row.where (all items without one)."""
+    where = row.get('where')
+    if where:
+        where = {'field': where['field'], **{name: [where[name]] if isinstance(where[name], str) else list(where[name])
+                                             for name in ('equals', 'prefix') if name in where}}
+    drops = row.get('delete') or []
+    lists = [(path + (key[-1],), node[key[-1]]) for path, node in walk(root, key[:-1], False)
+             if isinstance(node.get(key[-1]), list)]
+    if not lists:
+        return Res('no-match', detail='no such list', drift=False)
+    changes, matched, edited = [], 0, 0
+    for path, items in lists:
+        for index, item in enumerate(items):
+            if not item_matches(item, where):
+                continue
+            matched += 1
+            touched = False
+            for name, wanted in (value or {}).items():
+                if name not in item or not same(item[name], wanted):
+                    item[name] = copy.deepcopy(wanted)
+                    touched = True
+            for name in drops:
+                if name in item:
+                    del item[name]
+                    touched = True
+            if touched:
+                edited += 1
+                changes.append(('edit', path, index))
+    if not matched:
+        return Res('current', detail='no matching items', drift=False)
+    return Res('drift' if changes else 'current', changes=changes, detail=f'{edited} of {matched} matching items changed' if edited else f'{matched} matching items')
 
 
 def dm_upsert(root, key, row, value, entry_key, fmt):
@@ -1066,6 +1118,8 @@ class Doc:
             res = dm_delete(work, key)
         elif op == 'upsert':
             res = dm_upsert(work, key, row, value, entry_key, fmt)
+        elif op == 'edit-items':
+            res = dm_edit_items(work, key, row, value)
         else:
             res = dm_prune(work, key, row, retired, tables_only=(op == 'prune-tables'))
         if not res.changes:
@@ -1251,6 +1305,30 @@ def validate_retired(retired, where, errors):
         errors.append(f'{where}: retired must be "models", "providers" or a non-empty list of ids')
 
 
+def validate_edit_items(row, fmt, key, where, errors):
+    if fmt not in ('json', 'jsonc'):
+        errors.append(f'{where}: edit-items is json/jsonc only')
+    if key[-1] == '*':
+        errors.append(f'{where}: * is not allowed as the last key part of edit-items')
+    values, drops, match = row.get('set'), row.get('delete'), row.get('where')
+    if not (isinstance(values, dict) and values) and not (isinstance(drops, list) and drops):
+        errors.append(f'{where}: edit-items needs a non-empty set object, a non-empty delete list, or both')
+    if values is not None and not isinstance(values, dict):
+        errors.append(f'{where}: set must be an object')
+    if drops is not None and not (isinstance(drops, list) and all(isinstance(n, str) and n for n in drops)):
+        errors.append(f'{where}: delete must be a list of field names')
+    if isinstance(values, dict) and isinstance(drops, list) and set(values) & set(drops):
+        errors.append(f'{where}: a field is both set and deleted')
+    if match is not None:
+        def names(spec):
+            return isinstance(spec, str) and spec or isinstance(spec, list) and spec and all(isinstance(i, str) and i for i in spec)
+        if not (isinstance(match, dict) and isinstance(match.get('field'), str) and match['field']
+                and (match.get('equals') or match.get('prefix'))
+                and set(match) <= {'field', 'equals', 'prefix'}
+                and all(names(match[n]) for n in ('equals', 'prefix') if n in match)):
+            errors.append(f'{where}: where needs field and equals and/or prefix (a string or a list of strings)')
+
+
 def validate_rows(rows, label, errors):
     if not isinstance(rows, list):
         errors.append(f'{label}settings must be an array')
@@ -1286,6 +1364,8 @@ def validate_rows(rows, label, errors):
                 errors.append(f'{where}: by must be key or field, and field needs a field name')
             if op == 'prune-tables' and fmt != 'toml':
                 errors.append(f'{where}: prune-tables is toml only')
+        if op == 'edit-items':
+            validate_edit_items(row, fmt, key, where, errors)
         if op == 'upsert':
             if fmt == 'toml':
                 errors.append(f'{where}: upsert is not supported for toml (use set rows on an existing table)')
@@ -1319,7 +1399,7 @@ def validate_tokens(rows, label, overlay, errors):
         if not isinstance(row, dict):
             continue
         where = f'{label}settings[{index}]'
-        for source in (row.get('value'), row.get('entryKey')):
+        for source in (row.get('value'), row.get('entryKey'), row.get('set')):
             for token in find_tokens(source):
                 if token == 'provider':
                     if not overlay.get('provider'):
@@ -1426,7 +1506,7 @@ def process_settings(rows, env, overlay, args, report):
                 raise doc
             if doc.fmt != row['format']:
                 raise RowError('the same file is listed with two formats')
-            value = render_template(row.get('value'), overlay) if op in ('set', 'upsert') else None
+            value = render_template(row.get('value'), overlay) if op in ('set', 'upsert') else render_template(row.get('set'), overlay) if op == 'edit-items' else None
             entry_key = render_template(row.get('entryKey'), overlay)
             retired = None
             if op in ('prune', 'prune-tables'):
