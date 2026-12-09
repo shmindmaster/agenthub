@@ -199,7 +199,7 @@
                                    "tracker":  "linear",
                                    "trackerNote":  "Linear"
                                },
-                  "fakeplane":  {
+                  "faultplane":  {
                                     "tracker":  "github-issues",
                                     "trackerNote":  "OSS agent eval backends; consolidated packages/ for retired OSS tools"
                                 },
