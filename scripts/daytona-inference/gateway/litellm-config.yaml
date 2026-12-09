@@ -28,6 +28,5 @@ router_settings:
     - coding-premium: ["kimi-k3.1-pro"]
     - coding-review: ["claude-opus-4-6"]
     - long-context: ["claude-sonnet-5-5"]
-  # A prompt larger than the own-GPU model's window overflows to a 1M-context alias.
-  context_window_fallbacks:
-    - qwen4-35b-uncensored: ["claude-sonnet-5-5"]
+  # No context-window fallback for qwen4-35b-uncensored: an over-window prompt must fail, not become a paid Sonnet call.
+  context_window_fallbacks: []
