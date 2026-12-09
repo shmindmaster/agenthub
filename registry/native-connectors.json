@@ -797,7 +797,7 @@
           "command": "npx skills add exa-labs/agent-skills --global --skill build-with-exa company-research lead-generation --agent <supported-agent> --yes",
           "docs": "https://github.com/exa-labs/agent-skills#installation"
         },
-        "note": "Exa publishes these API skills separately from its MCP plugin. The shared fallback requires the upstream installer receipt. API authorization is independent. exa-search and exa-contents stay uninstalled: they call api.exa.ai with EXA_API_KEY, which bills the owner's personal Exa team on every host, while the keyless MCP covers search and fetch.",
+        "note": "Exa publishes these API skills separately from its MCP plugin. The shared fallback requires the upstream installer receipt. API authorization is independent. exa-search and exa-contents stay uninstalled: they call api.exa.ai with EXA_API_KEY, the ABACare AI LLC key, from every host and for any work, while the keyless MCP covers search and fetch. lead-generation runs Exa Agent, which needs that key or a sign-in, so it is for ABACare work.",
         "hostChannels": [
           {
             "hostId": "opencode",

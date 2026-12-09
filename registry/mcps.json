@@ -113,7 +113,7 @@
           "1password": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
           "opencode_console": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
           "web_search": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
-          "exa": "Keyless hosted Exa at https://mcp.exa.ai/mcp?tools=web_search_exa,web_fetch_exa,web_search_advanced_exa: search, fetch and Decisions at the free rate limit, billing no Exa team. A disabled exa-personal entry with the owner's key may sit beside it for personal work only. The Exa plugin in OpenAI's directory needs an Exa sign-in that would bill the signed-in team, so this entry carries search until the owner chooses that account."
+          "exa": "Keyless hosted Exa at https://mcp.exa.ai/mcp?tools=web_search_exa,web_fetch_exa,web_search_advanced_exa: search, fetch and Decisions at the free rate limit, billing no Exa team. The Exa plugin in OpenAI's directory needs an Exa sign-in that would bill the signed-in team, so this entry carries search until the owner chooses that account."
         },
         "cursor": {
           "docwise-remote": "Native hosted DocWise with an environment-backed bearer token.",
@@ -135,7 +135,7 @@
           "devin": "No vendor plugin carries the official Devin MCP server. Owner-configured remote entry whose headers_helper is a wrapper supplied by the private overlay. The wrapper copies the User-scope 1Password token into the process, because Grok's headers_helper starts with a cleaned environment, and then runs the helper. No key or key-bearing variable is stored in the config.",
           "browse": "Owner-configured OpenCode Browse local relay for signed-in Chrome/Edge. Preserve the direct registration; fleet sync must not prune it.",
           "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it.",
-          "exa": "Keyless hosted Exa at https://mcp.exa.ai/mcp?tools=web_search_exa,web_fetch_exa,web_search_advanced_exa: search, fetch and Decisions at the free rate limit, billing no Exa team. A disabled exa-personal entry with the owner's key may sit beside it for personal work only. It replaces the xai-official exa plugin's OAuth-only server of the same name and keeps the plugin's skill."
+          "exa": "Keyless hosted Exa at https://mcp.exa.ai/mcp?tools=web_search_exa,web_fetch_exa,web_search_advanced_exa: search, fetch and Decisions at the free rate limit, billing no Exa team. It replaces the xai-official exa plugin's OAuth-only server of the same name and keeps the plugin's skill."
         },
         "factory": {
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. Shared repository index for public repos.",
@@ -147,7 +147,8 @@
           "zread": "Preserve the existing Z.ai Coding Plan hosted repository documentation connection in Droid's native HTTP configuration. Sync does not provision credentials or register the server.",
           "browse": "Owner-configured OpenCode Browse local relay for signed-in Chrome/Edge. Preserve the direct registration; fleet sync must not prune it.",
           "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it.",
-          "exa": "Keyless hosted Exa at https://mcp.exa.ai/mcp?tools=web_search_exa,web_fetch_exa,web_search_advanced_exa: search, fetch and Decisions at the free rate limit, billing no Exa team. A disabled exa-personal entry with the owner's key may sit beside it for personal work only. Droid's MCP registry has no Exa entry, and an http entry in ~/.factory/mcp.json is its documented route."
+          "exa": "Keyless hosted Exa at https://mcp.exa.ai/mcp?tools=web_search_exa,web_fetch_exa,web_search_advanced_exa: search, fetch and Decisions at the free rate limit, billing no Exa team. Droid's MCP registry has no Exa entry, and an http entry in ~/.factory/mcp.json is its documented route.",
+          "exa-abacare": "ABACare AI LLC's Exa team key (EXA_API_KEY, Exa for Startups credits) on the same hosted server, installed disabled and switched on only for ABACare work. Listed so Sync-AgentHub -Prune keeps it; Test-PluginOnlyMcp skips it while disabled."
         },
         "zcode": {
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. Shared repository index for public repos.",
@@ -201,7 +202,8 @@
           "tavily": "Preserve the Tavily-hosted Streamable HTTP entry and native OAuth state in Cline CLI and the extension. Authorize each surface in Cline.",
           "browse": "Owner-configured OpenCode Browse local relay for signed-in Chrome/Edge. Preserve the direct registration; fleet sync must not prune it.",
           "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it.",
-          "desktop-commander": "Existing local device entry. Keep it disabled. Fleet sync must not prune it and must not enable it."
+          "desktop-commander": "Existing local device entry. Keep it disabled. Fleet sync must not prune it and must not enable it.",
+          "exa-abacare": "ABACare AI LLC's Exa team key (EXA_API_KEY, Exa for Startups credits) on the same hosted server, installed disabled and switched on only for ABACare work. Listed so Sync-AgentHub -Prune keeps it; Test-PluginOnlyMcp skips it while disabled."
         },
         "opencode": {
           "docwise-remote": "Native hosted DocWise with an environment-backed bearer token.",
@@ -225,7 +227,8 @@
           "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it.",
           "context7": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
           "github": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
-          "opencode-console": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it."
+          "opencode-console": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
+          "exa-abacare": "ABACare AI LLC's Exa team key (EXA_API_KEY, Exa for Startups credits) on the same hosted server, installed disabled and switched on only for ABACare work. Listed so Sync-AgentHub -Prune keeps it; Test-PluginOnlyMcp skips it while disabled."
         },
         "amp": {
           "docwise-remote": "Native hosted DocWise in the Amp client with an environment-backed bearer token.",
@@ -261,7 +264,8 @@
           "browse": "Owner-configured OpenCode Browse local relay for signed-in Chrome/Edge. Preserve the direct registration; fleet sync must not prune it.",
           "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it.",
           "docwise-remote": "Native hosted DocWise with an environment-backed bearer token.",
-          "exa": "Keyless hosted Exa at https://mcp.exa.ai/mcp?tools=web_search_exa,web_fetch_exa,web_search_advanced_exa: search, fetch and Decisions at the free rate limit, billing no Exa team. A disabled exa-personal entry with the owner's key may sit beside it for personal work only. Kilo has no plugin catalog for this server, and a remote entry is its documented route."
+          "exa": "Keyless hosted Exa at https://mcp.exa.ai/mcp?tools=web_search_exa,web_fetch_exa,web_search_advanced_exa: search, fetch and Decisions at the free rate limit, billing no Exa team. Kilo has no plugin catalog for this server, and a remote entry is its documented route.",
+          "exa-abacare": "ABACare AI LLC's Exa team key (EXA_API_KEY, Exa for Startups credits) on the same hosted server, installed disabled and switched on only for ABACare work. Listed so Sync-AgentHub -Prune keeps it; Test-PluginOnlyMcp skips it while disabled."
         },
         "mimo-code": {
           "browse": "Owner-configured OpenCode Browse local relay for signed-in Chrome/Edge. Preserve the direct registration; fleet sync must not prune it.",
