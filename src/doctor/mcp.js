@@ -8,7 +8,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { delimiter, isAbsolute, join } from 'node:path';
 import { parseJsonc, parseToml } from './parsers.js';
 import {
-  checkUrl, isReference, isSensitiveName, literalSecretKind, MAX_SCAN, REDACTED,
+  checkUrl, isReference, isSensitiveName, isStrongName, literalSecretKind, MAX_SCAN, REDACTED,
   scrubArgs, scrubCommand, scrubNamed, tokenKind, urlCredential,
 } from './scrub.js';
 

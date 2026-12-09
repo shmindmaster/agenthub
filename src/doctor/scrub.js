@@ -394,6 +394,18 @@ export function scrubNamed(name, value) {
 }
 
 /**
+ * Like scrubNamed, but a weak name (--auth oauth, --session-id) with nothing
+ * credential-like in its value is left readable.
+ * @param {string} name
+ * @param {string} value
+ */
+function scrubArgValue(name, value) {
+  const named = scrubNamed(name, value);
+  if (named.kind || isStrongName(name) || value === '' || isReference(value)) return named;
+  return scrubString(value);
+}
+
+/**
  * Scrubs a list of command-line arguments. Understands --flag value,
  * --flag=value, NAME=value (docker -e) and "Name: value" (curl-style headers),
  * applies the sensitive-name list to the name, and scrubs URL-looking values.
@@ -417,7 +429,7 @@ export function scrubArgs(args) {
     }
     const flag = arg.length <= 128 ? /^-{1,2}([A-Za-z][\w.-]*)$/.exec(arg) : null;
     if (flag && isSensitiveName(flag[1]) && i + 1 < args.length && !args[i + 1].startsWith('-')) {
-      const next = scrubNamed(flag[1], args[i + 1]);
+      const next = scrubArgValue(flag[1], args[i + 1]);
       out.push(arg, next.text);
       hit(i + 1, next.kind);
       i++;
@@ -425,14 +437,14 @@ export function scrubArgs(args) {
     }
     const assignment = /^(-{0,2}[A-Za-z_][\w.-]*)=([\s\S]*)$/.exec(arg);
     if (assignment) {
-      const result = scrubNamed(assignment[1].replace(/^-+/, ''), assignment[2]);
+      const result = scrubArgValue(assignment[1].replace(/^-+/, ''), assignment[2]);
       out.push(`${assignment[1]}=${result.text}`);
       hit(i, result.kind);
       continue;
     }
     const header = /^([A-Za-z][\w-]*)(\s*:\s*)(?!\/\/)(\S[\s\S]*)$/.exec(arg);
     if (header) {
-      const result = scrubNamed(header[1], header[3]);
+      const result = scrubArgValue(header[1], header[3]);
       out.push(`${header[1]}${header[2]}${result.text}`);
       hit(i, result.kind);
       continue;

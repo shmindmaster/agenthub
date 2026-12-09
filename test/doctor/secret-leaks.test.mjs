@@ -264,8 +264,15 @@ test('9: a 1 MB adversarial value finishes in under a second and is redacted', (
 test('10: a newline inside a URL does not carry the tail into the fingerprint', () => {
   const server = norm({ type: 'http', url: 'https://h.example.com/mcp?x=1\nTAILVALUE9' });
   assert.ok(!server.fingerprint.includes('TAILVALUE9'), server.fingerprint);
-  const bridged = norm({ command: 'npx', args: ['mcp-remote', 'https://h.example.com/mcp?x=1\nTAILVALUE9'] });
-  assert.ok(!bridged.fingerprint.includes('TAILVALUE9'), bridged.fingerprint);
+});
+
+test('10: an mcp-remote bridge with a newline in its URL query still matches the same remote server', async () => {
+  const h = newHome();
+  h.command('npx');
+  h.write('.claude.json', { mcpServers: { docs: { command: 'npx', args: ['mcp-remote', 'https://docs.example.test/mcp?x=1\nTAILVALUE9'] } } });
+  h.write('.codex/config.toml', '[mcp_servers.docs]\nurl = "https://docs.example.test/mcp"\n');
+  const report = await runDoctor({ home: h.home, env: h.env(), registry: false });
+  assert.deepEqual(find(report, 'DRIFT_SERVER_DIFFERS'), []);
 });
 
 // 11 ------------------------------------------------------------------------
