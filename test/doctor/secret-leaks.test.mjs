@@ -353,3 +353,29 @@ test('4: prose that merely contains the word Basic is not a credential', () => {
   assert.equal(tokenKind('Basic authentication is enabled'), null);
   assert.ok(tokenKind('Basic dXNlcjpodW50ZXIy'));
 });
+
+test('11: Stripe webhook, Sentry, Pinecone, LangSmith, and Databricks formats are recognised', () => {
+  const tokens = [
+    ['Stripe webhook signing secret', 'whsec_' + 'a1b2c3d4'.repeat(4)],
+    ['Sentry auth token', 'sntrys_' + 'a1B2c3D4e5'.repeat(3)],
+    ['Sentry auth token', 'sntryu_' + 'a1B2c3D4e5'.repeat(3)],
+    ['Pinecone API key', 'pcsk_' + 'a1B2c3d4_'.repeat(3)],
+    ['LangSmith API key', 'lsv2_' + 'pt_' + '0123456789abcdef'.repeat(2) + '_' + '0123456789ab'],
+    ['LangSmith API key', 'lsv2_' + 'sk_' + '0123456789abcdef'.repeat(2) + '_' + '0123456789ab'],
+    ['Databricks personal access token', 'dapi' + '0123456789abcdef'.repeat(2)],
+  ];
+  for (const [label, value] of tokens) {
+    assert.equal(tokenKind(value), label, `expected ${label}`);
+    assert.equal(tokenKind(`prefix${value}`), null, `embedded ${label} should not match`);
+  }
+  for (const miss of [
+    'whsec_short',
+    'sntryx_' + 'a1B2c3D4e5'.repeat(3),
+    'pcsk_short',
+    'lsv2_pt_1234',
+    'dapi' + '0123456789abcdef',
+    'dapi' + '0123456789abcdef'.repeat(2) + '0',
+  ]) {
+    assert.equal(tokenKind(miss), null, `near-miss ${miss} should return null`);
+  }
+});
