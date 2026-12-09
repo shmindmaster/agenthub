@@ -791,13 +791,13 @@
         "declaresMcpServers": false,
         "required": false,
         "provides": ["research.exa-api"],
-        "observedAt": "2026-11-20",
+        "observedAt": "2026-12-09",
         "sharedSkillNames": ["build-with-exa", "company-research", "exa-contents", "exa-search", "lead-generation"],
         "install": {
-          "command": "npx skills add exa-labs/agent-skills --global --skill '*' --agent <supported-agent> --yes",
+          "command": "npx skills add exa-labs/agent-skills --global --skill build-with-exa company-research lead-generation --agent <supported-agent> --yes",
           "docs": "https://github.com/exa-labs/agent-skills#installation"
         },
-        "note": "Exa publishes these API skills separately from its MCP plugin. The shared fallback requires the upstream installer receipt. API authorization is independent.",
+        "note": "Exa publishes these API skills separately from its MCP plugin. The shared fallback requires the upstream installer receipt. API authorization is independent. exa-search and exa-contents stay uninstalled: they call api.exa.ai with EXA_API_KEY, which bills the owner's personal Exa team on every host, while the keyless MCP covers search and fetch.",
         "hostChannels": [
           {
             "hostId": "opencode",
