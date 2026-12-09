@@ -10,7 +10,7 @@ Covers, all against synthetic fixture homes and synthetic overlays (never a real
 - json: set (nested, '*', templates, literal ${ENV} text, onlyIfPresent), delete, prune (dict by key,
   nested dict, list by field, stripPrefix, matchPrefix), upsert (list replace/append, dict entry), edit-items (where equals/prefix, set, delete);
 - toml: set, insert, delete, prune-tables with quoted names and sub-tables, byte-exact output;
-- jsonc: plain, comment refusal, allowCommentLoss; yaml: scalar set/insert, delete, prune, upsert, refusals;
+- jsonc: plain, comment refusal, allowCommentLoss; yaml (needs PyYAML, skipped with a note when it is missing): scalar set/insert, delete, prune, upsert, refusals;
 - BOM, CRLF, trailing-newline preservation, no-op leaves bytes identical, atomic writes without backups;
 - audit vs --apply vs --check, idempotent second apply, --only, overlay-supplied rows;
 - deleteFiles: audit listing, removal, refusal outside the home, junction and symlink safety;
@@ -389,6 +389,14 @@ list = ["x"]
     Assert-True ($run.Text -match '\[c\] chat\.x: current') 'a current jsonc row should report current'
 
     # --- yaml ----------------------------------------------------------------------------------
+    $hasYaml = $false
+    $savedPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    & python -I -c 'import yaml' 2>$null | Out-Null
+    $hasYaml = ($LASTEXITCODE -eq 0)
+    $ErrorActionPreference = $savedPreference
+    if (-not $hasYaml) { Write-Host 'SKIP: PyYAML is not importable here, so the yaml cases did not run (CI installs it)' }
+    if ($hasYaml) {
     $yamlFile = Join-Path $fx '.fx/e.yaml'
     Write-Bytes $yamlFile (LFN @'
 # hermes-like config
@@ -482,6 +490,8 @@ agent:
     Assert-True ($run.Text -match '\[d\] a: error') 'a multi-document yaml file should be an error row'
     Assert-Equal (Read-Raw $yamlScalar) $yamlScalarIn 'refused yaml edits must leave the file byte-identical'
     Assert-True ($run.Text -match '\[v\] a\.deeper: error' -and $run.Text -match '\[v\] list: error' -and $run.Text -match '\[v\] upsert list: error \(yaml upsert supports dict entries only') "yaml must refuse a scalar parent, a collection overwrite and a list upsert: $($run.Text)"
+
+    }
 
     # --- templates, validation and overlay checks ------------------------------------------------
     $probeFile = Join-Path $fx '.fx/probe.json'

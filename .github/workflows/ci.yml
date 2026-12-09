@@ -83,6 +83,7 @@ jobs:
               Windows) choco install ripgrep -y --no-progress ;;
             esac
           fi
+          python -m pip install --quiet pyyaml
           npm install -g @anthropic-ai/claude-code@2.1.310
           npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/kit-tsc" typescript@5.9.3 @types/node@24.10.1
           echo "EXECUTION_CONTROLS_TSC=$RUNNER_TEMP/kit-tsc/node_modules/typescript/bin/tsc" >> "$GITHUB_ENV"
