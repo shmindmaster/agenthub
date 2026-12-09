@@ -1,33 +1,15 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-04",
-  "rule": "Every coding host is covered here, either by a setting or by the reason it has none. Values are documented settings. scripts/Set-ContextLimits.py applies them.",
+  "generatedAt": "2026-12-09",
+  "rule": "Compaction thresholds are not startup token counts. Every coding host is covered by a setting or an evidence limit. scripts/Set-ContextLimits.py applies documented settings without changing models, providers or MCP activation; Sync-Instructions.ps1 separately limits compact startup policy to 8000 bytes.",
   "settings": [
     {
       "host": "claude",
       "file": "~/.claude/settings.json",
       "format": "json",
-      "key": ["modelSettings", "claude-opus-5-5", "autoCompactWindow"],
-      "value": 500000,
-      "why": "Sessions restart at about 175K, so 400K left 225K of working room. The vendor default of about 967K is not used because Anthropic warns that accuracy falls as context grows. The number is a judgment.",
-      "source": "https://code.claude.com/docs/en/model-config.md"
-    },
-    {
-      "host": "claude",
-      "file": "~/.claude/settings.json",
-      "format": "json",
-      "key": ["modelSettings", "claude-sonnet-5-5", "autoCompactWindow"],
-      "value": 500000,
-      "why": "Matches Opus, so a model switch does not change when a session compacts.",
-      "source": "https://code.claude.com/docs/en/model-config.md"
-    },
-    {
-      "host": "claude",
-      "file": "~/.claude/settings.json",
-      "format": "json",
       "key": ["skillListingBudgetFraction"],
-      "value": 0.01,
-      "why": "The vendor default. At 0.005 a fresh session (2026-11-24, 258 skills) listed the media-studio script and finish skills by name only; at 0.01 all four kept their descriptions, for about 6K more tokens per session. Over budget, the least-used skills lose their description and keep their name.",
+      "value": 0.005,
+      "why": "Bound startup skill metadata to half the default budget. Over budget, skills retain names but lose descriptions; their full instructions remain available on demand. This is a deliberate discoverability tradeoff, not removal of skills.",
       "source": "https://code.claude.com/docs/en/settings-reference.md"
     },
     {
@@ -35,26 +17,53 @@
       "file": "~/.claude/settings.json",
       "format": "json",
       "key": ["skillListingMaxDescChars"],
-      "value": 800,
-      "why": "Caps each skill description, down from 1536.",
+      "value": 320,
+      "why": "Keep skill routing metadata short; full skill instructions load only when invoked.",
+      "source": "https://code.claude.com/docs/en/settings-reference.md"
+    },
+    {
+      "host": "claude",
+      "file": "~/.claude/settings.json",
+      "format": "json",
+      "key": ["env", "ENABLE_TOOL_SEARCH"],
+      "value": "true",
+      "why": "Defer MCP tool definitions until searched instead of eagerly loading the full catalog. Preserve the already-enabled native tool-search setting.",
+      "source": "https://code.claude.com/docs/en/mcp.md"
+    },
+    {
+      "host": "claude-go-plus",
+      "file": "~/.claude-go-plus/settings.json",
+      "format": "json",
+      "key": ["env", "ENABLE_TOOL_SEARCH"],
+      "value": "true",
+      "why": "The alternate Claude configuration needs the same deferred MCP tool search as the default configuration.",
+      "source": "https://code.claude.com/docs/en/mcp.md"
+    },
+    {
+      "host": "claude-go-plus",
+      "file": "~/.claude-go-plus/settings.json",
+      "format": "json",
+      "key": ["skillListingBudgetFraction"],
+      "value": 0.005,
+      "why": "Apply the same bounded skill metadata budget to the alternate Claude profile without removing its skills.",
+      "source": "https://code.claude.com/docs/en/settings-reference.md"
+    },
+    {
+      "host": "claude-go-plus",
+      "file": "~/.claude-go-plus/settings.json",
+      "format": "json",
+      "key": ["skillListingMaxDescChars"],
+      "value": 320,
+      "why": "Keep alternate-profile startup skill descriptions short without deleting skills.",
       "source": "https://code.claude.com/docs/en/settings-reference.md"
     },
     {
       "host": "codex",
       "file": "~/.codex/config.toml",
       "format": "toml",
-      "key": ["model_auto_compact_token_limit"],
-      "value": 240000,
-      "why": "120000 is 25% of the 475K window, and sessions restart at about 42K. 240000 stays under the 272K long-context threshold that third-party sources report.",
-      "source": "https://learn.chatgpt.com/docs/config-file/config-sample"
-    },
-    {
-      "host": "codex",
-      "file": "~/.codex/config.toml",
-      "format": "toml",
       "key": ["tool_output_token_limit"],
-      "value": 6000,
-      "why": "Caps each stored tool result at 6000 tokens. Long-running sessions accumulated oversized outputs; retain full results on disk and retrieve only relevant excerpts. This does not change the running model or its provider.",
+      "value": 4000,
+      "why": "Caps stored tool results without raising an existing tighter limit. Full results remain on disk for targeted retrieval. Compaction thresholds, models and providers are not changed.",
       "source": "https://learn.chatgpt.com/docs/config-file/config-sample"
     },
     {
@@ -74,6 +83,15 @@
       "value": false,
       "why": "Stops Grok importing hooks from ~/.claude/settings.json, which are written for Claude. Plugin hooks are separate and stay on.",
       "source": "Grok user guide embedded in the binary: 05-configuration.md#harness-compatibility"
+    },
+    {
+      "host": "vscode",
+      "file": "%APPDATA%/Code/User/settings.json",
+      "format": "jsonc",
+      "key": ["chat.useClaudeMdFile"],
+      "value": false,
+      "why": "Use repository AGENTS.md without also loading the same policy from CLAUDE.md.",
+      "source": "https://code.visualstudio.com/docs/agents/reference/ai-settings"
     },
     {
       "host": "vscode-insiders",
@@ -129,10 +147,13 @@
     "grok": "Compaction stays at 80%. It is the server default, and raising it would pass the 200K price step in xAI's API table. Bash output is already capped at 40000 bytes.",
     "factory": "The 250K compaction default suits gpt-6.1-sol, and plugin servers have no documented per-server switch.",
     "amp": "Compaction was replaced by handoff, so there is nothing to tune. End threads at task boundaries.",
-    "devin": "No compaction setting is documented. All 28 servers are off and sessions start at about 30K.",
+    "devin": "No compaction setting is documented. Current MCP activation and startup token counts must be measured per installed surface; historical counts are not a current baseline.",
     "warp": "The GUI profile is already at 1,000,000. Warp syncs its settings, so they are not edited from here.",
     "antigravity": "Compaction keys exist only in the binary and are undocumented, so they are not used.",
     "kilo": "Not established. Kilo became an active host on 2026-11-10 and its compaction and tool-loading settings have not been looked up, so nothing is set from here.",
-    "mimo-code": "Not established. MiMo Code became an active host on 2026-11-10 and its compaction and tool-loading settings have not been looked up, so nothing is set from here."
+    "mimo-code": "Not established. MiMo Code became an active host on 2026-11-10 and its compaction and tool-loading settings have not been looked up, so nothing is set from here.",
+    "kiro": "Retired in the fleet registry. Existing managed instructions may receive an explicitly requested context-only migration without enabling the host or redeploying skills/MCPs.",
+    "autoclaw": "No portable native startup tool-deferral setting established. Preserve app-owned connectors and authentication; compact managed workspace instructions without changing the model context-window capacity.",
+    "openclaw": "No portable native startup tool-deferral setting established. Compact managed workspace instructions; do not modify app-owned connectors or provider selection."
   }
 }

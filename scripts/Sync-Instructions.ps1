@@ -2,7 +2,8 @@
 <#
 .SYNOPSIS
     Regenerates each host's global instruction file from the canonical
-    global-agent-policy.md and syncs it into the host's documented
+    global-agent-policy.startup.md when present (otherwise the canonical
+    global-agent-policy.md) and syncs it into the host's documented
     destination. Self-derives its repository root from this script's own
     on-disk location unless -RepositoryRoot is passed explicitly.
 
@@ -46,6 +47,11 @@
     directory away from the invoking user's live %LOCALAPPDATA%, so a test
     run against a synthetic profile never touches real AgentHub runtime
     state (same guard Sync-AgentHub.ps1 uses for the same reason).
+
+.PARAMETER ExistingManagedInstructionFiles
+    Explicit existing instruction files under UserProfile for context-only
+    migrations of alternate or retired profiles. Never creates these files
+    or changes host activation; unmanaged files are refused.
 #>
 [CmdletBinding()]
 param(
@@ -53,7 +59,8 @@ param(
     [switch]$Apply,
     [switch]$QuietOverlayResolution,
     [string]$RepositoryRoot,
-    [string]$UserProfile
+    [string]$UserProfile,
+    [string[]]$ExistingManagedInstructionFiles = @()
 )
 
 $ErrorActionPreference = 'Stop'
@@ -117,9 +124,13 @@ $Marker = '<!-- agenthub:managed -->'
 # worktree and audited from an LF checkout reports drift on every host while
 # each checkout reports itself clean. LF is the canonical form: it is what git
 # stores and what the content hasher normalizes to before hashing.
-$PolicyBody = [System.IO.File]::ReadAllText($PolicyFile).Replace("`r`n", "`n")
+$StartupPolicyFile = Join-Path (Split-Path -Parent $PolicyFile) 'global-agent-policy.startup.md'
+$HasStartupPolicy = Test-Path -LiteralPath $StartupPolicyFile -PathType Leaf
+$LoadedPolicyFile = if ($HasStartupPolicy) { $StartupPolicyFile } else { $PolicyFile }
+$PolicyBody = [System.IO.File]::ReadAllText($LoadedPolicyFile).Replace("`r`n", "`n")
+$PolicyBody = $PolicyBody.Replace('{{policyPath}}', $PolicyFile)
 if ([string]::IsNullOrWhiteSpace($PolicyBody)) {
-    throw "Canonical policy document is empty: $PolicyFile"
+    throw "Startup policy document is empty: $LoadedPolicyFile"
 }
 $CanonicalMarker = '<!-- agenthub:canonical -->'
 $CanonicalPolicyBytes = [System.Text.Encoding]::UTF8.GetByteCount($PolicyBody)
@@ -128,9 +139,15 @@ $CanonicalMarkerCount = ([regex]::Matches($PolicyBody, [regex]::Escape($Canonica
 if ($CanonicalMarkerCount -gt 1) {
     throw "Canonical policy document contains duplicate '$CanonicalMarker' blocks ($CanonicalMarkerCount) in $PolicyFile. Remove duplicated policy text before syncing (CORE-17)."
 }
-$MaxPolicyBytes = 48000
+$MaxPolicyBytes = if ($HasStartupPolicy) { 8000 } else { 48000 }
 if ($CanonicalPolicyBytes -gt $MaxPolicyBytes) {
-    throw "Canonical policy document exceeds startup context ceiling ($CanonicalPolicyBytes bytes > $MaxPolicyBytes bytes, ~$CanonicalPolicyEstTokens est tokens): $PolicyFile. Move detailed tables to guidance/ or skills (CORE-17)."
+    throw "Policy document exceeds startup context ceiling ($CanonicalPolicyBytes bytes > $MaxPolicyBytes bytes, ~$CanonicalPolicyEstTokens est tokens): $LoadedPolicyFile. Keep the startup policy compact and load canonical detail by task."
+}
+if ($HasStartupPolicy -and $CanonicalMarkerCount -ne 1) {
+    throw "Startup policy must contain exactly one '$CanonicalMarker' marker: $LoadedPolicyFile"
+}
+if ($PolicyBody -match '\{\{[^}]+\}\}') {
+    throw "Policy document contains an unresolved template placeholder: $LoadedPolicyFile"
 }
 
 function Write-Utf8NoBomLf {
@@ -425,6 +442,41 @@ foreach ($shared in @($results | Where-Object State -eq 'shared (pending owner)'
     $shared.Path = "$($owner[0].Path) [owner=$($shared.OwnerId)]"
 }
 
+foreach ($declared in $ExistingManagedInstructionFiles) {
+    $path = [IO.Path]::GetFullPath($declared)
+    $profilePrefix = $UserProfile.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
+    if (-not $path.StartsWith($profilePrefix, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "Context-only instruction path must be under UserProfile: $path"
+    }
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+        throw "Context-only instruction path must already exist: $path"
+    }
+    if (@($results | Where-Object Path -eq $path).Count -gt 0) { continue }
+    $existing = [IO.File]::ReadAllText($path)
+    if (-not $existing.Contains($Marker)) {
+        throw "Context-only instruction path is unmanaged; refusing to overwrite: $path"
+    }
+    $header = ($existing -split "`n", 2)[0].TrimEnd("`r")
+    # Preserve native front matter (for example Kiro inclusion and Cursor rules).
+    if ($existing.StartsWith("---`n") -or $existing.StartsWith("---`r`n")) {
+        $frontMatter = [regex]::Match($existing, '\A---\r?\n[\s\S]*?\r?\n---\r?\n')
+        if (-not $frontMatter.Success) { throw "Invalid instruction front matter: $path" }
+        $header = $frontMatter.Value.Replace("`r`n", "`n").TrimEnd("`n")
+    }
+    $expected = Get-RenderedInstructionContent -HostId 'context-only' -Header $header
+    $state = if ($existing -ceq $expected) { 'current' } else { 'drift' }
+    $action = 'none'
+    if ($Apply -and $state -eq 'drift') {
+        Write-Utf8NoBomLf -Path $path -Content $expected
+        $action = 'updated'
+    }
+    $workSetCount++
+    $results.Add([pscustomobject]@{
+        HostId = 'context-only'; State = $state; Path = $path
+        Action = $action; HeaderSource = 'existing'
+    })
+}
+
 if ($workSetCount -eq 0) {
     throw "Zero hosts resolved to a real instruction destination out of $(@($allHosts).Count) hosts in the registry. Refusing to report success against an empty work set."
 }
@@ -451,6 +503,7 @@ $counts = @{
 Write-Host ("SUMMARY: current={0} drift={1} missing={2} unmanaged={3} skipped={4} updated={5} total={6} workSet={7}" -f `
     $counts.current, $counts.drift, $counts.missing, $counts.unmanaged, $counts.skipped, $counts.updated, $results.Count, $workSetCount)
 Write-Host ("PAYLOAD: bytes={0} estTokens={1} canonicalMarkers={2}" -f $CanonicalPolicyBytes, $CanonicalPolicyEstTokens, $CanonicalMarkerCount)
+Write-Host "POLICY: startup=$LoadedPolicyFile detail=$PolicyFile"
 Write-Host "SHARED: $($counts.shared) surfaces report their instruction owner's state."
 
 if ($hasUnmanaged) {
