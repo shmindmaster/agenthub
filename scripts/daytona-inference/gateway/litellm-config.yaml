@@ -15,8 +15,9 @@ litellm_settings:
 router_settings:
   allowed_fails: 1
   cooldown_time: 10
-  # Azure-hosted coding aliases retry on a non-Azure group after ANY Azure error (added for 429 / peak-load
-  # "exceeds the maximum usage size"; LiteLLM general fallbacks do not filter by error type). llm-* has no fallback.
+  # Azure-hosted coding aliases retry on a non-Azure group after ANY error: 400, 401, 429 / peak-load, 5xx,
+  # timeout, and over-window prompts too (tested on LiteLLM 1.110.3; general fallbacks do not filter by error
+  # type, and context_window_fallbacks does not stop that). llm-* has no fallback.
   fallbacks:
     - azure-deepseek-v4-pro: ["deepseek-v4-pro"]
     - coding-balanced: ["deepseek-v4-pro"]
