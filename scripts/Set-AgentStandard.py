@@ -1025,6 +1025,15 @@ class YamlEditor:
         path = tuple(path)
         lines, entries, by_path = self.index()
         entry = by_path.get(path)
+        if entry is not None and isinstance(value, dict) and value and entry.kind in (None, 'flow'):
+            # A mapping is written in block style: hosts that round-trip their config (Hermes) re-wrap a long
+            # flow mapping across lines, which this scanner cannot read back.
+            if len(path) > 1:
+                self.check_parent(by_path[path[:-1]])
+            del lines[entry.first:entry.end]
+            insert_lines(lines, entry.first, y_block(path[-1], value, entry.indent), self.nl)
+            self.text = ''.join(lines)
+            return
         if entry is not None:
             if entry.has_children or entry.kind in ('seq', 'block', 'special'):
                 raise RowError('the key holds a collection or a special scalar; refusing to overwrite it')
@@ -1059,6 +1068,9 @@ class YamlEditor:
             at = max((e.end for e in tops), default=len(lines))
         new = []
         for offset, part in enumerate(path[depth:]):
+            if offset == len(path) - depth - 1 and isinstance(value, dict) and value:
+                new.extend(y_block(part, value, indent + 2 * offset))
+                continue
             tail = (' ' + y_literal(value, None)) if offset == len(path) - depth - 1 else ''
             new.append(' ' * (indent + 2 * offset) + y_key(part) + ':' + tail)
         insert_lines(lines, at, new, self.nl)
