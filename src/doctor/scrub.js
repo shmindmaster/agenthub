@@ -38,6 +38,11 @@ const TOKEN_PATTERNS = /** @type {Array<[string, RegExp]>} */ ([
   ['PyPI token', /(?<![A-Za-z0-9])pypi-[A-Za-z0-9_-]{30,}/],
   ['Replicate token', /(?<![A-Za-z0-9])r8_[A-Za-z0-9]{30,}/],
   ['Docker token', /(?<![A-Za-z0-9])dckr_pat_[A-Za-z0-9_-]{20,}/],
+  ['Stripe webhook signing secret', /(?<![A-Za-z0-9])whsec_[A-Za-z0-9]{24,}/],
+  ['Sentry auth token', /(?<![A-Za-z0-9])sntry[su]_[A-Za-z0-9_+/=-]{20,}/],
+  ['Pinecone API key', /(?<![A-Za-z0-9])pcsk_[A-Za-z0-9_-]{20,}/],
+  ['LangSmith API key', /(?<![A-Za-z0-9])lsv2_(?:pt|sk)_[0-9a-f]{32}_[0-9a-f]{10,}(?![A-Za-z0-9])/],
+  ['Databricks personal access token', /(?<![A-Za-z0-9])dapi[0-9a-f]{32}(?![A-Za-z0-9])/],
   ['private key block', /-----BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY(?: BLOCK)?-----/],
 ]);
 
