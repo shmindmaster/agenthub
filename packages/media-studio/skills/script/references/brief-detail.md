@@ -38,7 +38,7 @@ Films shipped as words presented well: clean cards, correct facts, nothing to lo
 **5. Approaches.** Give two or three real options and say which you recommend and why. Always include the picture decision, for example:
 
 - Recommended: drawn explainer. Hand-drawn SVG and charts in the Remotion kit, one picture per sentence. No paid media.
-- Richer: add generated stills for two or three scenes through Azure images. Small spend, shown before the run.
+- Richer: add generated stills for two or three scenes through OpenAI images (`openai-image`). Small spend, shown before the run.
 - Heavy: add generative video hero shots. Frozen until you approve spend.
 
 Run `py -3 scripts/route_media.py <need> --identity <example-labs|example-health>` for each need so the options match what is funded and allowed today. A frozen lane is not offered as an option; name it and say what unfreezes it.

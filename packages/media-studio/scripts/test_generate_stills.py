@@ -7,7 +7,6 @@ import os
 import tempfile
 import unittest
 import zlib
-from datetime import date
 from pathlib import Path
 from unittest import mock
 
@@ -110,7 +109,7 @@ class Quote(unittest.TestCase):
             rep = g.run(job, args(), env=ENV, post=fake)
             self.assertEqual(fake.calls, [])
             self.assertEqual(rep["mode"], "quote")
-            self.assertEqual([s["lane"] for s in rep["scenes"]], ["azure-image", "azure-image"])
+            self.assertEqual([s["lane"] for s in rep["scenes"]], ["openai-image", "openai-image"])
             self.assertGreater(rep["estimateUsd"], 0)
             self.assertFalse((job / "assets").exists())
 
@@ -144,12 +143,12 @@ class Run(unittest.TestCase):
             self.assertTrue(rep["ok"])
             self.assertEqual(len(fake.calls), 1)
             self.assertEqual(fake.calls[0]["body"]["quality"], "low")
-            self.assertEqual(fake.calls[0]["headers"], {"api-key": "test-key"})
+            self.assertEqual(fake.calls[0]["headers"], {"Authorization": "Bearer test-key"})
             self.assertTrue((job / "assets" / "stills" / "s1.png").read_bytes().startswith(g.PNG_SIGNATURE))
             manifest = json.loads((job / "assets" / "stills" / "manifest.json").read_text())
             entry = manifest["stills"]["s1"]
             self.assertEqual((entry["width"], entry["height"]), (1536, 1024))
-            self.assertAlmostEqual(entry["usd"], 0.00665, places=5)
+            self.assertAlmostEqual(entry["usd"], (40 * 5 + 158 * 30) / 1e6, places=6)
             self.assertIn("actual tokens", entry["usdBasis"])
             ledger = [json.loads(l) for l in (job / "qa" / "spend-ledger.jsonl").read_text().splitlines()]
             self.assertEqual(ledger[0]["kind"], "image")
@@ -199,7 +198,7 @@ class Run(unittest.TestCase):
 
     def test_unsafe_provider_flag_fails_that_scene_only(self):
         with tempfile.TemporaryDirectory() as d:
-            job = make_job(d, [still("s1", lane="runware-image"), still("s2", "A parcel scanner on a counter", lane="azure-image")])
+            job = make_job(d, [still("s1", lane="runware-image"), still("s2", "A parcel scanner on a counter", lane="openai-image")])
             fake = FakeProvider(runware_extra={"NSFWContent": True})
             rep = g.run(job, args(run=True), env=ENV, post=fake)
             self.assertFalse(rep["ok"])
@@ -239,15 +238,12 @@ class Run(unittest.TestCase):
 
 
 class OpenAiLane(unittest.TestCase):
-    """gpt-image-2.6 on OpenAI direct: prices from the official pages, Example Health-grant routing, same gates as the other lanes."""
+    """gpt-image-2.6 on OpenAI direct: prices from the official pages, the default for every identity, same gates as the other lanes."""
 
     def setUp(self):
         self.env_patch = mock.patch.dict(os.environ, {k: "" for k in ("MEDIA_STUDIO_OPENAI_IMAGE_MODEL", "MEDIA_STUDIO_OPENAI_IMAGE_COMPLEXITY")})
         self.env_patch.start()
         self.addCleanup(self.env_patch.stop)
-        grant = mock.patch.object(g, "OPENAI_GRANT_UNTIL", date(2999, 1, 1))  # tests must not rot when the real grant ends
-        grant.start()
-        self.addCleanup(grant.stop)
 
     def test_cost_is_priced_from_the_usage_block_at_the_2_6_standard_rates(self):
         # $5 per 1M text in, $8 per 1M image in, $30 per 1M image out (developers.openai.com pricing, 2026-11-25).
@@ -262,56 +258,19 @@ class OpenAiLane(unittest.TestCase):
         q = [g.estimate_usd("openai-image", "1536x1024", x) for x in g.OPENAI_QUALITIES]
         self.assertEqual(q, sorted(q))
 
-    def test_example_health_job_picks_the_openai_grant_lane_while_it_lasts(self):
-        with tempfile.TemporaryDirectory() as d:
-            job = make_job(d, [still("s1")], identity="example-health")
-            with mock.patch.object(g, "OPENAI_GRANT_UNTIL", date(2999, 1, 1)):
-                rep = g.run(job, args(), env=ENV, post=FakeProvider())
-            self.assertEqual(rep["scenes"][0]["lane"], "openai-image")
-            self.assertEqual(rep["scenes"][0]["model"], "gpt-image-2.6-flare")
-
-    def test_example_health_job_falls_to_runware_after_the_grant_ends(self):
-        with tempfile.TemporaryDirectory() as d:
-            job = make_job(d, [still("s1")], identity="example-health")
-            with mock.patch.object(g, "OPENAI_GRANT_UNTIL", date(2000, 1, 1)):
-                rep = g.run(job, args(), env=ENV, post=FakeProvider())
-            self.assertEqual(rep["scenes"][0]["lane"], "runware-image")
-
-    def test_naming_the_lane_for_example_health_after_the_grant_is_refused_before_any_call(self):
-        with tempfile.TemporaryDirectory() as d:
-            job = make_job(d, [still("s1", lane="openai-image")], identity="example-health")
-            fake = FakeProvider()
-            with mock.patch.object(g, "OPENAI_GRANT_UNTIL", date(2000, 1, 1)):
-                rep = g.run(job, args(run=True), env=ENV, post=fake)
-            self.assertFalse(rep["ok"])
-            self.assertIn("grant ended", rep["problems"][0])
-            self.assertEqual(fake.calls, [])
-
-    def test_every_other_identity_is_refused_even_when_it_names_the_lane(self):
-        # Credits fund only their own entity: the lane spends Example Health's grant, so example-labs, any and a missing identity are all refused.
-        for identity in ("example-labs", "any", None):
-            with self.subTest(identity=identity), tempfile.TemporaryDirectory() as d:
-                job = make_job(d, [still("s1", lane="openai-image")], identity=identity)
-                fake = FakeProvider()
-                rep = g.run(job, args(run=True), env=ENV, post=fake)
-                self.assertFalse(rep["ok"])
-                self.assertIn("credits fund only their own entity", rep["problems"][0])
-                self.assertEqual(fake.calls, [])
-                self.assertFalse((job / "assets").exists())
-
-    def test_the_command_line_lane_and_identity_flags_cannot_borrow_the_grant_either(self):
-        with tempfile.TemporaryDirectory() as d:
-            job = make_job(d, [still("s1")], identity="example-health")
-            fake = FakeProvider()
-            rep = g.run(job, args(run=True, lane="openai-image", identity="example-labs"), env=ENV, post=fake)
-            self.assertIn("credits fund only their own entity", rep["problems"][0])
-            self.assertEqual(fake.calls, [])
-
-    def test_other_entities_never_get_it_by_default_and_stay_on_azure(self):
-        for identity in ("example-labs", "any"):
+    def test_every_identity_gets_it_by_default_and_azure_image_is_never_chosen(self):
+        for identity in ("example-labs", "example-health", "any", None):
             with self.subTest(identity=identity), tempfile.TemporaryDirectory() as d:
                 job = make_job(d, [still("s1")], identity=identity)
-                self.assertEqual(g.run(job, args(), env=ENV, post=FakeProvider())["scenes"][0]["lane"], "azure-image")
+                scene = g.run(job, args(), env=ENV, post=FakeProvider())["scenes"][0]
+                self.assertEqual((scene["lane"], scene["model"]), ("openai-image", "gpt-image-2.6-flare"))
+        with tempfile.TemporaryDirectory() as d:
+            job = make_job(d, [still("s1", lane="azure-image")], identity="example-labs")
+            fake = FakeProvider()
+            rep = g.run(job, args(run=True), env=ENV, post=fake)
+            self.assertFalse(rep["ok"])
+            self.assertIn("lane azure-image is not usable", rep["problems"][0])
+            self.assertEqual(fake.calls, [])
 
     def test_run_sends_the_documented_request_and_records_actual_usage(self):
         with tempfile.TemporaryDirectory() as d:
@@ -353,9 +312,9 @@ class OpenAiLane(unittest.TestCase):
             job = make_job(d, [still("s1", lane="openai-image", complexity="extreme")], identity="example-health")
             rep = g.run(job, args(run=True), env=ENV, post=fake)
             self.assertIn("complexity must be one of", rep["problems"][0])
-            job2 = make_job(Path(d) / "az", [still("s2", "A pallet of parcels", lane="azure-image", quality="max")])
+            job2 = make_job(Path(d) / "rw", [still("s2", "A pallet of parcels", lane="runware-image", quality="max")])
             rep2 = g.run(job2, args(run=True), env=ENV, post=fake)
-            self.assertIn("quality one of low, medium, high on azure-image", rep2["problems"][0])
+            self.assertIn("quality one of low, medium, high on runware-image", rep2["problems"][0])
             self.assertEqual(fake.calls, [])
         with tempfile.TemporaryDirectory() as d:
             job = make_job(d, [still("s1", lane="openai-image")], identity="example-health")

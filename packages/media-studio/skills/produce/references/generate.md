@@ -26,7 +26,7 @@ that failed. Default, then escape hatch:
 
 - Narration follows the live preflight. Established Azure recipes keep their pinned DragonHD voice. Clones of the owner, or of the consented co-founder with her own recorded consent, are for Example Health films, or a personal film where the owner asks for one, through AssemblyAI.
 - Take ASR: `cloud-ai.mjs align` on Azure fast transcription; `--provider assemblyai` only when a job names it.
-- Stills: existing approved Azure `gpt-image-2.5-flare` remains callable. `generate_stills.py --lane openai-image` runs OpenAI direct `gpt-image-2.6-flare` (Example Health jobs only, on the Example Health grant; every other identity is refused; see stills.md).
+- Stills: `generate_stills.py` defaults to OpenAI direct `gpt-image-2.6-flare` (`openai-image`, `OPENAI_API_KEY`) for every identity; `-sunburst` is the precision tier and `runware-image` the cheap draft lane. Azure `azure-image` is disabled: its 2.5 deployments were deleted and Azure offers no 2.6 (see stills.md).
   Runware's proven `runware:z-image@0` remains the only model accepted by
   the current `generate_stills.py` fixed-payload adapter. For alternative
   imagery, compare **live** FLUX 3 Klein (cheap/fast), Qwen-Image-2.1-Turbo

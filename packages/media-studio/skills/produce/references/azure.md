@@ -15,11 +15,11 @@ Use `AZURE_OPENAI_*` and `FOUNDRY_*` only while the endpoint host is `example-az
 | Use | Deployment |
 |---|---|
 | Chat | `gpt-6-luna`, `gpt-6.1-sol` |
-| Images, 2 requests a minute per model | `gpt-image-2.5-flare` (default), `gpt-image-2.5-sunburst` (premium) |
+| Images | none: the gpt-image-2.5 deployments were deleted 2026-12-09 and Azure offers no gpt-image-2.6; stills use OpenAI direct (`openai-image`) |
 | STT | `gpt-transcribe` ($0.27 / hr) |
 | Embeddings | `text-embedding-3-small`, `text-embedding-3-large-146950` |
 
-STT must call `/openai/deployments/{name}/audio/transcriptions?api-version=2025-04-01-preview`, because the `/openai/v1` transcription route returns 404. For images, test one low-quality call at `{AZURE_AI_SERVICES_ENDPOINT}openai/deployments/{name}/images/generations` before a batch.
+STT must call `/openai/deployments/{name}/audio/transcriptions?api-version=2025-04-01-preview`, because the `/openai/v1` transcription route returns 404.
 
 ## Capabilities
 
@@ -32,7 +32,7 @@ STT must call `/openai/deployments/{name}/audio/transcriptions?api-version=2025-
 | Backlog | Batch transcription; private blob URL with read SAS (public URLs fail `InvalidUri`) | $0.18 / hr | REST |
 | Model transcription | `gpt-transcribe`, at `/openai/deployments/{name}/audio/transcriptions?api-version=2025-04-01-preview` | $0.18, $0.27 / hr | REST |
 | Real-time, streaming | Deepgram Nova-3. Azure is $1 / hr | $0.46 / hr | `DEEPGRAM_API_KEY` |
-| Stills | `gpt-image-2.5-flare`; `-sunburst` for premium | measured about $0.006 low, $0.013 medium per 1024x1024 | REST |
+| Stills | retired on Azure; use `generate_stills.py` on `openai-image` (`gpt-image-2.6-flare`, `-sunburst` for precision) | see stills.md | `generate_stills.py` |
 | Presenter clip | Prebuilt avatar, batch | $1 / min, $1.35 with HD voice, plus characters | not enabled |
 | Script, frame review | `gpt-6-luna` on grounded input, escalate to `gpt-6.1-sol` | $0.10 / $0.50, $2 / $10 per 1M | `cloud-ai.mjs review`, `qa` with `--provider azure-openai` |
 | Embeddings, OCR | `text-embedding-3-small`; Document Intelligence `prebuilt-read` | $0.022 / 1M tokens; $1.50 / 1K pages | REST |

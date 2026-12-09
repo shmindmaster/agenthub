@@ -19,7 +19,6 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
-from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -30,7 +29,7 @@ _SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 
 
 def _overlay_routing() -> dict[str, Any]:
-    """Maintainer routing defaults (entity names, grant date, endpoints) from the private overlay, if present."""
+    """Maintainer routing defaults (entity names, endpoints) from the private overlay, if present."""
     path = (os.environ.get("CLOUD_MEDIA_ROUTING_FILE") or "").strip()
     if not path:
         root = (os.environ.get("AGENTHUB_OVERLAY") or "").strip()
@@ -77,7 +76,7 @@ class Tools:
     """Entity-routed cloud media generation & balance checks matching Film Desk."""
 
     class Valves(BaseModel):
-        openai_api_key: str = Field(default="", description="OPENAI_API_KEY (primary-entity grant / fallback).")
+        openai_api_key: str = Field(default="", description="OPENAI_API_KEY (default image lane for every entity, pay-as-you-go).")
         azure_ai_services_endpoint: str = Field(
             default_factory=lambda: _routing_default("azure_ai_services_endpoint", "https://example-resource.openai.azure.com"),
             description="Azure AI Foundry resource endpoint.",
@@ -101,15 +100,11 @@ class Tools:
         )
         primary_entity: str = Field(
             default_factory=lambda: _routing_default("primary_entity", "example-health"),
-            description="Entity whose credits fund images (OpenAI grant, then Runware) and speech (AssemblyAI).",
+            description="Entity whose credits fund speech (AssemblyAI); images use OpenAI for every entity.",
         )
         secondary_entity: str = Field(
             default_factory=lambda: _routing_default("secondary_entity", "example-labs"),
-            description="Second billing entity (stock voices on Deepgram, images on Azure).",
-        )
-        primary_openai_grant_until: str = Field(
-            default_factory=lambda: _routing_default("primary_openai_grant_until", ""),
-            description="ISO date through which the primary entity's OpenAI image grant applies; empty means no grant.",
+            description="Second billing entity (stock voices on Deepgram).",
         )
         public_media_base_url: str = Field(
             default_factory=lambda: _routing_default("public_media_base_url", "https://studio.example.com/media-out"),
@@ -213,23 +208,13 @@ class Tools:
             raise ValueError(f"entity must be {primary!r}, {secondary!r}, or 'personal', got {entity!r}")
         return val
 
-    def _primary_grant_active(self) -> bool:
-        raw = (self.valves.primary_openai_grant_until or "").strip()
-        if not raw:
-            return False
-        try:
-            return date.today() <= date.fromisoformat(raw)
-        except ValueError:
-            return False
-
     async def cloud_media_balances(self) -> str:
         """Read live available balances/accounts across Runware, ElevenLabs, Deepgram, and AssemblyAI (zero spend)."""
         report: dict[str, Any] = {
             "routing_rules": {
                 "stock_voice_non_primary": "deepgram (Flux expressivity=0)",
                 "voice_primary_and_clones": "assemblyai (primary entity; clone ids come from the valve or the private overlay)",
-                "images_primary": f"openai gpt-image-2.6-flare until {self.valves.primary_openai_grant_until or 'no grant configured'}, then runware",
-                "images_other": "azure gpt-image-2.5-flare",
+                "images": "openai gpt-image-2.6-flare for every entity (sunburst for precision), runware for cheap drafts; azure images retired (no gpt-image-2.6 on Azure)",
                 "video_music_cloud": "runware API credit (not Runware Serverless)",
                 "elevenlabs": "exception-only with explicit written reason",
                 "frozen": ["gemini_ai_studio (paused until 2026-12-01)", "runway", "higgsfield"],
@@ -371,10 +356,7 @@ class Tools:
         ent = self._norm_entity(entity)
         chosen = (provider or "auto").strip().lower()
         if chosen == "auto":
-            if ent == (self.valves.primary_entity or "").strip().lower():
-                chosen = "openai" if self._primary_grant_active() else "runware"
-            else:
-                chosen = "azure"
+            chosen = "openai"
         if chosen not in ("azure", "openai", "runware", "openrouter"):
             raise ValueError(f"provider must be auto|azure|openai|runware|openrouter, got {provider!r}")
 
@@ -384,7 +366,9 @@ class Tools:
                 ak = (self.valves.azure_ai_services_key or "").strip()
                 if not ep or not ak:
                     raise RuntimeError("Azure Foundry endpoint/key valves not configured.")
-                dep = model.strip() or "gpt-image-2.5-flare"
+                dep = model.strip()
+                if not dep:
+                    raise RuntimeError("Azure image deployments are retired; name a deployment explicitly or use provider=openai.")
                 q = quality if quality in ("low", "medium", "high") else "medium"
                 url = f"{ep}/openai/deployments/{urllib.parse.quote(dep, safe='')}/images/generations?api-version=2025-04-01-preview"
                 res = self._http_json(url, method="POST", headers={"api-key": ak}, payload={"prompt": prompt, "size": size, "quality": q, "n": 1}, timeout=240)

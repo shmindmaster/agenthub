@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate the real pictures for a film: quoted first, spent only on --run, never paid for twice.
 
-    generate_stills.py <jobRoot> [--lane azure-image|runware-image|openai-image] [--quality low|medium|high|xhigh|max] [--size 1536x1024]
+    generate_stills.py <jobRoot> [--lane openai-image|runware-image|azure-image] [--quality low|medium|high|xhigh|max] [--size 1536x1024]
                        [--scenes s3,s5] [--max-usd 2.00] [--max-images 24] [--public-dir DIR] [--no-link] [--run] [--json]
 
 Reads story/picture-plan.json. A scene is a generated picture when visual.kind is "still" and visual.prompt says what the
@@ -10,11 +10,13 @@ per picture and in total. With --run it generates every picture whose prompt, la
 before, writes assets/stills/<scene>.png, records each one in assets/stills/manifest.json and qa/spend-ledger.jsonl, and sets
 visual.src in the picture plan so the kit's still visual (layout "bleed" for a full-frame photograph) can show it.
 
-Lanes (policy/provider-routing.json): azure-image is the default (gpt-image deployment on the Azure OpenAI resource named in the policy);
-runware-image is the cheap draft lane only for its tested default model `runware:z-image@0`; openai-image is OpenAI direct gpt-image-2.6-flare (default) or -sunburst on one entity's OpenAI grant, so it serves that entity's jobs only, and only while the grant lasts (to 2026-11-26): every other identity, named or not and a missing identity included, is refused. A frozen lane is refused. Keys come from the environment by name and are never printed
-or stored: AZURE_OPENAI_ENDPOINT with AZURE_OPENAI_API_KEY (or an Entra token from the Azure CLI), RUNWARE_API_KEY. Setting MEDIA_STUDIO_RUNWARE_IMAGE_MODEL to any other model is intentionally refused until a per-model governed adapter and price quote exists.
+Lanes (policy/provider-routing.json): openai-image is the default for every identity (OpenAI direct gpt-image-2.6-flare, or -sunburst as the
+precision tier, pay-as-you-go on OPENAI_API_KEY); runware-image is the cheap draft lane only for its tested default model `runware:z-image@0`;
+azure-image is disabled (its gpt-image-2.5 deployments were deleted and Azure offers no 2.6) and stays here only for when Azure lists 2.6.
+A frozen or disabled lane is refused. Keys come from the environment by name and are never printed
+or stored: OPENAI_API_KEY, RUNWARE_API_KEY, and for azure-image AZURE_OPENAI_ENDPOINT with AZURE_OPENAI_API_KEY (or an Entra token from the Azure CLI). Setting MEDIA_STUDIO_RUNWARE_IMAGE_MODEL to any other model is intentionally refused until a per-model governed adapter and price quote exists.
 
-Prices are estimates and say so. Azure low and medium are quoted at the measured price plus 50% (about 1 and 2 cents); high is not measured yet, so it
+Prices are estimates and say so. OpenAI quotes use the 2.6 Standard token rates with planning output-token counts. Azure low and medium are quoted at the measured price plus 50% (about 1 and 2 cents); high is not measured yet, so it
 is quoted at the worst case from the gpt-image-1 list meters ($0.04 per 1K output tokens). The real usage from each response is recorded. Runware reports the cost of every picture.
 Realistic synthetic people (including children or patients), readable UI, logos and text are allowed when the approved scene calls for them; present-day product proof is a separate evidence contract.
 """
@@ -33,7 +35,7 @@ import sys
 import urllib.error
 import urllib.request
 import uuid
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
 import route_media
@@ -43,13 +45,12 @@ AZURE_API_VERSION = "2025-04-01-preview"
 AZURE_DEFAULT_DEPLOYMENT = "gpt-image-2.5-flare"
 OPENAI_IMAGES_URL = "https://api.openai.com/v1/images/generations"
 # gpt-image-2.6 (developers.openai.com model pages and pricing, read 2026-11-25). Flare and Sunburst share one token price. Azure does not
-# list 2.6 (it lists 2.5), so this lane is the OpenAI direct route.
+# offer 2.6, so this lane is the OpenAI direct route.
 OPENAI_DEFAULT_MODEL = "gpt-image-2.6-flare"
 OPENAI_MODELS = ("gpt-image-2.6-flare", "gpt-image-2.6-sunburst")
 OPENAI_COMPLEXITIES = ("low", "medium", "high")  # the API default when omitted is high; the guide says it has no separate fee
 OPENAI_USD_PER_M = {"text_in": 5.0, "image_in": 8.0, "image_out": 30.0}  # Standard tier; the 2.6 model pages say the Batch endpoint is not supported
 OPENAI_OUT_TOKENS_EST = {"low": 1100, "medium": 4200, "high": 6200, "xhigh": 9500, "max": 12000}  # planning estimates at 1536x1024, not sourced counts
-OPENAI_GRANT_UNTIL = date(2026, 11, 26)  # end of the OpenAI org grant behind the openai-image lane (policy/provider-routing.json); never pay as you go to extend it
 RUNWARE_URL = "https://api.runware.ai/v1"
 RUNWARE_DEFAULT_MODEL = "runware:z-image@0"
 # The legacy generic imageInference payload (steps=8, positivePrompt, fixed PNG)
@@ -263,35 +264,14 @@ def write_json(path, data):
     p.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
-def grant_identity(policy=None):
-    """The entity that owns the OpenAI grant: the identity the policy gives the openai-image lane."""
-    lanes = (policy or route_media.load())["lanes"]
-    return next((l.get("identity") for l in lanes if l["id"] == "openai-image"), None)
-
-
-def openai_grant_open(identity, today, policy=None):
-    """The OpenAI lane spends one entity's grant: that entity's jobs only, and only while the grant lasts."""
-    return identity == grant_identity(policy) and today <= OPENAI_GRANT_UNTIL
-
-
-def pick_lane(visual, cli_lane, identity, policy, today=None):
-    today = today or date.today()
+def pick_lane(visual, cli_lane, identity, policy):
     wanted = visual.get("lane") or cli_lane
     usable = {l["id"]: l for l in route_media.route(policy, ["image"], identity) if l["id"] in ADAPTERS}
-    if wanted == "openai-image":
-        # Credits fund only their own entity: this lane spends one entity's OpenAI grant, so no other identity may name it.
-        owner = grant_identity(policy)
-        if identity != owner:
-            raise StillsError(f"openai-image spends the {owner} OpenAI grant and credits fund only their own entity; a job with identity '{identity or 'missing'}' "
-                              f"cannot use it (a missing identity counts as 'any'). Use azure-image, or set the job's identity to {owner}")
-        if today > OPENAI_GRANT_UNTIL:
-            raise StillsError(f"the {owner} OpenAI grant ended {OPENAI_GRANT_UNTIL}; use runware-image, not pay-as-you-go")
     if wanted:
         if wanted in usable:
             return wanted
         status = next((l["status"] for l in policy["lanes"] if l["id"] == wanted), "unknown")
         raise StillsError(f"lane {wanted} is not usable for images today (status {status}); usable: {', '.join(usable) or 'none'}")
-    usable = {k: v for k, v in usable.items() if k != "openai-image" or openai_grant_open(identity, today, policy)}
     if not usable:
         raise StillsError("no usable image lane for this identity; see scripts/route_media.py image --all")
     return next(iter(usable))
