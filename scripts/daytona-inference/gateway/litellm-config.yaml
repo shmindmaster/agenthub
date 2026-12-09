@@ -26,6 +26,8 @@ router_settings:
     - coding-fast: ["kimi-k3.1-pro"]
     - azure-kimi-k3.1-pro: ["kimi-k3.1-pro"]
     - coding-premium: ["kimi-k3.1-pro"]
+    - coding-review: ["claude-opus-4-6"]
+    - long-context: ["claude-sonnet-5-5"]
   # A prompt larger than the own-GPU model's window overflows to a 1M-context alias.
   context_window_fallbacks:
     - qwen4-35b-uncensored: ["claude-sonnet-5-5"]
