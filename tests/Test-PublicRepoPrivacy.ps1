@@ -81,7 +81,10 @@ $generic = @(
     @{ Name = 'no US phone numbers'; Pattern = '(?<![\d.,-])(\+1[ .-]?)?(\(\d{3}\)[ .-]?\d{3}[ .-]\d{4}|\d{3}[.-]\d{3}[.-]\d{4})(?![\d-])' }
     # Trailing \b(?!:) excludes SSH remotes (git@github.com:org/repo.git): after
     # the TLD, \b matches before ':', which made daytona-factory.yml a false hit.
-    @{ Name = 'no non-example email addresses'; Pattern = '(?<![\w.-])[A-Za-z0-9._%+-]+@(?!example\.(com|org|net|test|invalid)\b|users\.noreply\.github\.com\b|noreply\.)(?:[A-Za-z0-9-]+\.)+(?!(md|json|js|mjs|cjs|ts|ps1|ya?ml|txt|exe|dll)\b)[A-Za-z]{2,}\b(?!:)' }
+    @{ Name = 'no non-example email addresses'; Pattern = '(?<![\w.-])[A-Za-z0-9._%+-]+@(?!example\.(com|org|net|test|invalid)\b|users\.noreply\.github\.com\b|noreply\.)(?:[A-Za-z0-9-]+\.)+(?!(md|json|js|mjs|cjs|ts|ps1|ya?ml|txt|exe|dll)\b)[A-Za-z]{2,}\b(?!:)'
+       # doctor's secret-leak tests need user@host URL fixtures (db.internal,
+       # github.com) to prove the credentials in them are redacted.
+       ExemptFiles = @('test/doctor/secret-leaks.test.mjs', 'test/doctor/never-leaks.test.mjs') }
     @{ Name = 'no credential-shaped strings'; Pattern = '(sk-[A-Za-z0-9_-]{24,}|ghp_[A-Za-z0-9]{24,}|github_pat_[A-Za-z0-9_]{24,}|AKIA[0-9A-Z]{16}|xox[bpa]-[0-9A-Za-z-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)'
        # The repo's own secret-scanner test must carry a synthetic credential-shaped
        # fixture to scan for; its assertions verify the value never leaks into the
