@@ -12,6 +12,8 @@ per run, so a model cannot pass by echoing the prompt.
     python -I scripts/Test-CodexCatalogSweep.py --skip cf- --workers 4 --json-out sweep.json
     python -I scripts/Test-CodexCatalogSweep.py --selftest             # offline check of the verifier
 
+Models the private overlay marks `serving.deferred` (own-GPU Spot workers, where every call resets an idle guard
+and keeps paid hardware running) are skipped unless --include-deferred is given, even when --only names them.
 It spends real model calls (one short agent turn per model), so it never runs from the test suite
 except with --selftest. Exit code 0 when every tested model passes, 1 otherwise, 2 on usage errors.
 Nothing here names a provider, account or key: the catalog and the user's Codex config decide the route.
@@ -98,8 +100,41 @@ def run_one(codex, slug, timeout, extra):
     return row
 
 
+def deferred_slugs():
+    """Ids the overlay's inference-providers.json marks serving.deferred; empty when there is no overlay."""
+    try:
+        sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lib'))
+        from agenthub_overlay import overlay_file
+        from pathlib import Path
+        path = overlay_file(Path(__file__).resolve().parent.parent, 'inference-providers.json')
+        if path is None:
+            return set()
+        with open(path, encoding='utf-8') as handle:
+            data = json.load(handle)
+        return {m['id'] for m in data.get('models', []) if isinstance(m, dict) and (m.get('serving') or {}).get('deferred')}
+    except (ImportError, RuntimeError, OSError, ValueError, KeyError, TypeError):
+        return set()
+
+
+def select_slugs(models, only, skip, include_hidden, deferred):
+    """Pick the catalog slugs to test; deferred ones are always dropped (the caller opts in by passing none)."""
+    slugs = [m['slug'] for m in models if include_hidden or m.get('visibility') == 'list']
+    if only:
+        slugs = [s for s in slugs if s.startswith(tuple(only))]
+    if skip:
+        slugs = [s for s in slugs if not s.startswith(tuple(skip))]
+    return [s for s in slugs if s not in deferred]
+
+
 def selftest():
     failures = []
+    catalog = [{'slug': 'a-1', 'visibility': 'list'}, {'slug': 'gpu-1', 'visibility': 'list'}, {'slug': 'h-1', 'visibility': 'hide'}]
+    if select_slugs(catalog, [], [], False, {'gpu-1'}) != ['a-1']:
+        failures.append('a deferred model must be dropped')
+    if select_slugs(catalog, ['gpu-'], [], True, {'gpu-1'}) != []:
+        failures.append('naming a deferred model with --only must not wake it')
+    if select_slugs(catalog, [], [], True, set()) != ['a-1', 'gpu-1', 'h-1']:
+        failures.append('with no deferred set and --include-hidden every slug is selected')
     with tempfile.TemporaryDirectory() as directory:
         shell = [{'type': 'item.completed', 'item': {'type': 'command_execution', 'exit_code': 0}}]
         with open(os.path.join(directory, 'done.txt'), 'w', encoding='utf-8') as handle:
@@ -128,6 +163,7 @@ def main():
     parser.add_argument('--only', nargs='*', default=[], help='keep slugs starting with any of these prefixes')
     parser.add_argument('--skip', nargs='*', default=[], help='drop slugs starting with any of these prefixes')
     parser.add_argument('--include-hidden', action='store_true', help="also test visibility != 'list'")
+    parser.add_argument('--include-deferred', action='store_true', help='also call models the overlay marks deferred (each call keeps a paid GPU running)')
     parser.add_argument('--workers', type=int, default=4)
     parser.add_argument('--timeout', type=int, default=300, help='seconds per model')
     parser.add_argument('--json-out', help='write the per-model results here')
@@ -145,10 +181,11 @@ def main():
     except (OSError, ValueError, KeyError) as error:
         print(f'error: cannot read the catalog {args.catalog}: {error}', file=sys.stderr)
         return 2
-    slugs = [m['slug'] for m in models if args.include_hidden or m.get('visibility') == 'list']
-    if args.only:
-        slugs = [s for s in slugs if s.startswith(tuple(args.only))]
-    slugs = [s for s in slugs if not s.startswith(tuple(args.skip))] if args.skip else slugs
+    parked = set() if args.include_deferred else deferred_slugs()
+    slugs = select_slugs(models, args.only, args.skip, args.include_hidden, parked)
+    skipped = sorted(s for s in parked if any(m['slug'] == s for m in models))
+    if skipped:
+        print(f"skipped deferred own-GPU models (pass --include-deferred to wake them): {', '.join(skipped)}", flush=True)
     if not slugs:
         print('error: no models selected', file=sys.stderr)
         return 2
