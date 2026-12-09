@@ -8,7 +8,9 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'lib\RegistryOverlay.ps1')
 $spec = Read-AgentHubRegistryDocument -RepositoryRoot (Split-Path -Parent $PSScriptRoot) -Name 'inference-providers.json'
 $provider = $spec.provider
-$model = @($spec.models)[0]
+# Pick the Qwen4 model by family, never by catalog position: the overlay lists other models first.
+$model = @($spec.models | Where-Object { [string]$_.family -eq 'qwen4' })[0]
+if (-not $model) { throw 'The model catalog has no model with family qwen4.' }
 if (([uri]$provider.baseUrl).Host.EndsWith('.invalid')) {
     throw 'No gateway is configured. Point AGENTHUB_OVERLAY at an overlay with privacy/inference-providers.json.'
 }

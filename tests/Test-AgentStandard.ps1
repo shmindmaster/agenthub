@@ -648,6 +648,14 @@ agent:
     Assert-True ($run.Exit -eq 2 -and $run.Text -match '\[out\] v: refused \(file is outside') "a row naming a file outside the home must be refused: $($run.Text)"
     Assert-True ((Get-Sha $outsideFile) -eq $outsideSha) 'a refused outside file must not change'
 
+    # a URL carrying user info prints as "set" even under a key that does not look secret
+    $urlFile = Join-Path $fx '.fx/url.json'
+    Write-Bytes $urlFile '{"baseURL":"https://fxuser:FAKE-URLPASS@host.example/v1"}'
+    $registry = Join-Path $root 'reg-url.json'
+    New-RegistryFile $registry @(@{ host = 'url'; file = '~/.fx/url.json'; format = 'json'; op = 'set'; key = @('baseURL'); value = 'https://host.example/v1' })
+    $run = Invoke-Std @('--home', $fx, '--registry', $registry, '--overlay-file', $overlay)
+    Assert-True ($run.Text -match 'baseURL: drift \(set -> https://host.example/v1\)' -and -not $run.Text.Contains('FAKE-URLPASS')) "a URL with user info must print as set: $($run.Text)"
+
     # --- deleteFiles --------------------------------------------------------------------------
     $stale = Join-Path $fx '.fx/stale'
     Write-Bytes (Join-Path $stale 'a.bak') 'aaaa'
@@ -717,6 +725,25 @@ agent:
         Assert-True ($run.Text -match 'skipped: .*jx is a link') 'a directory link matched by a dirs row must be skipped'
         Assert-True ($run.Text -match 'withlink: refused \(the directory contains a link') 'a directory holding a directory link must be refused whole'
         Assert-True (Test-Path -LiteralPath (Join-Path $withLink 'plain.txt')) 'a refused directory must keep its other files'
+
+        # a settings row whose file sits behind a directory link to outside the home is refused,
+        # unless the overlay names the link's real location in linkedRoots
+        $linkedFile = Join-Path $target 'cfg.json'
+        Write-Bytes $linkedFile '{"v":0}'
+        $linkedSha = Get-Sha $linkedFile
+        $registry = Join-Path $root 'reg-linked-settings.json'
+        New-RegistryFile $registry @(@{ host = 'lnk'; file = '~/.fx/jx/cfg.json'; format = 'json'; op = 'set'; key = @('v'); value = 1 })
+        $run = Invoke-Std @('--home', $fx, '--registry', $registry, '--overlay-file', $overlay, '--apply')
+        Assert-True ($run.Exit -eq 2 -and $run.Text -match '\[lnk\] v: refused \(file is reached through a link') "a settings file behind a directory link to outside must be refused: $($run.Text)"
+        Assert-True ((Get-Sha $linkedFile) -eq $linkedSha) 'a refused linked settings file must not change'
+        $linkedOverlay = Join-Path $root 'overlay-linked/agent-standard.json'
+        New-OverlayFile $linkedOverlay @{ linkedRoots = @($target) }
+        $run = Invoke-Std @('--home', $fx, '--registry', $registry, '--overlay-file', $linkedOverlay, '--apply')
+        Assert-True ($run.Exit -eq 0 -and (Read-Raw $linkedFile) -match '"v": 1') "linkedRoots must allow the named real location: $($run.Text)"
+        $badOverlay = Join-Path $root 'overlay-linked-bad/agent-standard.json'
+        New-OverlayFile $badOverlay @{ linkedRoots = @('relative/dir') }
+        $run = Invoke-Std @('--home', $fx, '--registry', $registry, '--overlay-file', $badOverlay)
+        Assert-True ($run.Exit -eq 2 -and $run.Text -match 'linkedRoots must be a list of absolute directory paths') "a relative linkedRoots entry must be rejected: $($run.Text)"
     }
 
     # a symlink to a file outside the home, if the runner may create one

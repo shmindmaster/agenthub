@@ -102,8 +102,8 @@ or routed while a host name is still a placeholder.
 
 | Overlay file | Replaces | Read by |
 | --- | --- | --- |
-| `privacy/inference-providers.json` | `provider`, `models`, `legacyProviderIds` | `sync_inference_providers.py`, the `Invoke-*Qwen4.ps1` launchers, `daytona_media_client.py` |
-| `privacy/agent-standard.json` | adds the provider id, model ladder, retired ids and owner rows to `registry/agent-standard.json` | `Set-AgentStandard.py` |
+| `privacy/inference-providers.json` | `provider` (its optional `defaultModel` is the one model a single-model host such as Cline gets; without it, the first model), `models`, `legacyProviderIds` | `sync_inference_providers.py`, the `Invoke-*Qwen4.ps1` launchers (they pick the `qwen4`-family model), `daytona_media_client.py` |
+| `privacy/agent-standard.json` | adds the provider id, model ladder, retired ids, `linkedRoots` (real locations of host folders moved by a junction) and owner rows to `registry/agent-standard.json` | `Set-AgentStandard.py` |
 | `privacy/daytona-catalog.json` | the whole `scripts/daytona-inference/catalog.json` | `scripts/daytona-inference/gpu.py` |
 | `privacy/factory-custom-models.json` | adds or replaces models by id | `Install-FactoryCustomModels.ps1` |
 | `privacy/cloud-media-routing.json` | media gateway and download URLs | `openwebui_media_lab_tool.py` |

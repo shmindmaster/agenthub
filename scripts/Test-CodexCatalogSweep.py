@@ -100,20 +100,33 @@ def run_one(codex, slug, timeout, extra):
     return row
 
 
+class OverlayUnreadable(Exception):
+    pass
+
+
 def deferred_slugs():
-    """Ids the overlay's inference-providers.json marks serving.deferred; empty when there is no overlay."""
+    """Ids the overlay's inference-providers.json marks serving.deferred; empty only when there is no overlay.
+
+    An overlay that exists but cannot be read raises OverlayUnreadable, so a broken overlay never
+    turns into "nothing is deferred" and wakes a paid GPU."""
     try:
         sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lib'))
         from agenthub_overlay import overlay_file
-        from pathlib import Path
+    except ImportError:
+        return set()
+    from pathlib import Path
+    try:
         path = overlay_file(Path(__file__).resolve().parent.parent, 'inference-providers.json')
-        if path is None:
-            return set()
+    except RuntimeError as error:
+        raise OverlayUnreadable(str(error))
+    if path is None:
+        return set()
+    try:
         with open(path, encoding='utf-8') as handle:
             data = json.load(handle)
         return {m['id'] for m in data.get('models', []) if isinstance(m, dict) and (m.get('serving') or {}).get('deferred')}
-    except (ImportError, RuntimeError, OSError, ValueError, KeyError, TypeError):
-        return set()
+    except (OSError, ValueError, AttributeError, KeyError, TypeError) as error:
+        raise OverlayUnreadable(f'{path.name}: {error.__class__.__name__}')
 
 
 def select_slugs(models, only, skip, include_hidden, deferred):
@@ -135,6 +148,32 @@ def selftest():
         failures.append('naming a deferred model with --only must not wake it')
     if select_slugs(catalog, [], [], True, set()) != ['a-1', 'gpu-1', 'h-1']:
         failures.append('with no deferred set and --include-hidden every slug is selected')
+    saved = os.environ.get('AGENTHUB_OVERLAY')
+    try:
+        os.environ['AGENTHUB_OVERLAY'] = os.path.join(tempfile.gettempdir(), 'no-such-overlay-' + uuid.uuid4().hex)
+        try:
+            deferred_slugs()
+            failures.append('an overlay path that does not exist must stop the sweep, not skip nothing')
+        except OverlayUnreadable:
+            pass
+        with tempfile.TemporaryDirectory() as broken:
+            os.makedirs(os.path.join(broken, 'privacy'))
+            with open(os.path.join(broken, 'privacy', 'inference-providers.json'), 'w', encoding='utf-8') as handle:
+                handle.write('{"models": [')
+            os.environ['AGENTHUB_OVERLAY'] = broken
+            try:
+                deferred_slugs()
+                failures.append('an overlay catalog that does not parse must stop the sweep')
+            except OverlayUnreadable:
+                pass
+        os.environ['AGENTHUB_OVERLAY'] = 'off'
+        if deferred_slugs() != set():
+            failures.append('with the overlay turned off nothing is deferred')
+    finally:
+        if saved is None:
+            os.environ.pop('AGENTHUB_OVERLAY', None)
+        else:
+            os.environ['AGENTHUB_OVERLAY'] = saved
     with tempfile.TemporaryDirectory() as directory:
         shell = [{'type': 'item.completed', 'item': {'type': 'command_execution', 'exit_code': 0}}]
         with open(os.path.join(directory, 'done.txt'), 'w', encoding='utf-8') as handle:
@@ -181,7 +220,12 @@ def main():
     except (OSError, ValueError, KeyError) as error:
         print(f'error: cannot read the catalog {args.catalog}: {error}', file=sys.stderr)
         return 2
-    parked = set() if args.include_deferred else deferred_slugs()
+    try:
+        parked = set() if args.include_deferred else deferred_slugs()
+    except OverlayUnreadable as error:
+        print(f'error: the overlay cannot be read ({error}), so deferred own-GPU models cannot be skipped; '
+              'fix it, or pass --include-deferred to test them anyway', file=sys.stderr)
+        return 2
     slugs = select_slugs(models, args.only, args.skip, args.include_hidden, parked)
     skipped = sorted(s for s in parked if any(m['slug'] == s for m in models))
     if skipped:

@@ -13,8 +13,12 @@ Exit codes: 0 ok, 1 drift under --check, 2 usage, validation or row errors.
 
 Overlay file (schemaVersion 1):
     {"schemaVersion":1, "provider":"<id>", "ladder":{"<role>":"<model alias>"},
-     "retiredModels":["id"], "retiredProviders":["id"],
+     "retiredModels":["id"], "retiredProviders":["id"], "linkedRoots":["<absolute dir>"],
      "settings":[<rows>], "deleteFiles":[<entries>]}      (settings/deleteFiles optional)
+Every file a row edits and every file deleteFiles removes must be under home, APPDATA or
+LOCALAPPDATA both as written and after links and junctions in its directory are resolved. A host
+directory relocated by a junction (for example to another drive) is edited only when the overlay
+names its real location in linkedRoots; otherwise the row is refused.
 Overlay rows are appended after the registry rows and validated the same way. When
 inference-providers.json sits in the overlay file's directory, every ladder value must be an id in
 its `models` array and `provider` must equal its `provider.id`.
@@ -131,7 +135,8 @@ def shown_value(value, secretish):
         return 'true' if value else 'false'
     if isinstance(value, (int, float)):
         return str(value)
-    if isinstance(value, str) and not secretish and ID_RE.match(value) and not CRED_RE.match(value):
+    if (isinstance(value, str) and not secretish and ID_RE.match(value) and not CRED_RE.match(value)
+            and not ('://' in value and '@' in value)):  # a URL with user info can carry a password
         return value
     return 'set'
 
@@ -1166,7 +1171,8 @@ class Doc:
 # ----------------------------------------------------------------------------------- paths, files
 
 class Env:
-    def __init__(self, home_arg):
+    def __init__(self, home_arg, linked_roots=()):
+        self.linked = [os.path.abspath(r) for r in linked_roots]
         if home_arg:
             self.home = os.path.abspath(home_arg)
             self.appdata = os.path.join(self.home, 'AppData', 'Roaming')
@@ -1207,11 +1213,11 @@ class Env:
         return any(self._under(full, os.path.abspath(r), strict) for r in self.roots())
 
     def really_inside(self, path):
-        """Strictly inside a root, and so is the real (link-resolved) parent directory."""
+        """Strictly inside a root, and the real (link-resolved) parent directory is inside a root or a linked root."""
         if not self.inside(path, strict=True):
             return False
         parent = os.path.realpath(os.path.dirname(os.path.abspath(path)))
-        return any(self._under(parent, os.path.realpath(r), False) for r in self.roots())
+        return any(self._under(parent, os.path.realpath(r), False) for r in self.roots() + self.linked)
 
     def expand_glob(self, template):
         root, rest = self.split(template)
@@ -1452,6 +1458,9 @@ def load_overlay(args):
     for name in ('retiredModels', 'retiredProviders'):
         if name in overlay and not (isinstance(overlay[name], list) and all(isinstance(i, str) and i for i in overlay[name])):
             errors.append(f'overlay {name} must be a list of non-empty strings')
+    if 'linkedRoots' in overlay and not (isinstance(overlay['linkedRoots'], list)
+                                         and all(isinstance(i, str) and os.path.isabs(i) for i in overlay['linkedRoots'])):
+        errors.append('overlay linkedRoots must be a list of absolute directory paths')
     validate_rows(overlay.get('settings', []), 'overlay ', errors)
     validate_delete_files(overlay.get('deleteFiles', []), 'overlay ', errors)
     if errors:
@@ -1488,6 +1497,8 @@ def process_settings(rows, env, overlay, args, report):
             path = env.resolve(row['file'])
             if not env.inside(path):
                 raise Refusal('file is outside home, APPDATA and LOCALAPPDATA')
+            if not env.really_inside(path):
+                raise Refusal('file is reached through a link to a directory outside home, APPDATA, LOCALAPPDATA and linkedRoots')
             if not os.path.lexists(path):
                 report.row(host, label, 'missing-file')
                 continue
@@ -1689,7 +1700,7 @@ def main(argv=None):
         only = {h.lower() for h in args.only}
         settings = [(s, r) for s, r in settings if r['host'].lower() in only]
         deletes = [d for d in deletes if d['host'].lower() in only]
-    env = Env(args.home)
+    env = Env(args.home, overlay.get('linkedRoots', []))
     report = Report()
     docs = process_settings(settings, env, overlay, args, report)
     deleted = process_delete_files(deletes, env, args.apply, report)
