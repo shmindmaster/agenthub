@@ -185,7 +185,7 @@ Screencasts: Recast owns cursor, clicks and zoom. Do not invent another overlay 
 | Silence | `musicCue: silence`, pause, hold | Music in every gap |
 | Register | Azure style per line (`generate` skill) | Styles outside the voice's catalog |
 | Text callout | `onScreen`, up to 4 words | Repeating the voice |
-| B-roll | Accepted plates, `gpt-image-2.5-flare` stills | Synthesized UI, metrics, testimonials |
+| B-roll | Accepted plates, `gpt-image-2.6-flare` stills | Synthesized UI, metrics, testimonials |
 | Accent | `sfxCue`, `silenceOnReveal`, `transitionAudio` | Wall-to-wall bed |
 
 ## The story gate, by film type

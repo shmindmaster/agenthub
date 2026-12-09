@@ -1,12 +1,9 @@
 """Offline tests for the screenplay breakdown, budget and schedule."""
 import json
-from datetime import date
 from pathlib import Path
 import tempfile
 import unittest
-from unittest import mock
 
-import generate_stills
 import screenplay_breakdown as bd
 
 SP = {"title": "T", "scenes": [
@@ -75,26 +72,34 @@ class Breakdown(unittest.TestCase):
         self.assertEqual(r["budget"]["stills"], 1)
         self.assertGreater(r["budget"]["stillsUsd"], 0)
         self.assertEqual(r["budget"]["unpriced"], [])
-        self.assertEqual(r["scenes"][0]["lane"], "azure-image")
+        self.assertEqual(r["scenes"][0]["lane"], "openai-image")
         self.assertAlmostEqual(r["budget"]["pricedUsd"], r["budget"]["speechUsd"] + r["budget"]["transcriptionCheckUsd"] + r["budget"]["stillsUsd"], places=3)
         self.assertEqual(r["assets"], [{"kind": "still", "src": "stills/a.png"}])
 
-    def test_an_example_health_still_follows_the_grant_date_like_the_generator(self):
-        plan = {"scenes": [{"id": "a", "visual": {"kind": "still", "src": "stills/a.png", "prompt": "Four trucks idling at a dock at dawn"}}, PLAN["scenes"][1]]}
-        with mock.patch.object(generate_stills, "OPENAI_GRANT_UNTIL", date(2999, 1, 1)):
-            open_ = bd.summarize(SP, plan, identity="example-health")
-        with mock.patch.object(generate_stills, "OPENAI_GRANT_UNTIL", date(2000, 1, 1)):
-            ended = bd.summarize(SP, plan, identity="example-health")
-        self.assertEqual(open_["scenes"][0]["lane"], "openai-image")
-        self.assertEqual(ended["scenes"][0]["lane"], "runware-image")
-        self.assertTrue(ended["ok"], ended["errors"])
-        self.assertLess(ended["scenes"][0]["imageUsd"], open_["scenes"][0]["imageUsd"])
+    def test_every_identity_defaults_to_openai_image_and_runware_is_cheaper(self):
+        plan_default = {"scenes": [{"id": "a", "visual": {"kind": "still", "src": "stills/a.png", "prompt": "Four trucks idling at a dock at dawn"}}, PLAN["scenes"][1]]}
+        plan_runware = {"scenes": [{"id": "a", "visual": {"kind": "still", "lane": "runware-image", "src": "stills/a.png", "prompt": "Four trucks idling at a dock at dawn"}}, PLAN["scenes"][1]]}
+        eh = bd.summarize(SP, plan_default, identity="example-health")
+        el = bd.summarize(SP, plan_default, identity="example-labs")
+        rw = bd.summarize(SP, plan_runware, identity="example-health")
+        self.assertTrue(eh["ok"], eh["errors"])
+        self.assertTrue(el["ok"], el["errors"])
+        self.assertTrue(rw["ok"], rw["errors"])
+        self.assertEqual(eh["scenes"][0]["lane"], "openai-image")
+        self.assertEqual(el["scenes"][0]["lane"], "openai-image")
+        self.assertEqual(rw["scenes"][0]["lane"], "runware-image")
+        self.assertLess(rw["scenes"][0]["imageUsd"], eh["scenes"][0]["imageUsd"])
 
-    def test_naming_the_openai_lane_for_another_entity_is_an_error_in_the_quote_too(self):
-        plan = {"scenes": [{"id": "a", "visual": {"kind": "still", "lane": "openai-image", "src": "stills/a.png", "prompt": "Four trucks at a dock"}}, PLAN["scenes"][1]]}
-        r = bd.summarize(SP, plan, identity="example-labs")
-        self.assertFalse(r["ok"])
-        self.assertTrue(any("credits fund only their own entity" in e for e in r["errors"]))
+    def test_openai_works_for_every_entity_and_disabled_azure_is_refused(self):
+        ok_plan = {"scenes": [{"id": "a", "visual": {"kind": "still", "lane": "openai-image", "src": "stills/a.png", "prompt": "Four trucks at a dock"}}, PLAN["scenes"][1]]}
+        ok = bd.summarize(SP, ok_plan, identity="example-labs")
+        self.assertTrue(ok["ok"], ok["errors"])
+        self.assertEqual(ok["scenes"][0]["lane"], "openai-image")
+
+        az_plan = {"scenes": [{"id": "a", "visual": {"kind": "still", "lane": "azure-image", "src": "stills/a.png", "prompt": "Four trucks at a dock"}}, PLAN["scenes"][1]]}
+        bad = bd.summarize(SP, az_plan, identity="example-labs")
+        self.assertFalse(bad["ok"])
+        self.assertTrue(any("azure-image" in e and "disabled" in e for e in bad["errors"]))
 
     def test_a_still_with_no_prompt_is_an_error(self):
         plan = {"scenes": [{"id": "a", "visual": {"kind": "still", "src": "stills/a.png"}}, PLAN["scenes"][1]]}

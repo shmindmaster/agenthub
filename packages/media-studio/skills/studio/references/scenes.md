@@ -61,7 +61,7 @@ Name the beat's job or cut the visual:
 
 No robot hands, glowing brains or sparkle for a capability.
 
-**Stills.** Reuse accepted plates. Otherwise Azure `gpt-image-2.5-flare` through `generate`, low quality to explore, medium to finish. Prompt in order: environment; subject and action; material detail and wear; framing, lens, lighting, negative space for type; the bible's style block verbatim; `no watermark, no extra text, no logos or trademarks, no identifiable real individuals`. For realism say `photorealistic` and `honest and unposed`. Change one thing per iteration. Sizes are multiples of 16: request 1600x1008, crop to 1600x1000. Logos, legal text and numbers are compositor type.
+**Stills.** Reuse accepted plates. Otherwise OpenAI direct `gpt-image-2.6-flare` (`openai-image`) through `generate`, low quality to explore, medium to finish. Prompt in order: environment; subject and action; material detail and wear; framing, lens, lighting, negative space for type; the bible's style block verbatim; `no watermark, no extra text, no logos or trademarks, no identifiable real individuals`. For realism say `photorealistic` and `honest and unposed`. Change one thing per iteration. Sizes are multiples of 16: request 1600x1008, crop to 1600x1000. Logos, legal text and numbers are compositor type.
 
 **Consistency.** Lock one style block. Make one anchor, set it as `reference`, and make variants through image edits, restating the preserve list each time. Redraw only off-family plates. One accent, one type ramp, one card language.
 

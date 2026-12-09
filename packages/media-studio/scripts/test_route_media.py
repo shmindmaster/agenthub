@@ -82,15 +82,17 @@ class Routing(unittest.TestCase):
         self.assertIn("irukadark.com/ai/video", lane["how"])
         for identity in ("example-labs", "example-health", "any"):
             self.assertNotEqual(r.route(POLICY, ["image"], identity=identity)[0]["id"], "irukadark")
-        self.assertEqual(r.route(POLICY, ["image"], identity="example-labs")[0]["id"], "azure-image")
+        self.assertEqual(r.route(POLICY, ["image"], identity="example-labs")[0]["id"], "openai-image")
 
-    def test_images_have_two_ready_lanes_and_azure_leads(self):
+    def test_images_have_two_ready_lanes_openai_leads_and_azure_is_retired(self):
         for identity in ("example-labs", "example-health", "any"):
-            lanes = [l["id"] for l in r.route(POLICY, ["image"], identity=identity)]
-            self.assertIn("runware-image", lanes, identity)
-        labs = r.route(POLICY, ["image"], identity="example-labs")
-        self.assertEqual(labs[0]["id"], "azure-image")
-        self.assertEqual(labs[0]["status"], "ready")
+            lanes = r.route(POLICY, ["image"], identity=identity)
+            ids = [l["id"] for l in lanes]
+            self.assertEqual(ids[0], "openai-image", identity)
+            self.assertEqual(lanes[0]["status"], "ready")
+            self.assertIn("runware-image", ids, identity)
+            self.assertNotIn("azure-image", ids, identity)
+        self.assertEqual(next(l for l in POLICY["lanes"] if l["id"] == "azure-image")["status"], "disabled")
         self.assertEqual(next(l for l in POLICY["lanes"] if l["id"] == "runware-image")["status"], "ready")
 
     def test_a_lane_tied_to_another_identity_is_not_offered(self):

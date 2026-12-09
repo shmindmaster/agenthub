@@ -4,13 +4,12 @@
 
 ```text
 py -3 scripts/generate_stills.py <jobRoot>                       # quote only
-py -3 scripts/generate_stills.py <jobRoot> --run --lane azure-image
+py -3 scripts/generate_stills.py <jobRoot> --run                  # openai-image, the default
 py -3 scripts/generate_stills.py <jobRoot> --run --lane runware-image --public-dir <kit>/public
-py -3 scripts/generate_stills.py <jobRoot> --lane openai-image          # quote; OPENAI_API_KEY, Example Health grant
 ```
 
-- Lanes: `azure-image` (gpt-image-2.5-flare, about $0.007 low and $0.014 medium at 1536x1024, best photographic quality) and `runware-image` (about $0.006, the cheap draft lane). Both were verified by real calls on 2026-11-06. The quote is the measured price times 1.5, never a worst case.
-- `openai-image` (OpenAI direct `gpt-image-2.6-flare`, or `-sunburst` through `MEDIA_STUDIO_OPENAI_IMAGE_MODEL`) spends the Example Health OpenAI grant, so credits fund only their own entity: it serves Example Health jobs only (chosen automatically while the grant lasts, to 2026-11-26), and every other identity is refused with an error, named or not and a missing identity included. After the grant an Example Health job is refused too, not billed. It takes `quality` low to `max`, and `visual.complexity` low, medium or high (omitted means the API default, high). Prices are $5 text in, $8 image in and $30 image out per 1M tokens, recorded from the real usage; the quote is a planning estimate with a 1.5x margin. Azure has no 2.6 deployment, so every other entity uses `azure-image`. It makes PNG stills only: SVG, animated GIF and markup edits are API features this kit does not drive, and exact diagrams and screens stay in the kit.
+- Lanes: `openai-image` is the default for every identity, then `runware-image` (about $0.006, the cheap draft lane, verified by a real call on 2026-11-06; the quote is the measured price times 1.5). `azure-image` is disabled: its gpt-image-2.5 deployments were deleted 2026-12-09 and Azure offers no gpt-image-2.6, so it returns only when Azure lists 2.6.
+- `openai-image` (OpenAI direct `gpt-image-2.6-flare`, or `-sunburst` through `MEDIA_STUDIO_OPENAI_IMAGE_MODEL`) runs pay-as-you-go on `OPENAI_API_KEY`, authorized by the owner for every identity. It takes `quality` low to `max`, and `visual.complexity` low, medium or high (omitted means the API default, high). Prices are $5 text in, $8 image in and $30 image out per 1M tokens, recorded from the real usage; the quote is a planning estimate with a 1.5x margin. It makes PNG stills only: SVG, animated GIF and markup edits are API features this kit does not drive, and exact diagrams and screens stay in the kit.
 - Each still needs `visual.prompt` (what the photograph shows). Text, logos and real people are always ruled out in the composed prompt; words go in the kit.
 - A picture is never bought twice: the cache key is the prompt, size, quality and lane. A changed prompt pays again and the old file moves to `assets/stills/superseded/`.
 - `--max-usd` (default 2.00) and `--max-images` (default 24) stop a run before any call when the quote is over.

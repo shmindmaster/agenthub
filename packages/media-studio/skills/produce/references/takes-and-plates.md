@@ -10,7 +10,7 @@ Use verified rates and eligible funding. Escalate only the item that failed.
 | Take ASR | `cloud-ai.mjs align` on Azure fast transcription | `--provider assemblyai` only when a job names it |
 | Backlog transcription | Azure batch | `gpt-transcribe` |
 | Real-time STT | Deepgram Nova-3 | None; Azure costs twice as much |
-| Stills | Example Labs Azure `gpt-image-2.5-flare`, low then medium; Example Health: OpenAI Example Health grant until 2026-11-26, then Runware | `gpt-image-2.5-sunburst` for premium. Gemini API spend is paused until 2026-12-01 |
+| Stills | OpenAI direct `gpt-image-2.6-flare` (`openai-image`, `OPENAI_API_KEY`) for every entity, low then medium; Runware for cheap drafts | `gpt-image-2.6-sunburst` for premium. Azure image deployments are retired. Gemini API spend is paused until 2026-12-01 |
 | Presenter clip | Azure TTS avatar, batch, prebuilt | Remotion composition |
 | Chat, script review | Anthropic Haiku for bulk | `gpt-6-luna` on grounded input, then `gpt-6.1-sol` |
 | Hero video | Approved shots only | Remotion or Recast composition |
