@@ -9,7 +9,7 @@ Covers, all against synthetic fixture homes and synthetic overlays (never a real
 - placeholder mode (no overlay) and every refusal of a malformed overlay, registry row or token;
 - json: set (nested, '*', templates, literal ${ENV} text, onlyIfPresent), delete, prune (dict by key,
   nested dict, list by field, stripPrefix, matchPrefix), upsert (list replace/append, dict entry), edit-items (where equals/prefix, set, delete);
-- toml: set, insert, delete, prune-tables with quoted names and sub-tables, byte-exact output;
+- toml: set, insert (a dict as its own [a.b] table when the parent has no header), delete, prune-tables with quoted names and sub-tables, byte-exact output;
 - jsonc: plain, comment refusal, allowCommentLoss; yaml (needs PyYAML, skipped with a note when it is missing): scalar set/insert, delete, prune, upsert, refusals;
 - BOM, CRLF, trailing-newline preservation, no-op leaves bytes identical, atomic writes without backups;
 - audit vs --apply vs --check, idempotent second apply, --only, overlay-supplied rows;
@@ -357,6 +357,55 @@ list = ["x"]
     Assert-Equal (Read-Raw $tomlCrlf) "model = `"fx-default`"`r`nnewroot = 1`r`n`r`n[t]`r`nk = 1`r`nk2 = 2`r`n" 'toml must keep CRLF line endings for edits and inserts'
     Assert-True (Test-HasBom $tomlCrlf) 'a UTF-8 BOM must survive a toml edit'
     Assert-True ((Get-Sha $tomlInline) -eq $inlineSha) 'a refused toml edit must not change the file'
+
+    # A dict whose parent has only [parent.child] headers is written as its own [parent.name] table.
+    $tomlTables = Join-Path $fx '.fx/g.toml'
+    Write-Bytes $tomlTables (LFN @'
+[srv.a]
+x = 1
+
+[srv.c]
+k = 1
+
+[srv.c.sub]
+y = 2
+
+[other]
+z = 1
+'@)
+    $tomlNested = Join-Path $fx '.fx/h.toml'
+    Write-Bytes $tomlNested (LF "[srv.c]`nk = 1`n`n[srv.c.sub]`ny = 2`n")
+    $rows = @(
+        @{ host = 'g'; file = '~/.fx/g.toml'; format = 'toml'; op = 'set'; key = @('srv', 'b'); value = [ordered]@{ url = 'u'; on = $true } }
+        @{ host = 'g'; file = '~/.fx/g.toml'; format = 'toml'; op = 'set'; key = @('srv', 'a'); value = [ordered]@{ x = 2; w = 'n' } }
+        @{ host = 'h'; file = '~/.fx/h.toml'; format = 'toml'; op = 'set'; key = @('srv', 'c'); value = [ordered]@{ k = 3 } }
+    )
+    $registry = Join-Path $root 'reg-toml-tables.json'
+    New-RegistryFile $registry $rows
+    $nestedSha = Get-Sha $tomlNested
+    $run = Invoke-Std @('--home', $fx, '--registry', $registry, '--overlay-file', $overlay, '--apply')
+    Assert-True ($run.Text -match '\[h\] srv\.c: error \(target table has sub-tables') "a table with sub-tables must be refused, not replaced: $($run.Text)"
+    Assert-True ((Get-Sha $tomlNested) -eq $nestedSha) 'a refused toml table write must not change the file'
+    Assert-Equal (Read-Raw $tomlTables) (LFN @'
+[srv.a]
+x = 2
+w = "n"
+
+[srv.c]
+k = 1
+
+[srv.c.sub]
+y = 2
+
+[srv.b]
+url = "u"
+on = true
+
+[other]
+z = 1
+'@) 'a dict goes in as its own table after its last sibling table, and an existing table is updated in place'
+    $again = Invoke-Std @('--home', $fx, '--registry', $registry, '--overlay-file', $overlay, '--apply', '--only', 'g')
+    Assert-True ($again.Text -match "\{'current': 2\} files written=0") "a second toml table write should change nothing: $($again.Text)"
 
     # --- jsonc ----------------------------------------------------------------------------------
     $jsoncPlain = Join-Path $fx '.fx/p.jsonc'
