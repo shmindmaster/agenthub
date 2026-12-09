@@ -41,7 +41,7 @@ Base URL and model id come from `registry/inference-providers.json` as the priva
 | Protocol | OpenAI chat completions |
 | Base URL | `provider.baseUrl`, e.g. `https://inference.example.com/v1` |
 | API key | the value of your `AGENTHUB_INFERENCE_KEY` |
-| Model ID | `models[0].id` |
+| Model ID | `provider.defaultModel` (else `models[0].id`) |
 | Context window | 262144 |
 | Max output | 32768 |
 | Images | on |

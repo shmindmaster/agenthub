@@ -650,11 +650,15 @@ agent:
 
     # a URL carrying user info prints as "set" even under a key that does not look secret
     $urlFile = Join-Path $fx '.fx/url.json'
-    Write-Bytes $urlFile '{"baseURL":"https://fxuser:FAKE-URLPASS@host.example/v1"}'
+    Write-Bytes $urlFile '{"baseURL":"https://fxuser:FAKE-URLPASS@host.example/v1","cache":"fxuser:FAKE-CACHEPASS@cache.example:6379"}'
     $registry = Join-Path $root 'reg-url.json'
-    New-RegistryFile $registry @(@{ host = 'url'; file = '~/.fx/url.json'; format = 'json'; op = 'set'; key = @('baseURL'); value = 'https://host.example/v1' })
+    New-RegistryFile $registry @(
+        @{ host = 'url'; file = '~/.fx/url.json'; format = 'json'; op = 'set'; key = @('baseURL'); value = 'https://host.example/v1' }
+        @{ host = 'url'; file = '~/.fx/url.json'; format = 'json'; op = 'set'; key = @('cache'); value = 'cache.example:6379' }
+    )
     $run = Invoke-Std @('--home', $fx, '--registry', $registry, '--overlay-file', $overlay)
     Assert-True ($run.Text -match 'baseURL: drift \(set -> https://host.example/v1\)' -and -not $run.Text.Contains('FAKE-URLPASS')) "a URL with user info must print as set: $($run.Text)"
+    Assert-True ($run.Text -match 'cache: drift \(set -> cache.example:6379\)' -and -not $run.Text.Contains('FAKE-CACHEPASS')) "user:password@host without a scheme must print as set: $($run.Text)"
 
     # --- deleteFiles --------------------------------------------------------------------------
     $stale = Join-Path $fx '.fx/stale'
@@ -740,6 +744,11 @@ agent:
         New-OverlayFile $linkedOverlay @{ linkedRoots = @($target) }
         $run = Invoke-Std @('--home', $fx, '--registry', $registry, '--overlay-file', $linkedOverlay, '--apply')
         Assert-True ($run.Exit -eq 0 -and (Read-Raw $linkedFile) -match '"v": 1') "linkedRoots must allow the named real location: $($run.Text)"
+        $foreignRoot = if ($PSVersionTable.PSVersion.Major -lt 6 -or $IsWindows) { '/opt/fx-linked' } else { 'Z:\fx-linked' }
+        $foreignOverlay = Join-Path $root 'overlay-linked-foreign/agent-standard.json'
+        New-OverlayFile $foreignOverlay @{ linkedRoots = @($foreignRoot) }
+        $run = Invoke-Std @('--home', $fx, '--registry', $registry, '--overlay-file', $foreignOverlay)
+        Assert-True ($run.Exit -eq 2 -and $run.Text -match '\[lnk\] v: refused \(file is reached through a link') "a linkedRoots entry for another OS must load and allow nothing here: $($run.Text)"
         $badOverlay = Join-Path $root 'overlay-linked-bad/agent-standard.json'
         New-OverlayFile $badOverlay @{ linkedRoots = @('relative/dir') }
         $run = Invoke-Std @('--home', $fx, '--registry', $registry, '--overlay-file', $badOverlay)

@@ -71,7 +71,9 @@ import copy
 import glob
 import hashlib
 import json
+import ntpath
 import os
+import posixpath
 import re
 import shutil
 import stat
@@ -96,6 +98,8 @@ ID_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._:/@+\-]{0,63}$')
 CRED_RE = re.compile(r'^(sk[-_]|gh[pousr]_|github_pat_|xox[abpr]-|AKIA|AIza|ya29\.|eyJ)|^[0-9a-fA-F]{32,}$')
 TOKEN_RE = re.compile(r'\{(provider|ladder\.[A-Za-z0-9_]+)\}')  # all other brace text stays literal
 BOM = b'\xef\xbb\xbf'
+
+USERINFO_RE = re.compile(r':[^/@]*@')
 
 
 class RowError(Exception):
@@ -136,7 +140,7 @@ def shown_value(value, secretish):
     if isinstance(value, (int, float)):
         return str(value)
     if (isinstance(value, str) and not secretish and ID_RE.match(value) and not CRED_RE.match(value)
-            and not ('://' in value and '@' in value)):  # a URL with user info can carry a password
+            and not USERINFO_RE.search(value)):  # user:password@host, with or without a scheme
         return value
     return 'set'
 
@@ -1172,7 +1176,8 @@ class Doc:
 
 class Env:
     def __init__(self, home_arg, linked_roots=()):
-        self.linked = [os.path.abspath(r) for r in linked_roots]
+        # entries written for another OS (a Windows drive path on Linux) cannot match here and are dropped
+        self.linked = [os.path.abspath(r) for r in linked_roots if os.path.isabs(r)]
         if home_arg:
             self.home = os.path.abspath(home_arg)
             self.appdata = os.path.join(self.home, 'AppData', 'Roaming')
@@ -1459,7 +1464,8 @@ def load_overlay(args):
         if name in overlay and not (isinstance(overlay[name], list) and all(isinstance(i, str) and i for i in overlay[name])):
             errors.append(f'overlay {name} must be a list of non-empty strings')
     if 'linkedRoots' in overlay and not (isinstance(overlay['linkedRoots'], list)
-                                         and all(isinstance(i, str) and os.path.isabs(i) for i in overlay['linkedRoots'])):
+                                         and all(isinstance(i, str) and (ntpath.isabs(i) or posixpath.isabs(i))
+                                                 for i in overlay['linkedRoots'])):
         errors.append('overlay linkedRoots must be a list of absolute directory paths')
     validate_rows(overlay.get('settings', []), 'overlay ', errors)
     validate_delete_files(overlay.get('deleteFiles', []), 'overlay ', errors)

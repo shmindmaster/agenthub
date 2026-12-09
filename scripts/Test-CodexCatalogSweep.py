@@ -107,20 +107,23 @@ class OverlayUnreadable(Exception):
 def deferred_slugs():
     """Ids the overlay's inference-providers.json marks serving.deferred; empty only when there is no overlay.
 
-    An overlay that exists but cannot be read raises OverlayUnreadable, so a broken overlay never
-    turns into "nothing is deferred" and wakes a paid GPU."""
+    An overlay that exists but whose catalog is missing or cannot be read raises OverlayUnreadable,
+    so a broken overlay never turns into "nothing is deferred" and wakes a paid GPU."""
     try:
         sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lib'))
-        from agenthub_overlay import overlay_file
-    except ImportError:
-        return set()
+        from agenthub_overlay import overlay_root
+    except ImportError as error:
+        raise OverlayUnreadable(f'scripts/lib/agenthub_overlay.py cannot be imported ({error.__class__.__name__})')
     from pathlib import Path
     try:
-        path = overlay_file(Path(__file__).resolve().parent.parent, 'inference-providers.json')
+        root = overlay_root(Path(__file__).resolve().parent.parent)
     except RuntimeError as error:
         raise OverlayUnreadable(str(error))
-    if path is None:
+    if root is None:
         return set()
+    path = root / 'privacy' / 'inference-providers.json'
+    if not path.is_file():
+        raise OverlayUnreadable('the overlay has no privacy/inference-providers.json')
     try:
         with open(path, encoding='utf-8') as handle:
             data = json.load(handle)
@@ -164,6 +167,13 @@ def selftest():
             try:
                 deferred_slugs()
                 failures.append('an overlay catalog that does not parse must stop the sweep')
+            except OverlayUnreadable:
+                pass
+        with tempfile.TemporaryDirectory() as bare:
+            os.environ['AGENTHUB_OVERLAY'] = bare
+            try:
+                deferred_slugs()
+                failures.append('an overlay without a catalog must stop the sweep')
             except OverlayUnreadable:
                 pass
         os.environ['AGENTHUB_OVERLAY'] = 'off'
