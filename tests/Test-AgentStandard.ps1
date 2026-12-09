@@ -677,25 +677,32 @@ agent:
     Assert-True (Test-Path -LiteralPath $outsideBak) 'a file outside the home must never be deleted'
     Assert-True ($apply.Text -match 'deleted=2') 'apply should count two deletions'
 
-    # a junction inside the home that points outside it
+    # a directory link inside the home that points outside it: a junction on Windows, a symlink
+    # elsewhere (pwsh on Linux and macOS accepts -ItemType Junction but creates nothing)
+    $dirLinkType = if ($PSVersionTable.PSVersion.Major -lt 6 -or $IsWindows) { 'Junction' } else { 'SymbolicLink' }
+    function New-DirLink([string]$Path, [string]$Target) {
+        New-Item -ItemType $dirLinkType -Path $Path -Target $Target -ErrorAction Stop | Out-Null
+        $made = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
+        if (-not $made -or -not $made.LinkType) { throw "New-Item -ItemType $dirLinkType created no link at $Path" }
+    }
     $target = Join-Path $outside 'target'
     Write-Bytes (Join-Path $target 'through.bak') 'through'
     Write-Bytes (Join-Path $target 'nested/deep.txt') 'deep'
     $junction = Join-Path $fx '.fx/jx'
     $junctionMade = $false
     try {
-        New-Item -ItemType Junction -Path $junction -Target $target -ErrorAction Stop | Out-Null
+        New-DirLink $junction $target
         $links.Add($junction)
         $junctionMade = $true
     } catch {
-        Write-Host "NOTE: junction creation not permitted ($($_.Exception.Message)); junction cases skipped"
+        Write-Host "NOTE: directory link creation not permitted ($($_.Exception.Message)); directory-link cases skipped"
     }
     if ($junctionMade) {
         $withLink = Join-Path $fx '.fx/withlink'
         New-Item -ItemType Directory -Path $withLink | Out-Null
         Write-Bytes (Join-Path $withLink 'plain.txt') 'plain'
         $inner = Join-Path $withLink 'inner'
-        New-Item -ItemType Junction -Path $inner -Target $target -ErrorAction Stop | Out-Null
+        New-DirLink $inner $target
         $links.Add($inner)
         $deletes = @(
             @{ host = 'j'; glob = '~/.fx/jx/*.bak'; why = 'a file reached through a junction' }
@@ -706,9 +713,9 @@ agent:
         New-RegistryFile $registry @() $deletes
         $run = Invoke-Std @('--home', $fx, '--registry', $registry, '--overlay-file', $overlay, '--apply')
         Assert-True ((Test-Path -LiteralPath (Join-Path $target 'through.bak')) -and (Test-Path -LiteralPath (Join-Path $target 'nested/deep.txt'))) "a junction must never be followed into its target: $($run.Text)"
-        Assert-True ($run.Text -match 'refused \(outside home') 'a file reached through a junction to outside must be refused'
-        Assert-True ($run.Text -match 'skipped: .*jx is a link') 'a junction matched by a dirs row must be skipped'
-        Assert-True ($run.Text -match 'withlink: refused \(the directory contains a link') 'a directory holding a junction must be refused whole'
+        Assert-True ($run.Text -match 'refused \(outside home') "a file reached through a directory link to outside must be refused: $($run.Text)"
+        Assert-True ($run.Text -match 'skipped: .*jx is a link') 'a directory link matched by a dirs row must be skipped'
+        Assert-True ($run.Text -match 'withlink: refused \(the directory contains a link') 'a directory holding a directory link must be refused whole'
         Assert-True (Test-Path -LiteralPath (Join-Path $withLink 'plain.txt')) 'a refused directory must keep its other files'
     }
 
