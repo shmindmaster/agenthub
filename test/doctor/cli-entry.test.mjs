@@ -248,6 +248,15 @@ test('in a clone without pwsh, sync exits 127 at once with an install hint', () 
   assert.match(r.stderr, /Install PowerShell 7\+/);
 });
 
+test('in a clone with an empty PATH, sync exits 127 at once with an install hint', () => {
+  const root = packageShapedCopy();
+  writeFileSync(join(root, 'scripts', 'AgentHub.ps1'), '# stub engine\n');
+  const r = runCli(root, ['sync'], { PATH: '' });
+  assert.equal(r.error, undefined, `did not exit within ${TIMEOUT_MS} ms`);
+  assert.equal(r.status, 127, r.stderr);
+  assert.match(r.stderr, /Install PowerShell 7\+/);
+});
+
 test('the engine is launched non-interactively, so a prompt cannot wait on stdin', { skip: process.platform === 'win32' && 'needs a POSIX shell stub for pwsh' }, () => {
   const root = packageShapedCopy();
   writeFileSync(join(root, 'scripts', 'AgentHub.ps1'), '# stub engine\n');

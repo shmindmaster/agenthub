@@ -6,8 +6,8 @@
  * lifecycle logic stays in PowerShell.
  */
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { accessSync, constants, existsSync, readFileSync, statSync } from "node:fs";
+import { delimiter, dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -52,11 +52,38 @@ const CLONE_HINT = `This command runs the PowerShell sync engine, which ships wi
 'npx @shmindmaster/agenthub doctor' works from anywhere without it.
 `;
 
+function isExecutableOnPath(dir, name, isWin, pathExts) {
+  const names = isWin && !extname(name) ? [name, ...pathExts.map((ext) => `${name}${ext}`)] : [name];
+  for (const entry of names) {
+    const full = join(dir, entry);
+    try {
+      if (!statSync(full).isFile()) continue;
+      if (!isWin) accessSync(full, constants.X_OK);
+      return true;
+    } catch {
+      // Not present or not executable; keep scanning PATH.
+    }
+  }
+  return false;
+}
+
 function findShell() {
-  const candidates =
-    process.platform === "win32"
-      ? ["pwsh.exe", "pwsh", "powershell.exe"]
-      : ["pwsh", "powershell"];
+  // The sync engine requires PowerShell 7+ features, so only pwsh variants are
+  // supported; legacy Windows PowerShell 5.1 (powershell.exe) is intentionally omitted.
+  const isWin = process.platform === "win32";
+  const candidates = isWin ? ["pwsh.exe", "pwsh"] : ["pwsh"];
+  const pathDirs = (process.env.PATH ?? "").split(delimiter).filter(Boolean);
+  const pathExts = isWin
+    ? (process.env.PATHEXT ?? ".COM;.EXE;.BAT;.CMD").split(";").filter(Boolean)
+    : [];
+
+  for (const candidate of candidates) {
+    for (const dir of pathDirs) {
+      if (isExecutableOnPath(dir, candidate, isWin, pathExts)) {
+        return candidate;
+      }
+    }
+  }
   return candidates[0];
 }
 
