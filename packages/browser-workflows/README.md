@@ -2,7 +2,7 @@
 
 Run end-to-end browser workflows for personal productivity, portfolio operations, product testing, structured extraction and recorded demonstrations.
 
-For synthetic and public browser tests, use an E2B sandbox with a suitable Playwright template or the E2B Desktop SDK. E2B's Kernel integration uses a separately hosted browser and requires a Kernel credential. See [E2B computer use](https://docs.e2b.dev/use-cases/computer-use) and [cloud browser](https://docs.e2b.dev/use-cases/remote-browser).
+For isolated test sites and public browser tests, use an E2B sandbox with a suitable Playwright template or the E2B Desktop SDK. E2B's Kernel integration uses a separately hosted browser and requires a Kernel credential. See [E2B computer use](https://docs.e2b.dev/use-cases/computer-use) and [cloud browser](https://docs.e2b.dev/use-cases/remote-browser).
 
 For workflows requiring an existing authorized account, the skills use Tencent BrowserSkill through the host shell. Install the upstream CLI and matching browser extension on the controlling host, connect the intended Chromium profile, and verify it with bsk doctor and bsk browsers --json. All AgentHub BrowserSkill workflows start through the packaged launcher. Remote agents need their own authorized browser connection or a paired controller.
 
@@ -16,4 +16,4 @@ Use a separate session ID and task-owned tabs for each parallel job. BrowserSkil
 
 ### Browser workflow acceptance
 
-Use the repository's [synthetic browser round-trip test](../../tests/browser-roundtrip/README.md) when validating a host installation end to end. The suite exercises file intake, persisted readback, byte-for-byte download and silent recording.
+Use the repository's [loopback browser round-trip test](../../tests/browser-roundtrip/README.md) when validating a host installation end to end. The suite exercises file intake, persisted readback, byte-for-byte download and silent recording.

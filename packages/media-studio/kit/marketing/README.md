@@ -84,7 +84,7 @@ introduction, actual mechanism, outcome and CTA. A 10–24s teaser
 can compress to hook → real UI → CTA. These are verified-demo
 standards, **not a universal screenplay formula**.
 
-All other forms are free to start at the climax, tell a fictional day in
+All other forms are free to start at the climax, tell a story-driven day in
 the life, depict an imagined future, use an abstract rhythmic structure,
 or follow a documentary's evidence trail. They do **not** require six
 ordered beats, a genuine current product clip, a software name in the
@@ -93,9 +93,9 @@ person's age to meet a particular rule. The final reviewer judges the
 declared film's goals, story quality and
 actual visible result.
 
-### Realistic people, patients and synthetic interfaces
+### Realistic people, patients and generated interfaces
 
-Fictional people, invented settings and imagined screens are valid
+Scripted people, invented settings and imagined screens are valid
 creative assets. One thing decides what a given film may show:
 
 - **The product's policy.** A brand file may set `generatedPeople` to
@@ -103,7 +103,7 @@ creative assets. One thing decides what a given film may show:
   holds the standing policy of a product that needs one.
 
 No blur, anonymization mask or ban on readable text is imposed on
-synthetic media.
+AI-generated media.
 An actor may optionally have `broll.actor` metadata (role, ageGroup,
 character continuity). Legacy `noPatientOrMinor` metadata is not an
 active restriction.
@@ -115,10 +115,10 @@ Licensed real-person portrayals require ordinary
 rights/consent. No real patient/customer data goes to an unapproved
 provider.
 
-**Example: future-world experience** — Show a clear, realistic synthetic
+**Example: future-world experience** — Show a clear, realistic generated
 family entering a future clinic, a fully legible imagined planning
 dashboard, an AI-supported interaction, then how the day changes for
-the fictional characters. This can be the *entire film*. It is not a
+the story's characters. This can be the *entire film*. It is not a
 working software demonstration unless separately backed by real
 capture evidence.
 
@@ -133,7 +133,7 @@ The `mvg` b-roll asset stage currently supports configured OpenAI image
 generation, accepted stock files and the historical ElevenLabs-video
 stub. Public Runware models cannot be activated simply by changing an
 environment variable; each must have a model-correct, priced, governed
-adapter. That is an implementation gap, **not** a ban on synthetic
+adapter. That is an implementation gap, **not** a ban on generated
 people, scenes or future product screens.
 
 ## Writing a spec (`ad.schema.json`)
@@ -232,7 +232,7 @@ composition only draws.
 | 9x16 | 1080x1920 | full frame, native 1080x1920 recording | up to two lines, y 1030 (above the bottom 35%) |
 
 The music bed sits about 12 dB below its mastered level with a light 3:1 duck under the voice, so it carries the pace;
-narration that spends words on the demo data or on the film itself (`synthetic`, `in this video`, ...) fails lint.
+narration that spends words on the on-screen example data or on the film itself (`synthetic`, `in this video`, ...) fails lint.
 
 ## QA gates (`qa/<ratio>/gates.json`)
 
@@ -349,7 +349,7 @@ file fail the lint, and the assets stage throws before any paid call if a requir
 
 Imports are capped by their own governed ledger (the script that made them), not here: their rows stay zero-cost in this ledger and record
 `paidElsewhere {usdMicros, estimated}` (also summed in `summary().paidElsewhere`), with the entity in the row note. Rules applied by the lint
-and again by the voice stage: each synthetic line receipt must carry the declared `voiceId` and `model`; an owner clone needs consent on the
+and again by the voice stage: each generated voice-line receipt must carry the declared `voiceId` and `model`; an owner clone needs consent on the
 manifest or on every narrated line (`subject` equal to `voice.name`, `approvedAt` or `recordedAt`, `validUntil` within 60 days of it; a date
 alone ends that day in US Central, a date-time needs an offset); a receipt marked `clone: true` or `visibility: "private"` needs `ownerVoice`;
 a `recording` needs `recordedBy` and no receipt provider; `brand.entity` and the manifest (or b-roll receipt) entity must both be present and agree unless

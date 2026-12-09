@@ -1,6 +1,6 @@
 # Browser workflow round-trip
 
-This opt-in test runs a synthetic file-intake site on loopback. Use Node.js, Python 3, Tencent BrowserSkill on the controlling host, the configured Browser Workflows automation profile, and PyAV and Pillow for media verification. The scripts use normal Python with assertions enabled. Start a fresh evidence directory for each acceptance campaign. No real accounts, form data, or uploads are required.
+This opt-in test runs a local test file-intake site on loopback. Use Node.js, Python 3, Tencent BrowserSkill on the controlling host, the configured Browser Workflows automation profile, and PyAV and Pillow for media verification. The scripts use normal Python with assertions enabled. Start a fresh evidence directory for each acceptance campaign. No real accounts, form data, or uploads are required.
 
 In PowerShell, from the AgentHub checkout:
 
@@ -12,7 +12,7 @@ python tests/browser-roundtrip/server.py
 
 Run the server in its own terminal. Give each target agent the same evidence directory, browser instance, and checkout path. Ask that agent to execute `python tests/browser-roundtrip/workflow.py HOST` through its shell and report the resulting record ID. Run hosts sequentially. A controller running the script repeatedly under different labels does not establish host execution. Keep the host transcripts as evidence. The optional AGENTHUB_BROWSER_TEST_PORT setting must match on both sides.
 
-The driver owns one background tab and one recording. Each invocation creates a fresh synthetic case. It fills and submits the form, uploads a unique file, reloads the list, opens the row matching its run ID, downloads the attachment and exports an MP4. If an action is uncertain, inspect the saved case before starting a new run.
+The driver owns one background tab and one recording. Each invocation creates a fresh test case. It fills and submits the form, uploads a unique file, reloads the list, opens the row matching its run ID, downloads the attachment and exports an MP4. If an action is uncertain, inspect the saved case before starting a new run.
 
 ```powershell
 uv run --with av --with pillow python tests/browser-roundtrip/verify.py --host codex
