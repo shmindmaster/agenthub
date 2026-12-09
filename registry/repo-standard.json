@@ -132,6 +132,23 @@
                           },
     "claudeMaxAuthoredLines":  80,
     "repos":  {
+                  "abacare":  {
+                                   "tracker":  "linear",
+                                   "trackerNote":  "ABACARE Linear",
+                                   "docsExemptions":  {
+                                                           "reason":  "The repository's AGENTS.md defines an exact ten-document flat docs layout (D-001); splitting those authoritative documents into taxonomy directories would duplicate knowledge.",
+                                                           "paths":  [
+                                                                          "docs/product",
+                                                                          "docs/architecture",
+                                                                          "docs/development",
+                                                                          "docs/runbooks",
+                                                                          "docs/plans",
+                                                                          "docs/README.md",
+                                                                          "docs/current-state.md",
+                                                                          "docs/plans/PLANS.md"
+                                                                      ]
+                                                       }
+                               },
                   "agenthub":  {
                                    "tracker":  "linear",
                                    "trackerNote":  "Shared platform; AgentHub — Portfolio Engineering \u0026 Knowledge. Drift detection and validation stay the correctness authority."
@@ -163,6 +180,10 @@
                                    "tracker":  "linear",
                                    "trackerNote":  "Linear"
                                },
+                  "mahumtech":  {
+                                     "tracker":  "none",
+                                     "trackerNote":  "No external tracker; docs/plans/ for complex work"
+                                 },
                   "rexa":  {
                                "tracker":  "linear",
                                "trackerNote":  "Linear; Rexa finish line in Venture Products"
