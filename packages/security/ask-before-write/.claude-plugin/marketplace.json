@@ -1,0 +1,12 @@
+{
+  "name": "ask-before-write",
+  "description": "Make a person approve MCP writes in Claude Code.",
+  "owner": { "name": "Sarosh Hussain" },
+  "plugins": [
+    {
+      "name": "ask-before-write",
+      "source": "./plugin",
+      "description": "Reads pass, writes ask a person and show the arguments, denied tools never run."
+    }
+  ]
+}

@@ -2,6 +2,22 @@
 
 Fleet-shared security scanners. Canonical home for `config-payload-scanner`.
 
+## ask-before-write
+
+`ask-before-write/` is the canonical folded copy of the Claude Code MCP write
+gate formerly published as `shmindmaster/ask-before-write`. It is kept here as
+security tooling, not as a cross-host AgentHub plugin: MCP reads can pass by
+rule, writes ask with the exact arguments, denied tools never run, and bypass
+mode fails closed by default. Read `ask-before-write/README.md` before changing
+its hook semantics.
+
+Test its deterministic gate with:
+
+```sh
+node --test packages/security/ask-before-write/tests/gate.test.mjs
+```
+
+
 ## config-payload-scanner
 
 Detects config files (`*.config.{mjs,cjs,js,ts}`, `postcss.*`, `tailwind.*`,

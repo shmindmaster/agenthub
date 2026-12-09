@@ -1,0 +1,10 @@
+{
+  "name": "ask-before-write",
+  "version": "0.1.0",
+  "description": "Reads pass, writes ask a person and show the arguments, denied tools never run. Governs MCP tool calls only.",
+  "author": { "name": "Sarosh Hussain", "url": "https://saroshhussain.com" },
+  "homepage": "https://github.com/shmindmaster/ask-before-write",
+  "repository": "https://github.com/shmindmaster/ask-before-write",
+  "license": "Apache-2.0",
+  "keywords": ["mcp", "human-in-the-loop", "approval", "permissions", "guardrails", "hooks"]
+}
