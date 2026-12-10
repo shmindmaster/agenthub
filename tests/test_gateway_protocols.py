@@ -553,6 +553,170 @@ class TestGatewayProtocols(unittest.TestCase):
         self.assertFalse(r3["paygFallback"])
 
 
+class TestCrossRouteReplay(unittest.TestCase):
+    """Codex replays a thread's Responses items, ids included, after a model switch (2026-12-09)."""
+
+    OPENROUTER_REASONING = {
+        "type": "reasoning",
+        "id": "rs_f1c21baf3e2931b7:rs_0",
+        "summary": [{"type": "summary_text", "text": "listed the files"}],
+        "encrypted_content": "opaque",
+        "status": "completed",
+    }
+
+    def test_unportable_ids_are_removed_and_readable_reasoning_kept(self) -> None:
+        items = [
+            {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "hi"}]},
+            dict(self.OPENROUTER_REASONING),
+            {"type": "reasoning", "id": "rs_a:rs_1", "summary": [], "encrypted_content": "opaque"},
+            {"type": "function_call", "id": "fc_x:1", "call_id": "call_1", "name": "shell", "arguments": "{}"},
+            {"type": "reasoning", "id": "rs_0123abcd", "summary": [], "encrypted_content": "gAAAAAx"},
+        ]
+        original = json.loads(json.dumps(items))
+        kept, changed = rn.portable_input_items(items)
+        self.assertEqual(changed, 3)
+        self.assertEqual(items, original, "the router's fallback hop reuses the original list")
+        self.assertEqual(kept[1], {"type": "reasoning", "summary": [{"type": "summary_text", "text": "listed the files"}]})
+        self.assertEqual(kept[2], {"type": "function_call", "call_id": "call_1", "name": "shell", "arguments": "{}"})
+        self.assertEqual(kept[3]["id"], "rs_0123abcd")
+        self.assertEqual(len(kept), 4, "reasoning with no readable text is dropped")
+
+    def test_litellm_encoded_ids_are_judged_by_the_id_they_restore(self) -> None:
+        import types
+
+        fake = types.ModuleType("litellm.responses.utils")
+
+        class Utils:
+            @staticmethod
+            def decode_encrypted_item_id(item_id: str) -> dict[str, str] | None:
+                return {"item_id": item_id.split("|", 1)[1]} if item_id.startswith("encitem_") else None
+
+        fake.ResponsesAPIRequestUtils = Utils  # type: ignore[attr-defined]
+        saved = {name: sys.modules.get(name) for name in ("litellm", "litellm.responses", "litellm.responses.utils")}
+        sys.modules.update({"litellm": types.ModuleType("litellm"), "litellm.responses": types.ModuleType("x"),
+                            "litellm.responses.utils": fake})
+        try:
+            kept, changed = rn.portable_input_items([
+                {"type": "reasoning", "id": "encitem_a+b=|rs_ok", "summary": []},
+                {"type": "reasoning", "id": "encitem_c/d=|rs_x:rs_0", "summary": []},
+            ])
+        finally:
+            for name, module in saved.items():
+                if module is None:
+                    sys.modules.pop(name, None)
+                else:
+                    sys.modules[name] = module
+        self.assertEqual(changed, 1)
+        self.assertEqual([item.get("id") for item in kept], ["encitem_a+b=|rs_ok"])
+
+    def test_deployment_hook_keeps_ids_for_the_route_that_minted_them(self) -> None:
+        import asyncio
+        import contextlib
+        import io
+
+        hook = rn.ReasoningNormalizer()
+        items = [dict(self.OPENROUTER_REASONING)]
+        meta = {"model_group": "gpt-6.2-sol", "model_info": {"id": "dep-1"}}
+        azure = {"model": "azure/gpt-6.2-sol", "api_base": "https://example.openai.azure.com", "input": items,
+                 "litellm_call_id": "call-1", "prompt_cache_key": "thread-1", "litellm_metadata": meta}
+        router = {"model": "openai/meta/muse", "api_base": "https://openrouter.ai/api/v1", "input": items}
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            changed = asyncio.run(hook.async_pre_call_deployment_hook(azure, None))
+            unchanged = asyncio.run(hook.async_pre_call_deployment_hook(router, None))
+        self.assertIsNotNone(changed)
+        self.assertIsNone(unchanged)
+        self.assertIs(router["input"], items)
+        self.assertIn("call=call-1 group=gpt-6.2-sol deployment=dep-1 thread=thread-1 items=1 unportable_ids=1 "
+                      "foreign_reasoning_dropped=1", out.getvalue())
+        self.assertEqual(changed["input"], [], "a native GPT route takes no other provider's reasoning")
+
+    def test_native_gpt_routes_take_only_reasoning_they_could_have_minted(self) -> None:
+        own = {"type": "reasoning", "id": "rs_1", "summary": [], "encrypted_content": "gAAAAAx"}
+        items = [
+            own,
+            {"type": "function_call", "id": "fc_1", "call_id": "c1", "name": "shell", "arguments": "{}"},
+            {"type": "reasoning", "id": "rs_2", "summary": [], "content": [{"type": "reasoning_text", "text": "t"}]},
+            {"type": "reasoning", "summary": [{"type": "summary_text", "text": "leftover"}]},
+        ]
+        kept, dropped = rn.native_gpt_reasoning_only(items)
+        self.assertEqual(dropped, 2)
+        self.assertEqual(kept, [own, {"type": "function_call", "call_id": "c1", "name": "shell", "arguments": "{}"}])
+        self.assertEqual(rn.native_gpt_reasoning_only([own]), ([own], 0))
+        self.assertTrue(rn._is_native_gpt({"model": "azure/gpt-6.2-sol"}))
+        self.assertTrue(rn._is_native_gpt({"model": "chatgpt/gpt-6-luna"}))
+        self.assertFalse(rn._is_native_gpt({"model": "azure/deepseek-v4-pro"}))
+
+    def test_drill_header_arms_one_failure_and_bodies_cannot(self) -> None:
+        data = {"model": "gpt-6.2-sol", "litellm_metadata": {},
+                "proxy_server_request": {"headers": {"X-AgentHub-Drill": "rate-limit"}}}
+        rn.apply_drill(data)
+        self.assertEqual(data["litellm_metadata"]["agenthub_drill"], {"kind": "rate-limit", "model": "gpt-6.2-sol"})
+        self.assertNotIn("mock_testing_rate_limit_error", data, "LiteLLM would fail every fallback hop too")
+        data = {"model": "m", "proxy_server_request": {"headers": {"x-agenthub-drill": "unavailable"}}}
+        self.assertTrue(rn.apply_drill(data)["mock_testing_fallbacks"])
+        self.assertNotIn("mock_testing_fallbacks", rn.apply_drill({"model": "m"}))
+        with self.assertRaises(rn.DrillRequestRejected):
+            rn.apply_drill({"model": "m", "mock_delay": 30})
+
+    def test_rate_limit_drill_fails_only_the_requested_group(self) -> None:
+        drill = {"agenthub_drill": {"kind": "rate-limit", "model": "gpt-6.2-sol"}}
+        primary = {"litellm_metadata": dict(drill, model_group="gpt-6.2-sol")}
+        fallback = {"litellm_metadata": dict(drill, model_group="chatgpt-gpt-6.2-sol")}
+        with self.assertRaises(Exception) as caught:
+            rn.raise_if_drilled(primary)
+        self.assertIn("forced 429", str(caught.exception))
+        rn.raise_if_drilled(fallback)
+        rn.raise_if_drilled({"litellm_metadata": {"model_group": "gpt-6.2-sol"}})
+
+    def test_rate_limit_first_drill_fails_only_the_order_one_deployment(self) -> None:
+        drill = {"agenthub_drill": {"kind": "rate-limit-first", "model": "coding-economy"}}
+        first = {"litellm_metadata": dict(drill, model_group="coding-economy",
+                                          model_info={"id": "coding-economy@go", "order": 1})}
+        second = {"litellm_metadata": dict(drill, model_group="coding-economy",
+                                           model_info={"id": "coding-economy@azure", "order": 2})}
+        with self.assertRaises(Exception):
+            rn.raise_if_drilled(first)
+        rn.raise_if_drilled(second)
+        unordered = {"litellm_metadata": dict(drill, model_group="coding-economy", model_info={"id": "x"})}
+        with self.assertRaises(Exception):
+            rn.raise_if_drilled(unordered)
+
+    def test_flat_down_drill_fails_every_flat_plan_hop_and_the_requested_group(self) -> None:
+        drill = {"agenthub_drill": {"kind": "flat-down", "model": "claude-haiku-5-5"}}
+
+        def hop(group: str, **route: object) -> dict:
+            return {"litellm_metadata": dict(drill, model_group=group), **route}
+
+        with self.assertRaises(Exception):
+            rn.raise_if_drilled(hop("claude-haiku-5-5", model="openai/anthropic/claude-haiku-5.5",
+                                    api_base="https://openrouter.ai/api/v1"))
+        for flat in (hop("deepseek-v4.1-flash", model="openai/deepseek-v4.1-flash", api_base="https://opencode.ai/zen/go/v1"),
+                     hop("chatgpt-gpt-6.2-sol", model="chatgpt/gpt-6.2-sol"),
+                     hop("glm-5.4", model="zai/glm-5.4", api_base="https://api.z.ai/api/coding/paas/v4")):
+            with self.assertRaises(Exception):
+                rn.raise_if_drilled(flat)
+        rn.raise_if_drilled(hop("claude-haiku-4-5", model="bedrock/converse/us.anthropic.claude-haiku-4-5-20251001-v1:0"))
+        rn.raise_if_drilled(hop("coding-economy", model="azure/deepseek-v4.1-flash",
+                                api_base="https://mt-foundary-resource.openai.azure.com"))
+
+    def test_drill_header_accepts_the_deployment_kinds(self) -> None:
+        for kind in ("rate-limit-first", "flat-down"):
+            data = {"model": "coding-economy", "litellm_metadata": {},
+                    "proxy_server_request": {"headers": {"x-agenthub-drill": kind}}}
+            rn.apply_drill(data)
+            self.assertEqual(data["litellm_metadata"]["agenthub_drill"], {"kind": kind, "model": "coding-economy"})
+
+    def test_deepseek_direct_gets_thinking_when_the_request_has_none(self) -> None:
+        hop = {"model": "deepseek/deepseek-v4-pro"}
+        self.assertTrue(rn.ensure_deepseek_thinking(hop))
+        self.assertEqual(hop["reasoning"], {"effort": "high"})
+        picked = {"model": "deepseek/deepseek-v4-pro", "reasoning": {"effort": "max"}}
+        self.assertFalse(rn.ensure_deepseek_thinking(picked))
+        self.assertEqual(picked["reasoning"], {"effort": "max"})
+        self.assertFalse(rn.ensure_deepseek_thinking({"model": "openai/deepseek-v4-pro"}))
+
+
 class TestMcpGatewayBoundary(unittest.TestCase):
     def test_caller_session_isolation_and_local_bridge_fail_closed(self) -> None:
         router = SyntheticMcpBoundaryRouter()

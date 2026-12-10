@@ -14,10 +14,30 @@
    `function_call_output` onto the following user message. vLLM accepts images on
    user messages and rejects them inside tool outputs. Other families are unchanged.
    No paid-provider fallback is added.
+5. For every route, per deployment (after the router picked it, fallback hops included), drops
+   Responses item ids the upstream cannot parse. Codex replays a thread's items with their ids
+   after the user switches models; OpenRouter mints ids such as `rs_<hex>:rs_0` and OpenAI/Azure
+   reject any id outside [A-Za-z0-9_-]. Native GPT routes (OpenAI, Azure, ChatGPT plan) also get only
+   reasoning they could have minted: an id, encrypted_content and no raw `content` (they reject another
+   provider's reasoning text with "input[n].content: array too long ... maximum length 0"). Which
+   encrypted reasoning a deployment can decrypt is LiteLLM's encrypted_content_affinity check's job
+   (router_settings); it runs first and strips what it cannot, so this hook only drops the leftovers.
+6. DeepSeek direct (`deepseek/...`) thinks by default and then requires `reasoning_content` on earlier
+   assistant tool calls; LiteLLM fills a placeholder only when the request turns thinking on. A request
+   that reaches it with no reasoning setting (a fallback hop from coding-* or azure-*, whose catalog
+   entries send none) gets the setting a direct pick sends, so the hop is not a 400.
+7. Fallback drill: the `x-agenthub-drill` request header makes the requested model fail so the next
+   hop can be shown in a real client. rate-limit raises a 429 at every deployment of the requested
+   group (fallback hops are left alone); rate-limit-first only at its order-1 deployments, so the
+   group's own next order serves; flat-down at the requested group and at every flat-plan deployment
+   (OpenCode Go, Z.ai, ChatGPT plan, Qwen plan) of every hop, so the walk shows what serves when the
+   plans are out. unavailable uses LiteLLM's mock_testing_fallbacks. A request body cannot set
+   LiteLLM's mock_testing_* flags itself.
 """
 
 from __future__ import annotations
 
+import re
 from typing import Any, Literal
 
 try:
@@ -516,8 +536,263 @@ def normalize_reasoning_payload(data: dict[str, Any], call_type: str | None = No
     return data
 
 
+# Item ids the OpenAI/Azure Responses API accepts; anything else is a 400 invalid_value on input[n].id.
+_PORTABLE_ITEM_ID = re.compile(r"[A-Za-z0-9_-]+")
+# Reasoning fields only the route that minted the item can resolve (LiteLLM keeps the same set when it
+# strips undecryptable reasoning); the readable summary/content stays.
+_ROUTE_ONLY_REASONING_KEYS = frozenset({"id", "encrypted_content", "status"})
+# Upstream hosts that mint ids outside that set and expect them back unchanged.
+_FOREIGN_ID_HOSTS = ("openrouter.ai",)
+
+
+def _has_readable_text(value: Any) -> bool:
+    if isinstance(value, str):
+        return bool(value.strip())
+    if isinstance(value, list):
+        return any(isinstance(part, dict) and bool(part.get("text")) for part in value)
+    return False
+
+
+def _original_item_id(item_id: str) -> str:
+    """LiteLLM's encrypted_content_affinity wraps ids as encitem_<base64>; judge the id it restores upstream."""
+    try:
+        from litellm.responses.utils import ResponsesAPIRequestUtils
+
+        decoded = ResponsesAPIRequestUtils.decode_encrypted_item_id(item_id)
+    except Exception:
+        return item_id
+    if isinstance(decoded, dict) and isinstance(decoded.get("item_id"), str):
+        return decoded["item_id"]
+    return item_id
+
+
+def portable_input_items(items: list[Any]) -> tuple[list[Any], int]:
+    """Return (items, changed): ids the upstream would reject are removed.
+
+    A reasoning item with such an id keeps only its readable summary/content (dropped when it has
+    none); any other item just loses its id, which Responses input items do not require. Items are
+    copied, never mutated: the router's fallback hop reuses the original list for its own route.
+    """
+    kept: list[Any] = []
+    changed = 0
+    for item in items:
+        item_id = item.get("id") if isinstance(item, dict) else None
+        if not isinstance(item_id, str) or not item_id or _PORTABLE_ITEM_ID.fullmatch(_original_item_id(item_id)):
+            kept.append(item)
+            continue
+        changed += 1
+        if item.get("type") == "reasoning":
+            readable = {k: v for k, v in item.items() if k not in _ROUTE_ONLY_REASONING_KEYS}
+            if _has_readable_text(readable.get("summary")) or _has_readable_text(readable.get("content")):
+                readable.setdefault("summary", [])
+                kept.append(readable)
+            continue
+        kept.append({k: v for k, v in item.items() if k != "id"})
+    return kept, changed
+
+
+def native_gpt_reasoning_only(items: list[Any]) -> tuple[list[Any], int]:
+    """Return (items, dropped): reasoning a native GPT route cannot take is dropped.
+
+    Kept: reasoning with an id, encrypted_content and empty content (what OpenAI mints). Dropped: reasoning
+    from other providers (raw content, no encrypted_content) and LiteLLM's id-less readable leftovers. When
+    anything is dropped, the other items lose their ids too, so none points at a reasoning item that is gone.
+    """
+    kept: list[Any] = []
+    dropped = 0
+    for item in items:
+        if isinstance(item, dict) and item.get("type") == "reasoning":
+            own = isinstance(item.get("id"), str) and item.get("id") and item.get("encrypted_content") and not item.get("content")
+            if not own:
+                dropped += 1
+                continue
+        kept.append(item)
+    if dropped:
+        kept = [
+            {k: v for k, v in item.items() if k != "id"}
+            if isinstance(item, dict) and item.get("type") != "reasoning" and "id" in item
+            else item
+            for item in kept
+        ]
+    return kept, dropped
+
+
+def _is_native_gpt(kwargs: dict[str, Any]) -> bool:
+    """A GPT model served by OpenAI's own Responses API (direct, Azure or the ChatGPT plan)."""
+    model = kwargs.get("model")
+    if not isinstance(model, str):
+        return False
+    name = model.rsplit("/", 1)[-1].lower()
+    return name.startswith("gpt-") or (len(name) > 1 and name[0] == "o" and name[1].isdigit())
+
+
+def _keeps_foreign_ids(kwargs: dict[str, Any]) -> bool:
+    model = kwargs.get("model")
+    if isinstance(model, str) and model.startswith("openrouter/"):
+        return True
+    params = kwargs.get("litellm_params") if isinstance(kwargs.get("litellm_params"), dict) else {}
+    for value in (kwargs.get("api_base"), kwargs.get("base_url"), params.get("api_base")):
+        if isinstance(value, str) and any(host in value for host in _FOREIGN_ID_HOSTS):
+            return True
+    return False
+
+
+def _route_metadata(kwargs: dict[str, Any]) -> dict[str, Any]:
+    for key in ("litellm_metadata", "metadata"):
+        value = kwargs.get(key)
+        if isinstance(value, dict) and (value.get("model_group") or value.get("model_info")):
+            return value
+    return {}
+
+
+def route_log_line(kwargs: dict[str, Any], total: int, changed: int, dropped: int = 0) -> str:
+    """One line per Responses call: ties a Codex thread (prompt_cache_key) to the gateway call id."""
+    meta = _route_metadata(kwargs)
+    model_info = meta.get("model_info") if isinstance(meta.get("model_info"), dict) else {}
+    return (
+        f"agenthub-route call={kwargs.get('litellm_call_id')} group={meta.get('model_group')} "
+        f"deployment={model_info.get('id')} thread={kwargs.get('prompt_cache_key')} "
+        f"items={total} unportable_ids={changed} foreign_reasoning_dropped={dropped}"
+    )
+
+
+DRILL_HEADER = "x-agenthub-drill"
+_DRILL_METADATA_KEY = "agenthub_drill"
+_DEPLOYMENT_DRILLS = ("rate-limit", "rate-limit-first", "flat-down")
+# Flat-rate plans, recognised by provider prefix or API host: OpenCode Go, Z.ai, ChatGPT plan, Qwen plan.
+_FLAT_PLAN_PREFIXES = ("chatgpt/", "zai/")
+_FLAT_PLAN_HOSTS = ("opencode.ai", "api.z.ai", "token-plan.maas.qwencloudapi.com")
+# DeepSeek maps any effort but "none" to thinking enabled; this is what Codex sends on a direct pick.
+_DEEPSEEK_THINKING = {"effort": "high"}
+_MOCK_TESTING_PARAMS = (
+    "mock_testing_fallbacks",
+    "mock_testing_context_fallbacks",
+    "mock_testing_content_policy_fallbacks",
+    "mock_testing_rate_limit_error",
+    "mock_timeout",
+    "mock_delay",
+)
+
+
+class DrillRequestRejected(ValueError):
+    """A request body asked for a synthetic failure; only the drill header may."""
+
+
+def _request_header(data: dict[str, Any], name: str) -> str:
+    sources = []
+    proxy_request = data.get("proxy_server_request")
+    if isinstance(proxy_request, dict):
+        sources.append(proxy_request.get("headers"))
+    sources.append(data.get("headers"))
+    for headers in sources:
+        if isinstance(headers, dict):
+            for key, value in headers.items():
+                if str(key).lower() == name:
+                    return str(value).strip().lower()
+    return ""
+
+
+def _proxy_metadata(data: dict[str, Any]) -> dict[str, Any]:
+    """The LiteLLM metadata dict of a proxied request (litellm_metadata on /v1/responses), never the
+    OpenAI `metadata` field of a route that has litellm_metadata."""
+    for key in ("litellm_metadata", "metadata"):
+        if isinstance(data.get(key), dict):
+            return data[key]
+    data["litellm_metadata"] = {}
+    return data["litellm_metadata"]
+
+
+def apply_drill(data: dict[str, Any]) -> dict[str, Any]:
+    """Arm the drill the header asks for; refuse LiteLLM's mock flags when a body sets them.
+
+    The proxy only honours mock_testing_* with general_settings.dangerously_allow_mock_testing_request_params,
+    which would let any body ask for one; this keeps the header the only way in. `unavailable` uses
+    mock_testing_fallbacks (the router drops it before the fallback hop). `rate-limit` is raised by the
+    deployment hook for the requested model only: LiteLLM keeps mock_testing_rate_limit_error on fallback
+    hops too, which fails them as well.
+    """
+    present = [name for name in _MOCK_TESTING_PARAMS if name in data]
+    if present:
+        raise DrillRequestRejected(
+            f"{', '.join(present)} cannot be set in a request body; send the {DRILL_HEADER} header instead"
+        )
+    kind = _request_header(data, DRILL_HEADER)
+    if kind == "unavailable":
+        data["mock_testing_fallbacks"] = True
+    elif kind in _DEPLOYMENT_DRILLS:
+        _proxy_metadata(data)[_DRILL_METADATA_KEY] = {"kind": kind, "model": data.get("model")}
+    return data
+
+
+def _drill_for(kwargs: dict[str, Any]) -> dict[str, Any]:
+    for key in ("litellm_metadata", "metadata"):
+        value = kwargs.get(key)
+        if isinstance(value, dict) and isinstance(value.get(_DRILL_METADATA_KEY), dict):
+            return value[_DRILL_METADATA_KEY]
+    return {}
+
+
+def _deployment_order(meta: dict[str, Any]) -> int | None:
+    model_info = meta.get("model_info") if isinstance(meta.get("model_info"), dict) else {}
+    order = model_info.get("order")
+    return order if isinstance(order, int) and not isinstance(order, bool) else None
+
+
+def is_flat_plan_deployment(kwargs: dict[str, Any]) -> bool:
+    """True for a deployment on a flat-rate plan: no per-call cost inside the plan's limits."""
+    model = kwargs.get("model")
+    if isinstance(model, str) and model.startswith(_FLAT_PLAN_PREFIXES):
+        return True
+    params = kwargs.get("litellm_params") if isinstance(kwargs.get("litellm_params"), dict) else {}
+    for value in (kwargs.get("api_base"), kwargs.get("base_url"), params.get("api_base")):
+        if isinstance(value, str) and any(host in value for host in _FLAT_PLAN_HOSTS):
+            return True
+    return False
+
+
+def raise_if_drilled(kwargs: dict[str, Any]) -> None:
+    """Fail a drilled deployment with a 429, as an upstream rate limit would (see 7 above)."""
+    drill = _drill_for(kwargs)
+    kind = drill.get("kind")
+    meta = _route_metadata(kwargs)
+    group = meta.get("model_group")
+    if kind not in _DEPLOYMENT_DRILLS or not group:
+        return
+    requested = group == drill.get("model")
+    if kind == "rate-limit-first":
+        hit = requested and _deployment_order(meta) in (None, 1)
+    elif kind == "flat-down":
+        hit = requested or is_flat_plan_deployment(kwargs)
+    else:
+        hit = requested
+    if not hit:
+        return
+    message = f"agenthub drill: forced 429 for model group {group}"
+    model_info = meta.get("model_info") if isinstance(meta.get("model_info"), dict) else {}
+    print(f"agenthub-drill call={kwargs.get('litellm_call_id')} kind={kind} group={group} "
+          f"deployment={model_info.get('id')} thread={kwargs.get('prompt_cache_key')} forced=429", flush=True)
+    try:
+        import litellm
+
+        raise litellm.RateLimitError(message=message, llm_provider="agenthub-drill", model=str(group))
+    except ImportError:  # pragma: no cover - the proxy always has litellm
+        raise RuntimeError(message) from None
+
+
+def ensure_deepseek_thinking(kwargs: dict[str, Any]) -> bool:
+    """Give a DeepSeek-direct call with no reasoning setting the one a direct pick sends (see 6 above)."""
+    model = kwargs.get("model")
+    if not (isinstance(model, str) and model.startswith("deepseek/")):
+        return False
+    if kwargs.get("reasoning") or kwargs.get("reasoning_effort") is not None or kwargs.get("thinking"):
+        return False
+    kwargs["reasoning"] = dict(_DEEPSEEK_THINKING)
+    return True
+
+
 class ReasoningNormalizer(CustomLogger):
-    """Pre-call hook that applies REASONING_POLICY and system coalescing to incoming requests."""
+    """Pre-call hook that applies REASONING_POLICY and system coalescing to incoming requests,
+    plus a per-deployment hook that makes replayed Responses items acceptable to the routed upstream."""
 
     async def async_pre_call_hook(
         self,
@@ -536,7 +811,31 @@ class ReasoningNormalizer(CustomLogger):
             "responses",
         ],
     ) -> dict[str, Any]:
+        try:
+            apply_drill(data)
+        except DrillRequestRejected as error:
+            try:
+                from fastapi import HTTPException
+            except Exception:  # pragma: no cover - fastapi ships with the proxy
+                raise
+            raise HTTPException(status_code=400, detail=str(error)) from error
         return normalize_reasoning_payload(data, call_type=call_type)
+
+    async def async_pre_call_deployment_hook(self, kwargs: dict[str, Any], call_type: Any) -> dict[str, Any] | None:
+        items = kwargs.get("input")
+        if not isinstance(items, list):
+            return None
+        raise_if_drilled(kwargs)
+        thinking = ensure_deepseek_thinking(kwargs)
+        changed = dropped = 0
+        if not _keeps_foreign_ids(kwargs):
+            portable, changed = portable_input_items(items)
+            if _is_native_gpt(kwargs):
+                portable, dropped = native_gpt_reasoning_only(portable)
+            if changed or dropped:
+                kwargs["input"] = portable
+        print(route_log_line(kwargs, len(items), changed, dropped) + f" deepseek_thinking_set={int(thinking)}", flush=True)
+        return kwargs if changed or dropped or thinking else None
 
 
 proxy_handler_instance = ReasoningNormalizer()

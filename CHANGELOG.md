@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-10
+
+### Changed
+
+- The npm README matches the repository: the sample output section describes a constructed example home directory with planted test tokens, and the comparison table says "Not claimed" instead of using dashes. No code change.
+
 ## [0.5.0] - 2026-12-08
 
 ### Security
