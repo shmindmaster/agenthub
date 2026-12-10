@@ -37,17 +37,18 @@ router_settings:
       time_period: 1d
   # Azure last (owner 2026-12-09: "azure is the last model to use not the first"; orchestrator order 2026-12-10).
   # coding-* groups now serve from flat plans (OpenCode Go; coding-review and long-context from the ChatGPT plan),
-  # and every chain ends on an azure-* row. Fallbacks fire on ANY error (400/401/429/5xx/timeout/over-window;
+  # and every chain ends on an azure-* row. Between the flat plans and Azure, each coding-* chain tries a Bedrock
+  # Claude 4.x group (credit-covered AWS; the private overlay decides which AWS account serves those rows). Fallbacks fire on ANY error (400/401/429/5xx/timeout/over-window;
   # LiteLLM 1.110.3 does not filter general fallbacks by error type). Only the first level is followed (a
   # fallback group's own fallbacks are not), so each chain lists its full order. Inside a group, deployments
   # carry litellm_params.order (lowest first; a failed or over-budget order moves to the next): gpt-6.2-sol and
   # gpt-6.2-astra = ChatGPT plan, then OpenAI direct (personal key, $0.375/day each), then OpenRouter, then Azure;
   # gpt-6.1-terra (no plan row) = OpenAI direct, OpenRouter, Azure; deepseek-v4-pro and minimax-m4 = Go first. No llm-* group has a fallback or is a target; claude-fable-5-2 has none and is none.
   fallbacks:
-    - coding-economy: ["glm-5.3-flash", "azure-deepseek-v4.1-flash"]
-    - coding-balanced: ["glm-5.4", "azure-deepseek-v4-pro"]
-    - coding-fast: ["minimax-m3.1-flash", "azure-kimi-k2.7-code"]
-    - coding-premium: ["glm-5.4", "azure-kimi-k3.1-pro"]
+    - coding-economy: ["glm-5.3-flash", "claude-haiku-4-5", "azure-deepseek-v4.1-flash"]
+    - coding-balanced: ["glm-5.4", "claude-sonnet-4-6", "azure-deepseek-v4-pro"]
+    - coding-fast: ["minimax-m3.1-flash", "claude-haiku-4-5", "azure-kimi-k2.7-code"]
+    - coding-premium: ["glm-5.4", "claude-opus-4-6", "azure-kimi-k3.1-pro"]
     - coding-review: ["claude-sonnet-4-6", "gpt-6.2-astra"]
     - long-context: ["gpt-6.2-sol"]
     - azure-deepseek-v4-pro: ["deepseek-v4-pro"]
