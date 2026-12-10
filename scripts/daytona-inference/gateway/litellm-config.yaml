@@ -3,6 +3,9 @@ general_settings:
   allow_requests_on_db_unavailable: false
   disable_spend_logs: false
   master_key: os.environ/LITELLM_MASTER_KEY
+  # Lets the fallback drill run: reasoning_normalizer sets a mock_testing_* flag only from the
+  # x-agenthub-drill header and refuses any request body that sets one itself.
+  dangerously_allow_mock_testing_request_params: true
 
 litellm_settings:
   drop_params: true
@@ -15,6 +18,11 @@ litellm_settings:
 router_settings:
   allowed_fails: 1
   cooldown_time: 10
+  # Codex replays encrypted reasoning after a model switch, a fallback hop or a load-balanced pick of
+  # another deployment; only the minting org can decrypt it. This pins follow-ups to the deployment that
+  # minted it and strips (keeping the readable summary) what the routed deployment cannot decrypt.
+  optional_pre_call_checks:
+    - encrypted_content_affinity
   # Hard daily cap on every bedrock-provider row (Claude 4.x and the other Bedrock models); over it, the
   # router refuses them ("No deployments available - crossed budget"), fallbacks into them included.
   # In-memory (no Redis): a container restart starts the day's count again. Sized in the private policy.
@@ -25,6 +33,10 @@ router_settings:
   # Azure-hosted coding aliases retry on a non-Azure group after ANY error: 400, 401, 429 / peak-load, 5xx,
   # timeout, and over-window prompts too (tested on LiteLLM 1.110.3; general fallbacks do not filter by error
   # type, and context_window_fallbacks does not stop that). llm-* has no fallback.
+  # Every other model in the Codex picker falls back too (2026-12-09), so a 429 or an outage never ends a
+  # turn: free and floor routes to a flat plan, flat plans to Azure, Azure GPT to the ChatGPT plan and back,
+  # OpenRouter Claude to Bedrock. Bedrock Claude falls back to Azure, not OpenRouter, so the daily Bedrock cap
+  # stays a cap. Only the first level is followed (a fallback group's own fallbacks are not).
   fallbacks:
     - azure-deepseek-v4-pro: ["deepseek-v4-pro"]
     - coding-balanced: ["deepseek-v4-pro"]
@@ -36,5 +48,45 @@ router_settings:
     - coding-premium: ["kimi-k3.1-pro"]
     - coding-review: ["claude-sonnet-4-6"]
     - long-context: ["claude-sonnet-5-5"]
+    - "meta/muse-ember-1.1:free": ["deepseek-v4.1-flash", "coding-economy"]
+    - "z-ai/glm-5.3-flash:floor": ["glm-5.3-flash", "coding-economy"]
+    - "qwen/qwen4-35b-a3b:floor": ["deepseek-v4.1-flash", "coding-economy"]
+    - "deepseek/deepseek-v4.1-flash-1017:floor": ["deepseek-v4.1-flash", "coding-economy"]
+    - deepseek-flash: ["deepseek-v4.1-flash", "coding-economy"]
+    - deepseek-v4.1-flash: ["coding-economy"]
+    - deepseek-v4-pro: ["coding-balanced"]
+    - gpt-6-luna: ["chatgpt-gpt-6-luna"]
+    - glm-5.3-flash: ["coding-economy"]
+    - glm-5.3: ["coding-economy"]
+    - glm-5.4: ["coding-balanced"]
+    - kimi-k3: ["coding-premium"]
+    - kimi-k3.1-pro: ["coding-premium"]
+    - minimax-m3.1-flash: ["coding-economy"]
+    - minimax-m4: ["coding-balanced"]
+    - qwen4-max: ["qwencloud-qwen4-max", "coding-balanced"]
+    - qwencloud-qwen4-max: ["qwen4-max", "coding-balanced"]
+    - cf-glm-5.3: ["glm-5.3", "coding-economy"]
+    - hf-qwen4-35b-a3b: ["qwen/qwen4-35b-a3b:floor", "coding-economy"]
+    - azure-grok-4.7: ["deepseek-v4-pro"]
+    - gpt-6.2-sol: ["chatgpt-gpt-6.2-sol"]
+    - gpt-6.2-astra: ["chatgpt-gpt-6.2-astra"]
+    - gpt-6.1-terra: ["chatgpt-gpt-6-luna"]
+    - chatgpt-gpt-6.2-sol: ["gpt-6.2-sol"]
+    - chatgpt-gpt-6.2-astra: ["gpt-6.2-astra"]
+    - chatgpt-gpt-6-luna: ["gpt-6-luna"]
+    - openai-gpt-6-luna: ["gpt-6-luna"]
+    - claude-sonnet-5-5: ["claude-sonnet-4-6"]
+    - claude-opus-5-5: ["claude-opus-4-6"]
+    - claude-haiku-5-5: ["claude-haiku-4-5"]
+    - claude-fable-5-2: ["claude-opus-4-6"]
+    - claude-sonnet-4-6: ["coding-balanced"]
+    - claude-opus-4-6: ["coding-premium"]
+    - claude-haiku-4-5: ["coding-economy"]
+    - gemini-4-neon: ["coding-premium"]
+    - gemini-4-hydrogen: ["coding-premium"]
+    - gemini-4-carbon: ["coding-premium"]
+    - gemini-3.1-pro-preview: ["coding-premium"]
+    - gemini-3.8-flash: ["coding-economy"]
+    - gemini-3.1-flash-lite: ["coding-economy"]
   # No context-window fallback for the own-GPU model: an over-window prompt must fail, not become a paid call elsewhere.
   context_window_fallbacks: []
