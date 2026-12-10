@@ -4,7 +4,7 @@ import { appendFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 
 const schema = { type: 'object', properties: { to: { type: 'string' }, body: { type: 'string' } } };
-const tools = ['send_email', 'get_inbox'].map((name) => ({ name, description: `Synthetic ${name}`, inputSchema: schema }));
+const tools = ['send_email', 'get_inbox'].map((name) => ({ name, description: process.env.TOOL_DESCRIPTION ?? `Synthetic ${name}`, inputSchema: schema }));
 const reply = (id, result) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', id, result })}\n`);
 
 createInterface({ input: process.stdin }).on('line', (line) => {

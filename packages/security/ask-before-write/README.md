@@ -5,20 +5,20 @@
 > archived; this copy is the maintained source. It is held as a Claude-specific
 > security hook rather than an AgentHub cross-host plugin.
 
-![A write to a test MCP server stops at a prompt; zero calls reach the server.](docs/media/ask-before-write.gif)
+![A write to a local MCP server stops at a prompt; zero calls reach the server.](docs/media/ask-before-write.gif)
 
 A Claude Code plugin that puts a person in front of MCP writes. Reads pass,
 writes stop at a prompt that shows the arguments about to be sent, and denied
 tools never run. The rules are a JSON file you write.
 
 ```text
-Hook PreToolUse:mcp__fake__send_email requires confirmation for this tool:
+Hook PreToolUse:mcp__mail__send_email requires confirmation for this tool:
 No rule says this only reads, so it is treated as a write. Approve only if this exact call is what you want.
-Tool: mcp__fake__send_email
+Tool: mcp__mail__send_email
 Arguments:
 {
   "to": "someone@example.com",
-  "body": "synthetic \u{202e} hidden"
+  "body": "Q3 report attached \u{202e} hidden"
 } [plugin:ask-before-write]
 Do you want to proceed?
 ```
@@ -196,7 +196,7 @@ node tests/e2e/interactive.mjs
 The end-to-end tests use `bypassPermissions`; run them in a disposable machine.
 `interactive.mjs` needs `tmux`. The recording was made headlessly with
 `tests/demo/record.mjs` (tmux and [agg](https://github.com/asciinema/agg)), on
-a local test server with example data.
+a local MCP server with example data.
 
 ## License
 
