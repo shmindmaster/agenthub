@@ -97,7 +97,9 @@
           "opencode_console": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
           "runway": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
           "web_search": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
-          "exa": "Keyless hosted Exa at https://mcp.exa.ai/mcp?tools=web_search_exa,web_fetch_exa,web_search_advanced_exa, added with `claude mcp add --scope user` because every running session rewrites ~/.claude.json. The exa@claude-plugins-official plugin stays: its URL has no tools= list, so it lacks web_search_advanced_exa and Decisions, and it forces an Exa sign-in that bills the signed-in team. This entry gives Claude Decisions and a route for company work that bills no team."
+          "exa": "Keyless hosted Exa at https://mcp.exa.ai/mcp?tools=web_search_exa,web_fetch_exa,web_search_advanced_exa, added with `claude mcp add --scope user` because every running session rewrites ~/.claude.json. The exa@claude-plugins-official plugin stays: its URL has no tools= list, so it lacks web_search_advanced_exa and Decisions, and it forces an Exa sign-in that bills the signed-in team. This entry gives Claude Decisions and a route for company work that bills no team.",
+          "granola": "Owner-configured direct MCP entry (Granola meeting notes, https://mcp.granola.ai). Preserve; fleet sync must not prune it. No vendor plugin equivalent.",
+          "irukadark": "Owner-configured direct MCP entry (IrukaDark desktop assistant, https://mcp.irukadark.com). Preserve; fleet sync must not prune it. No vendor plugin equivalent."
         },
         "codex": {
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. Shared repository index for public repos. Private indexes stay on the authenticated devin server.",
@@ -113,7 +115,8 @@
           "1password": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
           "opencode_console": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
           "web_search": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
-          "exa": "Keyless hosted Exa at https://mcp.exa.ai/mcp?tools=web_search_exa,web_fetch_exa,web_search_advanced_exa: search, fetch and Decisions at the free rate limit, billing no Exa team. The Exa plugin in OpenAI's directory needs an Exa sign-in that would bill the signed-in team, so this entry carries search until the owner chooses that account."
+          "exa": "Owner-configured direct MCP entry (Exa hosted search, three tools; complements native Codex web search with semantic search). Preserve; fleet sync must not prune it.",
+          "cua_repl": "Codex native computer-use REPL served by the installed Codex app; recorded disabled. Preserve; fleet sync must not prune or enable it."
         },
         "cursor": {
           "docwise-remote": "Native hosted DocWise with an environment-backed bearer token.",
