@@ -45,7 +45,7 @@ Cursor + Cursor Agent CLI      5      34  2 files ~408 tok     3 warn
 
 HIGH  MCP server 'github' has a GitHub token written into env.GITHUB_PERSONAL_ACCESS_TOKEN. Anything that reads, backs up or syncs this file can copy it.
       agents: claude · ~/.claude.json
-      fix: In ~/.claude.json, replace the value at env.GITHUB_PERSONAL_ACCESS_TOKEN for 'github' with a reference to an environment variable (for example GITHUB_PERSONAL_ACCESS_TOKEN, set in your shell profile or OS keychain, using Claude Code's variable syntax, ${GITHUB_PERSONAL_ACCESS_TOKEN}), then rotate the exposed value at its provider.
+      fix: In ~/.claude.json, replace the value at env.GITHUB_PERSONAL_ACCESS_TOKEN for 'github' with a reference to an environment variable (such as GITHUB_PERSONAL_ACCESS_TOKEN, set in your shell profile or OS keychain, using Claude Code's variable syntax, ${GITHUB_PERSONAL_ACCESS_TOKEN}), then rotate the exposed value at its provider.
 HIGH  MCP server 'internal-docs' talks to a remote host over plain http://, so requests and any credentials travel unencrypted.
       agents: antigravity · ~/.gemini/config/mcp_config.json
       fix: In ~/.gemini/config/mcp_config.json, change the url of 'internal-docs' from http:// to https:// (the server must offer TLS; if it does not, run it on loopback or put it behind a TLS proxy).
