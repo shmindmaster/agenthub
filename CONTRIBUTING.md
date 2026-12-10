@@ -18,6 +18,9 @@ node scripts/agenthub-cli.mjs doctor --help
 node --test test/doctor
 ```
 
+Inside a clone, use `node scripts/agenthub-cli.mjs` rather than `npx @shmindmaster/agenthub`:
+npx resolves the clone's own package and fails with `agenthub: not found`.
+
 The tests use fixture homes. Never include your real configuration, tokens,
 customer material, or private paths in a fixture or issue. Describe host,
 operating system, expected and observed behavior with a minimal

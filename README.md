@@ -18,6 +18,8 @@ The GIF shows the audit report: agents found, MCP servers, skills, and each HIGH
 
 Next: [Keep your agents in sync](docs/sync.md)
 
+Also in this repo: [ask-before-write](packages/security/ask-before-write), which holds an agent's writes for a person's approval, and [approval-capsule](packages/product/kits/execution-controls), which binds each approval to the exact action it covers.
+
 If this saves you time, a star helps other developers find it.
 
 The audit needs Node 20+ on Windows, macOS and Linux. It is read-only: no account, no network, and nothing is written.
@@ -151,3 +153,16 @@ Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_
 ## License
 
 [Apache-2.0](LICENSE)
+
+---
+
+**More tools for agents that act on real systems** (all Apache-2.0):
+[AgentHub](https://github.com/shmindmaster/agenthub) keeps your coding agents on one standard ·
+[faultplane](https://github.com/shmindmaster/faultplane) replays retries and timeouts in CI ·
+[Heatlot](https://github.com/shmindmaster/heatlot) checks supplier certs with cited verdicts ·
+[Torq](https://github.com/shmindmaster/torq) keeps SAP and Maximo in step with human approval ·
+[ask-before-write](https://github.com/shmindmaster/agenthub/tree/main/packages/security/ask-before-write) ·
+[approval-capsule](https://github.com/shmindmaster/agenthub/tree/main/packages/product/kits/execution-controls) ·
+[replyonce](https://github.com/shmindmaster/faultplane/tree/main/packages/replyonce) ·
+[subtext-scan](https://github.com/shmindmaster/faultplane/tree/main/packages/subtext-scan) ·
+[prompt-safeguards](https://github.com/shmindmaster/faultplane/tree/main/packages/safeguards)
