@@ -1,8 +1,8 @@
 # AgentHub
 
-**Your coding agents drift apart without telling you: the same MCP server defined two ways, a server one agent has and another lacks, a secret sitting in a config file. One read-only command shows all of it.**
+**Keep Claude Code, Codex, Cursor and 20+ coding agents on one standard: the same rules, skills and MCP servers, with secrets kept out of their configs.**
 
-![AgentHub audit demo](docs/assets/doctor-demo.gif)
+Every coding agent keeps its own instruction file, skills folder and MCP config, so they drift apart and a teammate on Cursor keeps following the rule you fixed in Claude Code last week. AgentHub reads what each agent actually loads and shows where they disagree and where a secret sits in plain text; its sync engine then writes one source of truth into each agent's own format, and never overwrites a file you wrote by hand.
 
 ```bash
 npx @shmindmaster/agenthub audit
@@ -10,8 +10,15 @@ npx @shmindmaster/agenthub audit
 
 `agenthub doctor` is an alias of `audit` and works the same way.
 
+The GIF shows the audit report: agents found, MCP servers, skills, and each HIGH finding with the file and the fix.
 
-Node 20+ on Windows, macOS and Linux. Read-only. No account. No network. Nothing is written.
+![AgentHub audit report across coding agents](docs/assets/doctor-demo.gif)
+
+Next: [Keep your agents in sync](docs/sync.md)
+
+If this saves you time, a star helps other developers find it.
+
+The audit needs Node 20+ on Windows, macOS and Linux. It is read-only: no account, no network, and nothing is written.
 
 You use more than one coding agent. Each keeps its own MCP servers, skills and instruction files, and they quietly drift apart. `audit` reads all of them and tells you:
 
@@ -19,9 +26,9 @@ You use more than one coding agent. Each keeps its own MCP servers, skills and i
 - **What is unsafe:** secrets written into MCP config and plain-`http://` remote servers. Recognised secrets are redacted (by name or by format) before printing anything; it cannot recognise a secret that has neither, so read a report before you post it publicly.
 - **Where your agents disagree:** the same MCP server defined differently, a server one agent has and another lacks, and instruction files that diverge.
 
-## Sample output (example home directory)
+## What the report looks like
 
-This is real `audit` output against a constructed example home directory with planted test tokens, trimmed. The full text is in [`docs/assets/doctor-demo.txt`](docs/assets/doctor-demo.txt). Your own run will show your machine.
+This is real `audit` output from a fixture home directory, trimmed. The full text is in [`docs/assets/doctor-demo.txt`](docs/assets/doctor-demo.txt). Your own run will show your machine.
 
 ```text
 AgentHub audit: 6 agents · 25 MCP servers · 37 skills · 6 instruction files

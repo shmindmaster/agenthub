@@ -3,6 +3,7 @@
 Thanks for helping improve AgentHub. You can contribute a host configuration
 fixture, a bug fix, clearer instructions, or a documentation correction.
 For a vulnerability, use [SECURITY.md](SECURITY.md), not a public issue.
+If AgentHub saves you time, a star helps other developers find it.
 
 ## Start with doctor
 
@@ -19,8 +20,8 @@ node --test test/doctor
 
 The tests use fixture homes. Never include your real configuration, tokens,
 customer material, or private paths in a fixture or issue. Describe host,
-operating system, expected and observed behavior with a minimal synthetic
-example. [Open an issue](https://github.com/shmindmaster/agenthub/issues/new/choose)
+operating system, expected and observed behavior with a minimal
+reproduction. [Open an issue](https://github.com/shmindmaster/agenthub/issues/new/choose)
 before a substantial change so its scope can be discussed.
 
 For TypeScript checking, run `npm ci` and `npm run typecheck`. The published
@@ -43,7 +44,7 @@ pwsh -NoProfile -File ./tests/Test-PathBinding.ps1
 pwsh -NoProfile -File ./tests/Test-CapabilityOverlay.ps1
 ```
 
-Use synthetic `-UserProfile` fixtures for sync tests; never point tests at a
+Use throwaway `-UserProfile` fixtures for sync tests; never point tests at a
 real user profile. See [the change contract](docs/development/agent-change-contract.md)
 for registry hashes, package versions, and additional checks. In your pull
 request, explain the change, commands run, and any skipped checks.
@@ -67,15 +68,15 @@ Or: `npm run init` then `npm run validate`.
 
 ## Layout
 
-- `packages/` — capability content. Repository-relative `canonicalSource`.
-- `registry/` — parity contract. Host destinations are `{userHome}` templates (`/` separators; `{userProfile}` is an alias). OS config roots use `{roamingConfig}` and `{localData}`.
-- `scripts/lib/PathBinding.ps1` — the only path materializer.
-- `scripts/lib/CapabilityGraph.ps1` — public graph plus overlay.
-- `scripts/agenthub-cli.mjs` — thin Node wrapper over `AgentHub.ps1`.
-- `overlays/personal.example/` — template for a local private overlay. Not required for public capabilities.
-- `overlays/personal/` — this machine's private capability list when present.
-- `policy-core.md` — portable policy. `global-agent-policy.md` is the generic public policy; owner-specific policy lives only in `overlays/personal/global-agent-policy.md` (gitignored), which replaces it on an overlay host.
-- `agenthub.profile.example.json` — optional local roots. The real `agenthub.profile.json` is gitignored.
+- `packages/`: capability content. Repository-relative `canonicalSource`.
+- `registry/`: parity contract. Host destinations are `{userHome}` templates (`/` separators; `{userProfile}` is an alias). OS config roots use `{roamingConfig}` and `{localData}`.
+- `scripts/lib/PathBinding.ps1`: the only path materializer.
+- `scripts/lib/CapabilityGraph.ps1`: public graph plus overlay.
+- `scripts/agenthub-cli.mjs`: thin Node wrapper over `AgentHub.ps1`.
+- `overlays/personal.example/`: template for a local private overlay. Not required for public capabilities.
+- `overlays/personal/`: this machine's private capability list when present.
+- `policy-core.md`: portable policy. `global-agent-policy.md` is the generic public policy; owner-specific policy lives only in `overlays/personal/global-agent-policy.md` (gitignored), which replaces it on an overlay host.
+- `agenthub.profile.example.json`: optional local roots. The real `agenthub.profile.json` is gitignored.
 
 ## Rules
 
