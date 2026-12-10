@@ -228,7 +228,7 @@ def main():
     parser.add_argument('--skip', nargs='*', default=[], help='drop slugs starting with any prefix')
     parser.add_argument('--codex', default=default_codex())
     parser.add_argument('--workers', type=int, default=3)
-    parser.add_argument('--drill', choices=['rate-limit', 'unavailable'])
+    parser.add_argument('--drill', choices=['rate-limit', 'rate-limit-first', 'flat-down', 'unavailable'])
     parser.add_argument('--drill-after', metavar='MODEL',
                         help='with --drill: run a and b on MODEL undrilled, then switch into each --models entry drilled')
     parser.add_argument('--codex-home', help='run Codex with this CODEX_HOME (a pared-down home cuts tokens)')

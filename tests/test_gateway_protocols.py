@@ -669,6 +669,44 @@ class TestCrossRouteReplay(unittest.TestCase):
         rn.raise_if_drilled(fallback)
         rn.raise_if_drilled({"litellm_metadata": {"model_group": "gpt-6.2-sol"}})
 
+    def test_rate_limit_first_drill_fails_only_the_order_one_deployment(self) -> None:
+        drill = {"agenthub_drill": {"kind": "rate-limit-first", "model": "coding-economy"}}
+        first = {"litellm_metadata": dict(drill, model_group="coding-economy",
+                                          model_info={"id": "coding-economy@go", "order": 1})}
+        second = {"litellm_metadata": dict(drill, model_group="coding-economy",
+                                           model_info={"id": "coding-economy@azure", "order": 2})}
+        with self.assertRaises(Exception):
+            rn.raise_if_drilled(first)
+        rn.raise_if_drilled(second)
+        unordered = {"litellm_metadata": dict(drill, model_group="coding-economy", model_info={"id": "x"})}
+        with self.assertRaises(Exception):
+            rn.raise_if_drilled(unordered)
+
+    def test_flat_down_drill_fails_every_flat_plan_hop_and_the_requested_group(self) -> None:
+        drill = {"agenthub_drill": {"kind": "flat-down", "model": "claude-haiku-5-5"}}
+
+        def hop(group: str, **route: object) -> dict:
+            return {"litellm_metadata": dict(drill, model_group=group), **route}
+
+        with self.assertRaises(Exception):
+            rn.raise_if_drilled(hop("claude-haiku-5-5", model="openai/anthropic/claude-haiku-5.5",
+                                    api_base="https://openrouter.ai/api/v1"))
+        for flat in (hop("deepseek-v4.1-flash", model="openai/deepseek-v4.1-flash", api_base="https://opencode.ai/zen/go/v1"),
+                     hop("chatgpt-gpt-6.2-sol", model="chatgpt/gpt-6.2-sol"),
+                     hop("glm-5.4", model="zai/glm-5.4", api_base="https://api.z.ai/api/coding/paas/v4")):
+            with self.assertRaises(Exception):
+                rn.raise_if_drilled(flat)
+        rn.raise_if_drilled(hop("claude-haiku-4-5", model="bedrock/converse/us.anthropic.claude-haiku-4-5-20251001-v1:0"))
+        rn.raise_if_drilled(hop("coding-economy", model="azure/deepseek-v4.1-flash",
+                                api_base="https://mt-foundary-resource.openai.azure.com"))
+
+    def test_drill_header_accepts_the_deployment_kinds(self) -> None:
+        for kind in ("rate-limit-first", "flat-down"):
+            data = {"model": "coding-economy", "litellm_metadata": {},
+                    "proxy_server_request": {"headers": {"x-agenthub-drill": kind}}}
+            rn.apply_drill(data)
+            self.assertEqual(data["litellm_metadata"]["agenthub_drill"], {"kind": kind, "model": "coding-economy"})
+
     def test_deepseek_direct_gets_thinking_when_the_request_has_none(self) -> None:
         hop = {"model": "deepseek/deepseek-v4-pro"}
         self.assertTrue(rn.ensure_deepseek_thinking(hop))
