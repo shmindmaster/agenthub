@@ -676,6 +676,14 @@ class TomlEditor:
     def set_path(self, path, value):
         path = tuple(path)
         lines, stmts = self.index()
+        if isinstance(value, dict) and value and len(path) > 1:
+            headers = [s for s in stmts if s.kind == 'header']
+            own = [s for s in headers if not s.aot and s.parts == path]
+            parent = any(not s.aot and s.parts == path[:-1] for s in headers)
+            inline = any(s.kind == 'kv' and path[:len(s.parts)] == s.parts for s in stmts)
+            if own or not (parent or inline):
+                self.set_table(path, value, lines, stmts, headers, own)
+                return
         literal = toml_literal(value)
         for stmt in stmts:
             if stmt.kind == 'kv' and stmt.parts == path:
@@ -711,6 +719,45 @@ class TomlEditor:
             body = [s for s in stmts if s.kind == 'kv' and s.first > header.first and (limit is None or s.first < limit)]
             at = body[-1].last + 1 if body else header.first + 1
         insert_lines(lines, at, new, self.nl)
+        self.text = ''.join(lines)
+
+    def set_table(self, path, value, lines, stmts, headers, own):
+        """Write a dict whose parent has no [table] header as its own [a.b] table.
+
+        An existing [a.b] table ends up holding exactly these keys. A new one goes after the last table that
+        shares its parent, or at the end of the file. Sub-tables, dotted keys and arrays of tables are refused,
+        because replacing them in place could leave a key defined twice."""
+        if any(s.kind == 'header' and (s.aot and s.parts == path or len(s.parts) > len(path) and s.parts[:len(path)] == path)
+               for s in stmts):
+            raise RowError('target table has sub-tables or is an array of tables; cannot replace it safely')
+        if own:
+            header = own[0]
+            following = [s for s in headers if s.first > header.first]
+            limit = following[0].first if following else len(lines)
+            body = [s for s in stmts if s.kind == 'kv' and header.first < s.first < limit]
+            outside = [s for s in stmts if s.kind == 'kv' and s.parts[:len(path)] == path and s not in body]
+            if outside or any(len(s.parts) != len(path) + 1 for s in body):
+                raise RowError('target table is also defined by dotted keys; cannot replace it safely')
+            for key, item in value.items():
+                self.set_path(path + (key,), item)
+            for stale in [s.parts for s in body if s.parts[-1] not in value]:
+                self.delete_path(stale)
+            return
+        if any(s.parts[:len(path)] == path for s in stmts):
+            raise RowError('target is partly defined elsewhere; cannot insert a table safely')
+        block = [f'[{".".join(toml_key(p) for p in path)}]'] + [f'{toml_key(k)} = {toml_literal(v)}' for k, v in value.items()]
+        siblings = [s for s in headers if len(s.parts) >= len(path) and s.parts[:len(path) - 1] == path[:-1]]
+        if siblings:
+            last = siblings[-1]
+            following = [s for s in headers if s.first > last.first]
+            limit = following[0].first if following else len(lines)
+            body = [s for s in stmts if s.kind == 'kv' and last.first < s.first < limit]
+            at = body[-1].last + 1 if body else last.first + 1
+        else:
+            at = len(lines)
+        if at > 0 and lines[at - 1].strip():
+            block.insert(0, '')
+        insert_lines(lines, at, block, self.nl)
         self.text = ''.join(lines)
 
     def delete_path(self, path):
@@ -978,6 +1025,15 @@ class YamlEditor:
         path = tuple(path)
         lines, entries, by_path = self.index()
         entry = by_path.get(path)
+        if entry is not None and isinstance(value, dict) and value and entry.kind in (None, 'flow'):
+            # A mapping is written in block style: hosts that round-trip their config (Hermes) re-wrap a long
+            # flow mapping across lines, which this scanner cannot read back.
+            if len(path) > 1:
+                self.check_parent(by_path[path[:-1]])
+            del lines[entry.first:entry.end]
+            insert_lines(lines, entry.first, y_block(path[-1], value, entry.indent), self.nl)
+            self.text = ''.join(lines)
+            return
         if entry is not None:
             if entry.has_children or entry.kind in ('seq', 'block', 'special'):
                 raise RowError('the key holds a collection or a special scalar; refusing to overwrite it')
@@ -1012,6 +1068,9 @@ class YamlEditor:
             at = max((e.end for e in tops), default=len(lines))
         new = []
         for offset, part in enumerate(path[depth:]):
+            if offset == len(path) - depth - 1 and isinstance(value, dict) and value:
+                new.extend(y_block(part, value, indent + 2 * offset))
+                continue
             tail = (' ' + y_literal(value, None)) if offset == len(path) - depth - 1 else ''
             new.append(' ' * (indent + 2 * offset) + y_key(part) + ':' + tail)
         insert_lines(lines, at, new, self.nl)

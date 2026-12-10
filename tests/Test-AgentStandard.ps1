@@ -9,8 +9,8 @@ Covers, all against synthetic fixture homes and synthetic overlays (never a real
 - placeholder mode (no overlay) and every refusal of a malformed overlay, registry row or token;
 - json: set (nested, '*', templates, literal ${ENV} text, onlyIfPresent), delete, prune (dict by key,
   nested dict, list by field, stripPrefix, matchPrefix), upsert (list replace/append, dict entry), edit-items (where equals/prefix, set, delete);
-- toml: set, insert, delete, prune-tables with quoted names and sub-tables, byte-exact output;
-- jsonc: plain, comment refusal, allowCommentLoss; yaml (needs PyYAML, skipped with a note when it is missing): scalar set/insert, delete, prune, upsert, refusals;
+- toml: set, insert (a dict as its own [a.b] table when the parent has no header), delete, prune-tables with quoted names and sub-tables, byte-exact output;
+- jsonc: plain, comment refusal, allowCommentLoss; yaml (needs PyYAML, skipped with a note when it is missing): scalar set/insert, mappings as block style, delete, prune, upsert, refusals;
 - BOM, CRLF, trailing-newline preservation, no-op leaves bytes identical, atomic writes without backups;
 - audit vs --apply vs --check, idempotent second apply, --only, overlay-supplied rows;
 - deleteFiles: audit listing, removal, refusal outside the home, junction and symlink safety;
@@ -358,6 +358,72 @@ list = ["x"]
     Assert-True (Test-HasBom $tomlCrlf) 'a UTF-8 BOM must survive a toml edit'
     Assert-True ((Get-Sha $tomlInline) -eq $inlineSha) 'a refused toml edit must not change the file'
 
+    # A dict whose parent has only [parent.child] headers is written as its own [parent.name] table.
+    $tomlTables = Join-Path $fx '.fx/g.toml'
+    Write-Bytes $tomlTables (LFN @'
+[srv.a]
+x = 1
+
+[srv.c]
+k = 1
+
+[srv.c.sub]
+y = 2
+
+[other]
+z = 1
+'@)
+    $tomlNested = Join-Path $fx '.fx/h.toml'
+    Write-Bytes $tomlNested (LF "[srv.c]`nk = 1`n`n[srv.c.sub]`ny = 2`n")
+    $rows = @(
+        @{ host = 'g'; file = '~/.fx/g.toml'; format = 'toml'; op = 'set'; key = @('srv', 'b'); value = [ordered]@{ url = 'u'; on = $true } }
+        @{ host = 'g'; file = '~/.fx/g.toml'; format = 'toml'; op = 'set'; key = @('srv', 'a'); value = [ordered]@{ x = 2; w = 'n' } }
+        @{ host = 'h'; file = '~/.fx/h.toml'; format = 'toml'; op = 'set'; key = @('srv', 'c'); value = [ordered]@{ k = 3 } }
+    )
+    $registry = Join-Path $root 'reg-toml-tables.json'
+    New-RegistryFile $registry $rows
+    $nestedSha = Get-Sha $tomlNested
+    $run = Invoke-Std @('--home', $fx, '--registry', $registry, '--overlay-file', $overlay, '--apply')
+    Assert-True ($run.Text -match '\[h\] srv\.c: error \(target table has sub-tables') "a table with sub-tables must be refused, not replaced: $($run.Text)"
+    Assert-True ((Get-Sha $tomlNested) -eq $nestedSha) 'a refused toml table write must not change the file'
+    Assert-Equal (Read-Raw $tomlTables) (LFN @'
+[srv.a]
+x = 2
+w = "n"
+
+[srv.c]
+k = 1
+
+[srv.c.sub]
+y = 2
+
+[srv.b]
+url = "u"
+on = true
+
+[other]
+z = 1
+'@) 'a dict goes in as its own table after its last sibling table, and an existing table is updated in place'
+    $again = Invoke-Std @('--home', $fx, '--registry', $registry, '--overlay-file', $overlay, '--apply', '--only', 'g')
+    Assert-True ($again.Text -match "\{'current': 2\} files written=0") "a second toml table write should change nothing: $($again.Text)"
+
+    # With a [srv] header the dict stays an inline table; a dotted key that defines part of the target is refused.
+    $tomlParent = Join-Path $fx '.fx/i.toml'
+    Write-Bytes $tomlParent (LF "[srv]`nk = 1`n")
+    $tomlDotted = Join-Path $fx '.fx/j.toml'
+    Write-Bytes $tomlDotted (LF "srv.b.x = 1`n")
+    $rows = @(
+        @{ host = 'i'; file = '~/.fx/i.toml'; format = 'toml'; op = 'set'; key = @('srv', 'b'); value = [ordered]@{ url = 'u' } }
+        @{ host = 'j'; file = '~/.fx/j.toml'; format = 'toml'; op = 'set'; key = @('srv', 'b'); value = [ordered]@{ url = 'u' } }
+    )
+    $registry = Join-Path $root 'reg-toml-parent.json'
+    New-RegistryFile $registry $rows
+    $dottedSha = Get-Sha $tomlDotted
+    $run = Invoke-Std @('--home', $fx, '--registry', $registry, '--overlay-file', $overlay, '--apply', '--only', 'i', 'j')
+    Assert-Equal (Read-Raw $tomlParent) (LF "[srv]`nk = 1`nb = { url = `"u`" }`n") 'under a [srv] header a dict must stay an inline table'
+    Assert-True ($run.Text -match '\[j\] srv\.b: error \(target is partly defined elsewhere') "a dotted key under the target must be refused: $($run.Text)"
+    Assert-True ((Get-Sha $tomlDotted) -eq $dottedSha) 'a refused dotted-key table write must not change the file'
+
     # --- jsonc ----------------------------------------------------------------------------------
     $jsoncPlain = Join-Path $fx '.fx/p.jsonc'
     Write-Bytes $jsoncPlain "{`n  `"chat.x`": false,`n  `"url`": `"http://example.invalid//path`",`n}`n"
@@ -490,6 +556,40 @@ agent:
     Assert-True ($run.Text -match '\[d\] a: error') 'a multi-document yaml file should be an error row'
     Assert-Equal (Read-Raw $yamlScalar) $yamlScalarIn 'refused yaml edits must leave the file byte-identical'
     Assert-True ($run.Text -match '\[v\] a\.deeper: error' -and $run.Text -match '\[v\] list: error' -and $run.Text -match '\[v\] upsert list: error \(yaml upsert supports dict entries only') "yaml must refuse a scalar parent, a collection overwrite and a list upsert: $($run.Text)"
+
+    # A mapping value goes in as a block mapping, new or replacing a one-line flow mapping: hosts that
+    # round-trip their config (Hermes) re-wrap a long flow mapping across lines, which the scanner cannot read.
+    $yamlMap = Join-Path $fx '.fx/j.yaml'
+    Write-Bytes $yamlMap (LFN @'
+servers:
+  old: {url: x}
+  keep:
+    url: k
+tail: 1
+'@)
+    $rows = @(
+        @{ host = 'm'; file = '~/.fx/j.yaml'; format = 'yaml'; op = 'set'; key = @('servers', 'new'); value = [ordered]@{ url = 'u'; enabled = $false; headers = [ordered]@{ 'x-api-key' = 'v' } } }
+        @{ host = 'm'; file = '~/.fx/j.yaml'; format = 'yaml'; op = 'set'; key = @('servers', 'old'); value = [ordered]@{ url = 'y' } }
+    )
+    $registry = Join-Path $root 'reg-yaml-map.json'
+    New-RegistryFile $registry $rows
+    $run = Invoke-Std @('--home', $fx, '--registry', $registry, '--overlay-file', $overlay, '--apply', '--only', 'm')
+    Assert-True ($run.Exit -eq 0) "yaml mapping writes failed: $($run.Text)"
+    Assert-Equal (Read-Raw $yamlMap) (LFN @'
+servers:
+  old:
+    url: y
+  keep:
+    url: k
+  new:
+    url: u
+    enabled: false
+    headers:
+      x-api-key: v
+tail: 1
+'@) 'a mapping value must be written as a block mapping, new or replacing a flow mapping'
+    $again = Invoke-Std @('--home', $fx, '--registry', $registry, '--overlay-file', $overlay, '--apply', '--only', 'm')
+    Assert-True ($again.Text -match "\{'current': 2\} files written=0") "a second yaml mapping write should change nothing: $($again.Text)"
 
     }
 

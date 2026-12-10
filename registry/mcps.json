@@ -58,7 +58,7 @@
     },
     {
       "id": "exa",
-      "reason": "Exa is in the Claude official marketplace and is installed (exa@claude-plugins-official 3.4.1). AgentHub registers no duplicate."
+      "reason": "Exa is in the Claude official marketplace and is installed (exa@claude-plugins-official 3.4.1). AgentHub publishes no Exa package; the keyless hosted entry each host carries is listed under activationPolicy.pluginOnly."
     },
     {
       "id": "descript",
@@ -96,7 +96,8 @@
           "higgsfield": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
           "opencode_console": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
           "runway": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
-          "web_search": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it."
+          "web_search": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
+          "exa": "Keyless hosted Exa at https://mcp.exa.ai/mcp?tools=web_search_exa,web_fetch_exa,web_search_advanced_exa, added with `claude mcp add --scope user` because every running session rewrites ~/.claude.json. The exa@claude-plugins-official plugin stays: its URL has no tools= list, so it lacks web_search_advanced_exa and Decisions, and it forces an Exa sign-in that bills the signed-in team. This entry gives Claude Decisions and a route for company work that bills no team."
         },
         "codex": {
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. Shared repository index for public repos. Private indexes stay on the authenticated devin server.",
@@ -111,7 +112,8 @@
           "cloudflare": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
           "1password": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
           "opencode_console": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
-          "web_search": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it."
+          "web_search": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
+          "exa": "Keyless hosted Exa at https://mcp.exa.ai/mcp?tools=web_search_exa,web_fetch_exa,web_search_advanced_exa: search, fetch and Decisions at the free rate limit, billing no Exa team. The Exa plugin in OpenAI's directory needs an Exa sign-in that would bill the signed-in team, so this entry carries search until the owner chooses that account."
         },
         "cursor": {
           "docwise-remote": "Native hosted DocWise with an environment-backed bearer token.",
@@ -132,7 +134,8 @@
           "aws-mcp": "A native remote override selects AWS's hosted OAuth endpoint while vendor skills remain installed. Preserve the existing disabled state and verify that the effective source replaces the bundled proxy before enabling.",
           "devin": "No vendor plugin carries the official Devin MCP server. Owner-configured remote entry whose headers_helper is a wrapper supplied by the private overlay. The wrapper copies the User-scope 1Password token into the process, because Grok's headers_helper starts with a cleaned environment, and then runs the helper. No key or key-bearing variable is stored in the config.",
           "browse": "Owner-configured OpenCode Browse local relay for signed-in Chrome/Edge. Preserve the direct registration; fleet sync must not prune it.",
-          "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it."
+          "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it.",
+          "exa": "Keyless hosted Exa at https://mcp.exa.ai/mcp?tools=web_search_exa,web_fetch_exa,web_search_advanced_exa: search, fetch and Decisions at the free rate limit, billing no Exa team. It replaces the xai-official exa plugin's OAuth-only server of the same name and keeps the plugin's skill."
         },
         "factory": {
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. Shared repository index for public repos.",
@@ -143,7 +146,9 @@
           "web-search-prime": "Preserve the existing Z.ai Coding Plan hosted Web Search connection in Droid's native HTTP configuration. Sync does not provision credentials or register the server.",
           "zread": "Preserve the existing Z.ai Coding Plan hosted repository documentation connection in Droid's native HTTP configuration. Sync does not provision credentials or register the server.",
           "browse": "Owner-configured OpenCode Browse local relay for signed-in Chrome/Edge. Preserve the direct registration; fleet sync must not prune it.",
-          "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it."
+          "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it.",
+          "exa": "Keyless hosted Exa at https://mcp.exa.ai/mcp?tools=web_search_exa,web_fetch_exa,web_search_advanced_exa: search, fetch and Decisions at the free rate limit, billing no Exa team. Droid's MCP registry has no Exa entry, and an http entry in ~/.factory/mcp.json is its documented route.",
+          "exa-abacare": "ABACare AI LLC's Exa team key (EXA_API_KEY, Exa for Startups credits) on the same hosted server, installed disabled and switched on only for ABACare work. Listed so Sync-AgentHub -Prune keeps it; Test-PluginOnlyMcp skips it while disabled."
         },
         "zcode": {
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. Shared repository index for public repos.",
@@ -185,7 +190,7 @@
           "adobe-for-creativity": "Cline's official MCP Marketplace entry. Cline CLI can load ah-* servers through ~/.agents/plugins, but the VS Code extension reads only this file, so this is the one form both surfaces share.",
           "context7": "Cline's official MCP Marketplace entry. Cline CLI can load ah-* servers through ~/.agents/plugins, but the VS Code extension reads only this file, so this is the one form both surfaces share.",
           "descript": "Cline's official MCP Marketplace entry. Cline CLI can load ah-* servers through ~/.agents/plugins, but the VS Code extension reads only this file, so this is the one form both surfaces share.",
-          "exa": "Cline's official MCP Marketplace entry. Cline CLI can load ah-* servers through ~/.agents/plugins, but the VS Code extension reads only this file, so this is the one form both surfaces share.",
+          "exa": "Cline's official MCP Marketplace entry. Cline CLI can load ah-* servers through ~/.agents/plugins, but the VS Code extension reads only this file, so this is the one form both surfaces share. Keyless, with tools= adding web_search_advanced_exa for Decisions.",
           "github": "Cline's official MCP Marketplace entry. Cline CLI can load ah-* servers through ~/.agents/plugins, but the VS Code extension reads only this file, so this is the one form both surfaces share.",
           "linear": "Cline's official MCP Marketplace entry. Cline CLI can load ah-* servers through ~/.agents/plugins, but the VS Code extension reads only this file, so this is the one form both surfaces share.",
           "notion": "Cline's official MCP Marketplace entry. Cline CLI can load ah-* servers through ~/.agents/plugins, but the VS Code extension reads only this file, so this is the one form both surfaces share.",
@@ -197,7 +202,8 @@
           "tavily": "Preserve the Tavily-hosted Streamable HTTP entry and native OAuth state in Cline CLI and the extension. Authorize each surface in Cline.",
           "browse": "Owner-configured OpenCode Browse local relay for signed-in Chrome/Edge. Preserve the direct registration; fleet sync must not prune it.",
           "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it.",
-          "desktop-commander": "Existing local device entry. Keep it disabled. Fleet sync must not prune it and must not enable it."
+          "desktop-commander": "Existing local device entry. Keep it disabled. Fleet sync must not prune it and must not enable it.",
+          "exa-abacare": "ABACare AI LLC's Exa team key (EXA_API_KEY, Exa for Startups credits) on the same hosted server, installed disabled and switched on only for ABACare work. Listed so Sync-AgentHub -Prune keeps it; Test-PluginOnlyMcp skips it while disabled."
         },
         "opencode": {
           "docwise-remote": "Native hosted DocWise with an environment-backed bearer token.",
@@ -221,7 +227,8 @@
           "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it.",
           "context7": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
           "github": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
-          "opencode-console": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it."
+          "opencode-console": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
+          "exa-abacare": "ABACare AI LLC's Exa team key (EXA_API_KEY, Exa for Startups credits) on the same hosted server, installed disabled and switched on only for ABACare work. Listed so Sync-AgentHub -Prune keeps it; Test-PluginOnlyMcp skips it while disabled."
         },
         "amp": {
           "docwise-remote": "Native hosted DocWise in the Amp client with an environment-backed bearer token.",
@@ -256,7 +263,9 @@
           "parallel": "Use kilo mcp add to register the vendor hosted anonymous HTTP endpoint in kilo.jsonc.",
           "browse": "Owner-configured OpenCode Browse local relay for signed-in Chrome/Edge. Preserve the direct registration; fleet sync must not prune it.",
           "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it.",
-          "docwise-remote": "Native hosted DocWise with an environment-backed bearer token."
+          "docwise-remote": "Native hosted DocWise with an environment-backed bearer token.",
+          "exa": "Keyless hosted Exa at https://mcp.exa.ai/mcp?tools=web_search_exa,web_fetch_exa,web_search_advanced_exa: search, fetch and Decisions at the free rate limit, billing no Exa team. Kilo has no plugin catalog for this server, and a remote entry is its documented route.",
+          "exa-abacare": "ABACare AI LLC's Exa team key (EXA_API_KEY, Exa for Startups credits) on the same hosted server, installed disabled and switched on only for ABACare work. Listed so Sync-AgentHub -Prune keeps it; Test-PluginOnlyMcp skips it while disabled."
         },
         "mimo-code": {
           "browse": "Owner-configured OpenCode Browse local relay for signed-in Chrome/Edge. Preserve the direct registration; fleet sync must not prune it.",
