@@ -98,7 +98,9 @@ export function parseDoctorArgs(argv) {
       }
       case '--timeout': {
         const n = Number(value());
-        if (!Number.isFinite(n) || n <= 0) throw new UsageError('--timeout needs a positive number of milliseconds');
+        if (!Number.isSafeInteger(n) || n < 1 || n > 2_147_483_647) {
+          throw new UsageError('--timeout needs a positive whole number of milliseconds within the Node timer range');
+        }
         opts.timeout = n;
         break;
       }
