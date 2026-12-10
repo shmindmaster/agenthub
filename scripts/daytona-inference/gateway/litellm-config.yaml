@@ -40,9 +40,9 @@ router_settings:
   # and every chain ends on an azure-* row. Fallbacks fire on ANY error (400/401/429/5xx/timeout/over-window;
   # LiteLLM 1.110.3 does not filter general fallbacks by error type). Only the first level is followed (a
   # fallback group's own fallbacks are not), so each chain lists its full order. Inside a group, deployments
-  # carry litellm_params.order (lowest first; a failed or over-budget order moves to the next): gpt-6.x =
-  # OpenAI direct (personal key, $0.375/day each), then OpenRouter, then Azure; deepseek-v4-pro and minimax-m4 =
-  # Go first. No llm-* group has a fallback or is a target; claude-fable-5-2 has none and is none.
+  # carry litellm_params.order (lowest first; a failed or over-budget order moves to the next): gpt-6.2-sol and
+  # gpt-6.2-astra = ChatGPT plan, then OpenAI direct (personal key, $0.375/day each), then OpenRouter, then Azure;
+  # gpt-6.1-terra (no plan row) = OpenAI direct, OpenRouter, Azure; deepseek-v4-pro and minimax-m4 = Go first. No llm-* group has a fallback or is a target; claude-fable-5-2 has none and is none.
   fallbacks:
     - coding-economy: ["glm-5.3-flash", "azure-deepseek-v4.1-flash"]
     - coding-balanced: ["glm-5.4", "azure-deepseek-v4-pro"]
