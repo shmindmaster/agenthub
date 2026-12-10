@@ -222,6 +222,8 @@ def default_codex():
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--models', nargs='*', default=[], help='ring order of model slugs')
+    parser.add_argument('--pairs', nargs='*', default=[], metavar='FROM>TO',
+                        help='instead of a ring: one thread per pair, a and b on FROM, then the switch to TO (with --drill, only the switch is drilled)')
     parser.add_argument('--catalog', help='take the ring from this models.json (visibility list, catalog order)')
     parser.add_argument('--skip', nargs='*', default=[], help='drop slugs starting with any prefix')
     parser.add_argument('--codex', default=default_codex())
@@ -246,8 +248,16 @@ def main():
             parser.error(f'cannot read the catalog {options.catalog}: {error}')
         models += [m['slug'] for m in catalog.get('models', catalog) if m.get('visibility') == 'list']
     models = [m for m in models if not m.startswith(tuple(options.skip))] if options.skip else models
+    pairs = []
+    for pair in options.pairs:
+        source, _, target = pair.partition('>')
+        if not source or not target:
+            parser.error(f'--pairs takes FROM>TO, got {pair!r}')
+        pairs.append((source, target))
+    if pairs:
+        models = list(dict.fromkeys(m for pair in pairs for m in pair))
     if not models:
-        parser.error('no models: give --models or --catalog')
+        parser.error('no models: give --models, --pairs or --catalog')
     if options.codex_home:
         global CODEX_ENV
         CODEX_ENV = dict(os.environ, CODEX_HOME=os.path.abspath(os.path.expanduser(options.codex_home)))
@@ -255,7 +265,11 @@ def main():
     drill_extra = provider_overrides(options.drill, options.config)
     rows = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, options.workers)) as pool:
-        if options.drill_after:
+        if pairs:
+            # With --drill, a pair drills only its switch turn: the thread switches into a failing model.
+            futures = {pool.submit(run_thread, options.codex, source, target, extra, drill_extra, bool(options.drill)): source
+                       for source, target in pairs}
+        elif options.drill_after:
             futures = {pool.submit(run_thread, options.codex, options.drill_after, m, extra, drill_extra, True): m
                        for m in models}
         else:

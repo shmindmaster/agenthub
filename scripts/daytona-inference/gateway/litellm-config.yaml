@@ -34,9 +34,11 @@ router_settings:
   # timeout, and over-window prompts too (tested on LiteLLM 1.110.3; general fallbacks do not filter by error
   # type, and context_window_fallbacks does not stop that). llm-* has no fallback.
   # Every other model in the Codex picker falls back too (2026-12-09), so a 429 or an outage never ends a
-  # turn: free and floor routes to a flat plan, flat plans to Azure, Azure GPT to the ChatGPT plan and back,
-  # OpenRouter Claude to Bedrock. Bedrock Claude falls back to Azure, not OpenRouter, so the daily Bedrock cap
-  # stays a cap. Only the first level is followed (a fallback group's own fallbacks are not).
+  # turn: free routes to the OpenCode Go flat plan or Azure (never a metered API), floor routes to a flat plan,
+  # flat plans to Azure, Azure GPT to the ChatGPT plan and back. OpenRouter Claude tries Azure before Bedrock,
+  # so the $3/day Bedrock budget is never the only way out; Bedrock Claude falls back to Azure. No target is an
+  # llm-* group and claude-fable-5-2 has none and is none. Only the first level is followed (a fallback
+  # group's own fallbacks are not).
   fallbacks:
     - azure-deepseek-v4-pro: ["deepseek-v4-pro"]
     - coding-balanced: ["deepseek-v4-pro"]
@@ -75,10 +77,9 @@ router_settings:
     - chatgpt-gpt-6.2-astra: ["gpt-6.2-astra"]
     - chatgpt-gpt-6-luna: ["gpt-6-luna"]
     - openai-gpt-6-luna: ["gpt-6-luna"]
-    - claude-sonnet-5-5: ["claude-sonnet-4-6"]
-    - claude-opus-5-5: ["claude-opus-4-6"]
-    - claude-haiku-5-5: ["claude-haiku-4-5"]
-    - claude-fable-5-2: ["claude-opus-4-6"]
+    - claude-sonnet-5-5: ["coding-premium", "claude-sonnet-4-6"]
+    - claude-opus-5-5: ["coding-premium", "claude-opus-4-6"]
+    - claude-haiku-5-5: ["coding-economy", "claude-haiku-4-5"]
     - claude-sonnet-4-6: ["coding-balanced"]
     - claude-opus-4-6: ["coding-premium"]
     - claude-haiku-4-5: ["coding-economy"]
