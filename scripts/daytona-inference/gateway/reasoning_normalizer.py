@@ -26,10 +26,13 @@
    assistant tool calls; LiteLLM fills a placeholder only when the request turns thinking on. A request
    that reaches it with no reasoning setting (a fallback hop from coding-* or azure-*, whose catalog
    entries send none) gets the setting a direct pick sends, so the hop is not a 400.
-7. Fallback drill: the `x-agenthub-drill: rate-limit|unavailable` request header makes the requested
-   model fail so its fallback can be shown in a real client: rate-limit raises a 429 at that model's
-   deployment (fallback hops are left alone), unavailable uses LiteLLM's mock_testing_fallbacks.
-   A request body cannot set LiteLLM's mock_testing_* flags itself.
+7. Fallback drill: the `x-agenthub-drill` request header makes the requested model fail so the next
+   hop can be shown in a real client. rate-limit raises a 429 at every deployment of the requested
+   group (fallback hops are left alone); rate-limit-first only at its order-1 deployments, so the
+   group's own next order serves; flat-down at the requested group and at every flat-plan deployment
+   (OpenCode Go, Z.ai, ChatGPT plan, Qwen plan) of every hop, so the walk shows what serves when the
+   plans are out. unavailable uses LiteLLM's mock_testing_fallbacks. A request body cannot set
+   LiteLLM's mock_testing_* flags itself.
 """
 
 from __future__ import annotations
@@ -655,6 +658,10 @@ def route_log_line(kwargs: dict[str, Any], total: int, changed: int, dropped: in
 
 DRILL_HEADER = "x-agenthub-drill"
 _DRILL_METADATA_KEY = "agenthub_drill"
+_DEPLOYMENT_DRILLS = ("rate-limit", "rate-limit-first", "flat-down")
+# Flat-rate plans, recognised by provider prefix or API host: OpenCode Go, Z.ai, ChatGPT plan, Qwen plan.
+_FLAT_PLAN_PREFIXES = ("chatgpt/", "zai/")
+_FLAT_PLAN_HOSTS = ("opencode.ai", "api.z.ai", "token-plan.maas.qwencloudapi.com")
 # DeepSeek maps any effort but "none" to thinking enabled; this is what Codex sends on a direct pick.
 _DEEPSEEK_THINKING = {"effort": "high"}
 _MOCK_TESTING_PARAMS = (
@@ -712,7 +719,7 @@ def apply_drill(data: dict[str, Any]) -> dict[str, Any]:
     kind = _request_header(data, DRILL_HEADER)
     if kind == "unavailable":
         data["mock_testing_fallbacks"] = True
-    elif kind == "rate-limit":
+    elif kind in _DEPLOYMENT_DRILLS:
         _proxy_metadata(data)[_DRILL_METADATA_KEY] = {"kind": kind, "model": data.get("model")}
     return data
 
@@ -725,15 +732,45 @@ def _drill_for(kwargs: dict[str, Any]) -> dict[str, Any]:
     return {}
 
 
+def _deployment_order(meta: dict[str, Any]) -> int | None:
+    model_info = meta.get("model_info") if isinstance(meta.get("model_info"), dict) else {}
+    order = model_info.get("order")
+    return order if isinstance(order, int) and not isinstance(order, bool) else None
+
+
+def is_flat_plan_deployment(kwargs: dict[str, Any]) -> bool:
+    """True for a deployment on a flat-rate plan: no per-call cost inside the plan's limits."""
+    model = kwargs.get("model")
+    if isinstance(model, str) and model.startswith(_FLAT_PLAN_PREFIXES):
+        return True
+    params = kwargs.get("litellm_params") if isinstance(kwargs.get("litellm_params"), dict) else {}
+    for value in (kwargs.get("api_base"), kwargs.get("base_url"), params.get("api_base")):
+        if isinstance(value, str) and any(host in value for host in _FLAT_PLAN_HOSTS):
+            return True
+    return False
+
+
 def raise_if_drilled(kwargs: dict[str, Any]) -> None:
-    """Fail the requested model's deployment with a 429, as an upstream rate limit would."""
+    """Fail a drilled deployment with a 429, as an upstream rate limit would (see 7 above)."""
     drill = _drill_for(kwargs)
-    group = _route_metadata(kwargs).get("model_group")
-    if drill.get("kind") != "rate-limit" or not group or group != drill.get("model"):
+    kind = drill.get("kind")
+    meta = _route_metadata(kwargs)
+    group = meta.get("model_group")
+    if kind not in _DEPLOYMENT_DRILLS or not group:
+        return
+    requested = group == drill.get("model")
+    if kind == "rate-limit-first":
+        hit = requested and _deployment_order(meta) in (None, 1)
+    elif kind == "flat-down":
+        hit = requested or is_flat_plan_deployment(kwargs)
+    else:
+        hit = requested
+    if not hit:
         return
     message = f"agenthub drill: forced 429 for model group {group}"
-    print(f"agenthub-drill call={kwargs.get('litellm_call_id')} group={group} "
-          f"thread={kwargs.get('prompt_cache_key')} forced=429", flush=True)
+    model_info = meta.get("model_info") if isinstance(meta.get("model_info"), dict) else {}
+    print(f"agenthub-drill call={kwargs.get('litellm_call_id')} kind={kind} group={group} "
+          f"deployment={model_info.get('id')} thread={kwargs.get('prompt_cache_key')} forced=429", flush=True)
     try:
         import litellm
 
