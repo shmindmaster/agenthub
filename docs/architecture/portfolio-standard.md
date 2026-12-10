@@ -94,7 +94,7 @@ Optimise for: production readiness, exceptional UX, durable data, secure archite
 
 ### Identity
 
-- Keep deployed Clerk sessions and current backend controls during hosting-only moves. For experimental apps, pilot Cognito Essentials with Google sign-in through a low-risk app's existing OIDC boundary. Then retire Clerk app by app once the replacement passes deployed acceptance and retirement is approved under the fleet's [authentication migration runbook](https://github.com/shmindmaster/agenthub/blob/main/docs/runbooks/clerk-auth.md). Changes to production or sensitive apps follow their own release and acceptance process.
+- Keep deployed Clerk sessions and current backend controls during hosting-only moves. For experimental apps, pilot Cognito Essentials with Google sign-in through a low-risk app's existing OIDC boundary. Then retire Clerk app by app once the replacement passes deployed acceptance and retirement is approved. Changes to production or sensitive apps follow their own release and acceptance process.
 - Use authorization code with PKCE and verified issuer and subject mapped to a stable internal user. Keep memberships, roles, tenancy, ownership and resource authorization in the application backend.
 - Verify genuine sessions on the deployed candidate, allowed and denied roles, tenant and resource boundaries, invitations and suspension where applicable, account linking, logout and expiry. Preserve required mobile and MFA behavior. Retain the previous provider through application-specific acceptance and approved retirement.
 

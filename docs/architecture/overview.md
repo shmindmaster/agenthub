@@ -15,13 +15,13 @@ and per-host deployment:
   for the checker.
 - `mobile-scope.json` — which products may receive native mobile work, and
   which have their mobile identity frozen pending repositioning. Absence from
-  it never means eligible; `tests/Test-MobileScope.ps1` fails on any
-  unclassified fleet repository.
+  it never means eligible. Maintainer product rows come from the private
+  overlay.
 - `plugin-formats.json`, `subagent-formats.json`, `native-connectors.json`,
-  `gateway-profiles.json`, `product-video-delivery.json` — host format and
+  `gateway-profiles.json`: host format and
   delivery records. `native-connectors.json` -> `thirdPartyExtensions` is
   the inventory of official plugins and skills AgentHub does not own
-  (Superpowers, Clerk, Daytona, Expo, Framer, Remotion,
+  (Superpowers, Expo, Framer, Remotion,
   `slack-skills-plugin`, and similar). Those install from each host's
   official channel. AgentHub marketplace entries are only for capabilities
   no vendor marketplace provides (vendor-first). Firecrawl,

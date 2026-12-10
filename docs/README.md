@@ -44,8 +44,6 @@ stranger-safe first run. For this private fleet checkout, also use
 
 - [runbooks/desktop-integrations.md](./runbooks/desktop-integrations.md) — Windows inventory and app-owned connector verification for AutoClaw, Grok Bot, and Manus Studio.
 - [runbooks/zcode.md](./runbooks/zcode.md) — Standalone ZCode inventory, native marketplace deployment, MCP, and browser setup.
-- [runbooks/clerk-auth.md](./runbooks/clerk-auth.md) — official Clerk fleet rollout,
-  host OAuth lifecycle, genuine user and tenant/resource authorization acceptance.
 
 - [runbooks/sync-and-validate.md](./runbooks/sync-and-validate.md) — drift
   audit, deploy, validate, and fleet standard sweep procedures.

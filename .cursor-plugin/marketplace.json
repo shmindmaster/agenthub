@@ -13,16 +13,6 @@
       "description": "Audit product experiences, turn findings into designs, build and verify scoped changes, and prepare reliable demos."
     },
     {
-      "name": "ah-media-studio",
-      "source": "packages/media-studio",
-      "description": "Develop a creative brief, storyboard and narration, then capture, compose and review video or audio deliverables."
-    },
-    {
-      "name": "ah-funding",
-      "source": "packages/funding",
-      "description": "Find, verify, rank and plan funding opportunities for a product portfolio, keeping one register of decisions."
-    },
-    {
       "name": "ah-browser-workflows",
       "source": "packages/browser-workflows",
       "description": "Run end-to-end browser workflows for personal productivity, portfolio operations, product testing, structured extraction and recorded demonstrations."

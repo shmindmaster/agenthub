@@ -479,7 +479,7 @@
         "instructionHeader": null,
         "instructionFormat": "mdc",
         "instructionFormatVerification": "documented-2026-08-04",
-        "instructionFormatNote": "2026-11-04: https://prod.cursor.com/help/customization/rules now documents user rule files in ~/.cursor/rules (Windows %USERPROFILE%/.cursor/rules). Full-policy instructions remains null; the narrow Clerk companion is owned by native-connectors.json thirdPartyExtensions clerk-skills companionGuidanceByHost.cursor and scripts/Install-ClerkFleet.py. Existing user rules are preserved. File deployment is not fresh-session discovery.",
+        "instructionFormatNote": "2026-11-04: https://prod.cursor.com/help/customization/rules now documents user rule files in ~/.cursor/rules (Windows %USERPROFILE%/.cursor/rules). Full-policy instructions remains null. Existing user rules are preserved. File deployment is not fresh-session discovery.",
         "pluginsDir": "{userHome}/.cursor/plugins",
         "extensionsDir": "{userHome}/.cursor/extensions",
         "verification": "documented-user-rule-file; full-policy destination not configured"
@@ -525,7 +525,7 @@
         "sharedSkillsDirNote": "Same junction as the cursor host: ~/.cursor/skills -> ~/.agents/skills. cursor-agent reads this path.",
         "instructions": null,
         "verification": "documented-no-global-file",
-        "instructionsNote": "2026-11-04: project .cursor/rules plus project-root AGENTS.md/CLAUDE.md remain documented CLI inputs. The Clerk companion is prepared in the shared Cursor user-rules folder through its registry-owned installer; actual CLI global-rule loading is unverified. instructions remains null: do not invent global AGENTS support."
+        "instructionsNote": "2026-11-04: project .cursor/rules plus project-root AGENTS.md/CLAUDE.md remain documented CLI inputs. Actual CLI global-rule loading is unverified. instructions remains null: do not invent global AGENTS support."
       },
       "supportedCapabilities": [
         "rules",

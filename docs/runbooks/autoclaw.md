@@ -48,4 +48,4 @@ Base URL and model id come from `registry/inference-providers.json` as the priva
 | Reasoning | on |
 
 Field names can differ between releases. After saving, select the model and run one task that reads a
-file. Server behaviour is in [aws-qwen4-inference.md](aws-qwen4-inference.md).
+file. Server behaviour is documented in the private overlay.

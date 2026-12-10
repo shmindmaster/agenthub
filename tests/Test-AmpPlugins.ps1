@@ -24,7 +24,7 @@ function Assert-True([bool]$Condition, [string]$Message) {
 
 $target = Join-Path ([IO.Path]::GetTempPath()) "amp-plugins-$PID"
 try {
-    $names = 'ah-funding', 'ah-product'
+    $names = 'ah-browser-workflows', 'ah-product'
     $output = & python $installer --target $target @names 2>&1
     Assert-True ($LASTEXITCODE -eq 0) "installer failed: $output"
 

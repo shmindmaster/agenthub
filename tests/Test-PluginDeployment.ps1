@@ -4,14 +4,14 @@ $root = Split-Path -Parent $PSScriptRoot
 $testRoot = [IO.Directory]::CreateTempSubdirectory('agenthub-plugin-audit-')
 try {
     $cli = Join-Path $root 'scripts/AgentHub.ps1'
-    $output = & pwsh -NoProfile -File $cli plugins -RepositoryRoot $root -UserProfile $testRoot.FullName -HostId amp -PluginId ah-funding -Json
+    $output = & pwsh -NoProfile -File $cli plugins -RepositoryRoot $root -UserProfile $testRoot.FullName -HostId amp -PluginId ah-browser-workflows -Json
     if ($LASTEXITCODE) { throw "Plugin audit failed: $output" }
     $report = $output | ConvertFrom-Json
     if ($report.mode -ne 'audit' -or @($report.mappings).Count -ne 1) { throw 'Expected one audit row' }
     $row = $report.mappings[0]
-    if ($row.host -ne 'amp' -or $row.plugin -ne 'ah-funding' -or $row.status -ne 'missing' -or -not $row.expected) { throw 'Incorrect filtered row' }
+    if ($row.host -ne 'amp' -or $row.plugin -ne 'ah-browser-workflows' -or $row.status -ne 'missing' -or -not $row.expected) { throw 'Incorrect filtered row' }
     if (@(Get-ChildItem $testRoot.FullName -Force).Count) { throw 'Read-only audit created files' }
-    & pwsh -NoProfile -File $cli plugins -RepositoryRoot $root -UserProfile $testRoot.FullName -HostId amp -PluginId ah-funding -Apply *> $null
+    & pwsh -NoProfile -File $cli plugins -RepositoryRoot $root -UserProfile $testRoot.FullName -HostId amp -PluginId ah-browser-workflows -Apply *> $null
     if ($LASTEXITCODE -eq 0 -or @(Get-ChildItem $testRoot.FullName -Force).Count) { throw 'Apply accepted an unpublished checkout or alternate profile' }
     & pwsh -NoProfile -File $cli plugins -RepositoryRoot $root -UserProfile $testRoot.FullName -HostId invalid-host -Json *> $null
     if ($LASTEXITCODE -eq 0) { throw 'Unknown host filter reported success' }
@@ -166,7 +166,7 @@ try {
         Invoke-Expression $node.Extent.Text
     }
     [IO.File]::WriteAllText((Join-Path $installed 'plugin.json'), '{"name":"foreign","version":"1.0.0"}')
-    if ((Get-ManifestObservation $installed 'plugin.json' 'ah-funding').status -ne 'unmanaged') { throw 'Foreign manifest was treated as managed' }
+    if ((Get-ManifestObservation $installed 'plugin.json' 'ah-browser-workflows').status -ne 'unmanaged') { throw 'Foreign manifest was treated as managed' }
     $codexCache = Join-Path $testRoot.FullName 'codex-cache/ah-native/1.2.3'
     [void][IO.Directory]::CreateDirectory((Join-Path $codexCache '.codex-plugin'))
     [IO.File]::WriteAllText((Join-Path $codexCache '.codex-plugin/plugin.json'), '{"name":"ah-native","version":"1.2.3"}')
@@ -182,24 +182,24 @@ try {
     Copy-Item -LiteralPath $source -Destination $backup -Recurse
     Remove-Item Function:Get-AgentHubGitTrackedRelativeFiles
     $digest = Get-PluginSnapshotHash $backup
-    @{ originalSource=$source; plugin='ah-funding'; version='1.0.0'; contentHash=$digest } |
+    @{ originalSource=$source; plugin='ah-browser-workflows'; version='1.0.0'; contentHash=$digest } |
         ConvertTo-Json | Set-Content -LiteralPath "$backup.json"
-    if (-not (Test-PluginRollbackSource $backup $source 'ah-funding' '1.0.0')) { throw 'Intact rollback source lost ownership' }
+    if (-not (Test-PluginRollbackSource $backup $source 'ah-browser-workflows' '1.0.0')) { throw 'Intact rollback source lost ownership' }
     [IO.File]::WriteAllText((Join-Path $backup 'scripts/example.ps1'), 'Write-Output 999')
-    if (Test-PluginRollbackSource $backup $source 'ah-funding' '1.0.0') { throw 'Modified rollback source retained ownership' }
+    if (Test-PluginRollbackSource $backup $source 'ah-browser-workflows' '1.0.0') { throw 'Modified rollback source retained ownership' }
 
     $skillHome = Join-Path $testRoot.FullName 'skillhome'
     [void][IO.Directory]::CreateDirectory($skillHome)
 
     foreach ($hostFolder in '.kilocode', '.config/opencode') {
         $researchHome = Join-Path $skillHome $hostFolder
-        $install = & pwsh -NoProfile -File (Join-Path $root 'scripts/Install-WarpSkills.ps1') -Root $root -WarpHome $researchHome -PluginId funding
-        if ($LASTEXITCODE) { throw "Funding skill installation failed for $hostFolder`: $install" }
+        $install = & pwsh -NoProfile -File (Join-Path $root 'scripts/Install-WarpSkills.ps1') -Root $root -WarpHome $researchHome -PluginId browser-workflows
+        if ($LASTEXITCODE) { throw "Browser workflows skill installation failed for $hostFolder`: $install" }
     }
-    $researchReport = (& pwsh -NoProfile -File $cli plugins -RepositoryRoot $root -UserProfile $skillHome -PluginId funding -Json | ConvertFrom-Json)
+    $researchReport = (& pwsh -NoProfile -File $cli plugins -RepositoryRoot $root -UserProfile $skillHome -PluginId browser-workflows -Json | ConvertFrom-Json)
     foreach ($researchHost in 'kilo', 'opencode') {
         $researchRow = @($researchReport.mappings | Where-Object host -EQ $researchHost)
-        if ([string]$researchRow.status -ne 'current') { throw "Funding skill install did not audit current on $researchHost" }
+        if ([string]$researchRow.status -ne 'current') { throw "Browser workflows skill install did not audit current on $researchHost" }
     }
 
     # --- Invalid nativeOwnerHost declarations are rejected before any

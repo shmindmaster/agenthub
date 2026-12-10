@@ -19,9 +19,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # the sibling agenthub-private clone (overlay.json marker).
 _PUBLIC_PACKAGES = {
     "ah-product": "packages/product",
-    "ah-media-studio": "packages/media-studio",
     "ah-browser-workflows": "packages/browser-workflows",
-    "ah-funding": "packages/funding",
 }
 # Every overlay package with a root plugin.json is buildable as ah-<folder>, so a
 # private package added to the overlay needs no edit here.
