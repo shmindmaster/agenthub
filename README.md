@@ -1,5 +1,7 @@
 # AgentHub
 
+<a href="https://glama.ai/mcp/servers/shmindmaster/agenthub"><img width="380" height="200" src="https://glama.ai/mcp/servers/shmindmaster/agenthub/badge" alt="agenthub MCP server on Glama" /></a>
+
 **Keep Claude Code, Codex, Cursor and 20+ coding agents on one standard: the same rules, skills and MCP servers, with secrets kept out of their configs.**
 
 Every coding agent keeps its own instruction file, skills folder and MCP config, so they drift apart and a teammate on Cursor keeps following the rule you fixed in Claude Code last week. AgentHub reads what each agent actually loads and shows where they disagree and where a secret sits in plain text; its sync engine then writes one source of truth into each agent's own format, and never overwrites a file you wrote by hand.
