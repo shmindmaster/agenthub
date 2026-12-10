@@ -84,6 +84,14 @@ test('--format markdown parses; --json and --format json agree; bad values fail'
   assert.throws(() => parseDoctorArgs(['--format', 'yaml']), UsageError);
   assert.throws(() => parseDoctorArgs(['--format']), UsageError);
 });
+test('--timeout validates whole ms within the timer range', () => {
+  assert.equal(parseDoctorArgs(['--timeout', '5000']).timeout, 5000);
+  assert.equal(parseDoctorArgs(['--timeout=5000']).timeout, 5000);
+  for (const bad of ['0', '-1', '0.5', '1e12', 'abc', '']) {
+    assert.throws(() => parseDoctorArgs(['--timeout', bad]), UsageError);
+  }
+  assert.throws(() => parseDoctorArgs(['--timeout']), UsageError);
+});
 
 test('markdown report has headline counts, grouped findings, an agent table and the context method', async () => {
   const h = brokenHome();
