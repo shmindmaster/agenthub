@@ -120,7 +120,8 @@
           "parallel": "Use Parallel's official hosted MCP through Cursor's native remote MCP configuration and keep the anonymous tool subset.",
           "aws-mcp": "AWS documents a direct hosted OAuth endpoint for Cursor. Use its native remote MCP configuration and consent flow, with no local proxy.",
           "browse": "Owner-configured OpenCode Browse local relay for signed-in Chrome/Edge. Preserve the direct registration; fleet sync must not prune it.",
-          "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it."
+          "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it.",
+          "docwise-remote": "Native hosted DocWise with an environment-backed bearer token."
         },
         "grok": {
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. Shared repository index for public repos. Private indexes stay on the authenticated devin server.",
@@ -130,7 +131,8 @@
           "aws-mcp": "A native remote override selects AWS's hosted OAuth endpoint while vendor skills remain installed. Preserve the existing disabled state and verify that the effective source replaces the bundled proxy before enabling.",
           "devin": "No vendor plugin carries the official Devin MCP server. Owner-configured remote entry whose headers_helper is a wrapper supplied by the private overlay. The wrapper copies the User-scope 1Password token into the process, because Grok's headers_helper starts with a cleaned environment, and then runs the helper. No key or key-bearing variable is stored in the config.",
           "browse": "Owner-configured OpenCode Browse local relay for signed-in Chrome/Edge. Preserve the direct registration; fleet sync must not prune it.",
-          "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it."
+          "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it.",
+          "docwise-remote": "Native hosted DocWise in the Grok Build terminal. The personal Grok Bot connector is configured separately."
         },
         "factory": {
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. Shared repository index for public repos.",
@@ -163,7 +165,8 @@
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. Shared repository index for public repos.",
           "tavily": "Preserve the Copilot CLI user-level HTTP registration. Check OAuth support in the installed CLI before relying on tools.",
           "browse": "Owner-configured OpenCode Browse local relay for signed-in Chrome/Edge. Preserve the direct registration; fleet sync must not prune it.",
-          "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it."
+          "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it.",
+          "docwise-remote": "Native hosted DocWise with an environment-backed bearer token."
         },
         "vscode-insiders": {
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. Shared repository index for public repos.",
@@ -217,7 +220,8 @@
           "context7": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
           "github": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
           "opencode-console": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
-          "exa-abacare": "ABACare AI LLC's Exa team key (EXA_API_KEY, Exa for Startups credits) on the same hosted server, installed disabled and switched on only for ABACare work. Listed so Sync-AgentHub -Prune keeps it; Test-PluginOnlyMcp skips it while disabled."
+          "exa-abacare": "ABACare AI LLC's Exa team key (EXA_API_KEY, Exa for Startups credits) on the same hosted server, installed disabled and switched on only for ABACare work. Listed so Sync-AgentHub -Prune keeps it; Test-PluginOnlyMcp skips it while disabled.",
+          "docwise-remote": "Native hosted DocWise with an environment-backed bearer token."
         },
         "amp": {
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. Shared repository index for public repos.",
@@ -225,7 +229,8 @@
           "tavily": "Preserve the Amp CLI hosted remote entry and its native OAuth state.",
           "parallel": "Use the vendor hosted anonymous HTTP endpoint through the native Amp client.",
           "browse": "Owner-configured OpenCode Browse local relay for signed-in Chrome/Edge. Preserve the direct registration; fleet sync must not prune it.",
-          "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it."
+          "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it.",
+          "docwise-remote": "Native hosted DocWise in the Amp client with an environment-backed bearer token."
         },
         "devin": {
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. Devin Desktop also has the native private wiki. This entry adds the public door and stores no API key.",
@@ -250,7 +255,8 @@
           "parallel": "Use kilo mcp add to register the vendor hosted anonymous HTTP endpoint in kilo.jsonc.",
           "browse": "Owner-configured OpenCode Browse local relay for signed-in Chrome/Edge. Preserve the direct registration; fleet sync must not prune it.",
           "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it.",
-          "exa-abacare": "ABACare AI LLC's Exa team key (EXA_API_KEY, Exa for Startups credits) on the same hosted server, installed disabled and switched on only for ABACare work. Listed so Sync-AgentHub -Prune keeps it; Test-PluginOnlyMcp skips it while disabled."
+          "exa-abacare": "ABACare AI LLC's Exa team key (EXA_API_KEY, Exa for Startups credits) on the same hosted server, installed disabled and switched on only for ABACare work. Listed so Sync-AgentHub -Prune keeps it; Test-PluginOnlyMcp skips it while disabled.",
+          "docwise-remote": "Native hosted DocWise with an environment-backed bearer token."
         },
         "mimo-code": {
           "browse": "Owner-configured OpenCode Browse local relay for signed-in Chrome/Edge. Preserve the direct registration; fleet sync must not prune it.",
@@ -628,6 +634,50 @@
           "disabled": true
         }
       }
+    },
+    {
+      "id": "docwise-remote",
+      "name": "DocWise hosted MCP (bearer from DOCWISE_MCP_TOKEN)",
+      "scope": "global-default",
+      "transport": "http",
+      "activationMode": "shared-remote",
+      "url": "https://docwise.invalid/mcp",
+      "headers": {
+        "Authorization": "Bearer ${env:DOCWISE_MCP_TOKEN}"
+      },
+      "credentialPolicy": "bearer-env-var-only; the token is read from the DOCWISE_MCP_TOKEN user environment variable at connect time and is never written to any config, package or registry file. Without the variable the endpoint answers 401.",
+      "protocol": {
+        "revision": null,
+        "verifiedOn": "2026-12-02",
+        "verification": "Not probed with a token: the endpoint returns 401 without a bearer, so the revision cannot be established non-interactively. Deliberately left null rather than assumed."
+      },
+      "owner": {
+        "type": "capability",
+        "id": "docwise"
+      },
+      "hosts": [
+        "claude",
+        "codex",
+        "factory",
+        "copilot",
+        "cursor",
+        "opencode",
+        "grok",
+        "amp"
+      ],
+      "hostConfigOverrides": {
+        "cursor": {
+          "headerEnvStyle": "native"
+        },
+        "copilot": {
+          "tools": [
+            "search_docs",
+            "get_document",
+            "index_status"
+          ]
+        }
+      },
+      "notes": "Claude, Codex and Droid use the private plugin named by the overlay. Copilot CLI, Cursor, OpenCode, Grok Build and Amp use native hosted registrations with host-specific environment references. This endpoint provides read-only document access; availability requires DOCWISE_MCP_TOKEN in the host environment."
     }
   ],
   "nonintrusivePolicies": {
