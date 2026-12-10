@@ -17,7 +17,7 @@ Products that must not depend on a registry copy one language's files in:
    `vendor-execution-controls.mjs --check --dest <dir>` (or an equivalent
    hash check in the product's own test runner) so an edited copy fails.
 
-2. Wire the approval route as [spec §5](spec/approval-capsule.md#5-applying)
+2. Wire the approval route as [spec §5](../spec/approval-capsule.md#5-applying)
    says: tenant-scoped lookup, row lock, `decide`, then apply plus record plus
    audit row in one transaction, or the audit row alone.
 
