@@ -724,7 +724,17 @@ function Test-ValidateAgentHubSkillReadAgreesAcrossShells {
         }
     }
     if (-not $skillFile) {
-        return @{ Passed = $false; Detail = 'no packages/**/SKILL.md contains a non-ASCII byte, so this cross-shell comparison would prove nothing; the fixture assumption behind this test no longer holds' }
+        # No tracked SKILL.md carries a non-ASCII byte today, so write one in
+        # UTF-8 without a BOM. The comparison still runs the shipped read call
+        # against real non-ASCII content; it never passes on ASCII alone.
+        $fixtureDir = Join-Path $env:AGENTHUB_TEST_SCRATCH ('agenthub-encoding-skill-' + [guid]::NewGuid())
+        [void][IO.Directory]::CreateDirectory($fixtureDir)
+        $skillFile = Join-Path $fixtureDir 'SKILL.md'
+        $fixtureText = "---`nname: encoding-check`ndescription: R$([char]0x00E9)sum$([char]0x00E9) and na$([char]0x00EF)ve text.`n---`n`nCaf$([char]0x00E9) $([char]0x2192) d$([char]0x00E9)j$([char]0x00E0) vu.`n"
+        [IO.File]::WriteAllText($skillFile, $fixtureText, [Text.UTF8Encoding]::new($false))
+        if (@([IO.File]::ReadAllBytes($skillFile) | Where-Object { $_ -gt 127 }).Count -eq 0) {
+            return @{ Passed = $false; Detail = 'the SKILL.md fixture holds no non-ASCII byte, so this cross-shell comparison would prove nothing' }
+        }
     }
 
     $shells = [ordered]@{}

@@ -30,8 +30,8 @@ The skill name is one of four surfaces. Keep them derived from one identity rath
 | Surface | Rule | Example |
 | --- | --- | --- |
 | Capability id | short lowercase word or hyphen phrase | `browser` |
-| Package directory | equals the capability id | `packages/media-studio` |
-| Plugin name / display | `ah-<id>` / `AgentHub <Title>` (public); `AH-<Title>` (private overlay) | `ah-media-studio` / `AgentHub Media Studio` |
+| Package directory | equals the capability id | `packages/agent-audit` |
+| Plugin name / display | `ah-<id>` / `AgentHub <Title>` (public); `AH-<Title>` (private overlay) | `ah-agent-audit` / `AgentHub Agent Audit` |
 | Skill `name` | equals its directory; one or two words; verb or gerund first; does not repeat the plugin name | `lookup` |
 | MCP server id / display | `id` equals the capability id; display `AH-<Title>` | `brave-search` / `AH-Brave-Search` |
 

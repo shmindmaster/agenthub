@@ -5,24 +5,13 @@
     "name": "Sarosh Hussain"
   },
   "renames": {
-    "product": "ah-product",
-    "media-studio": "ah-media-studio"
+    "product": "ah-product"
   },
   "plugins": [
     {
       "name": "ah-product",
       "displayName": "AgentHub Product",
       "source": "./packages/product"
-    },
-    {
-      "name": "ah-media-studio",
-      "displayName": "AgentHub Media Studio",
-      "source": "./packages/media-studio"
-    },
-    {
-      "name": "ah-funding",
-      "displayName": "AgentHub Funding",
-      "source": "./packages/funding"
     },
     {
       "name": "ah-browser-workflows",

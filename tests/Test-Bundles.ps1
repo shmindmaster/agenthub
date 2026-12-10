@@ -101,9 +101,7 @@ Report 'the plan detector rejects a capability no plan names' `
     (@(Get-UnplannedCapability @('definitely-not-a-planned-capability') $planText).Count -eq 1) `
     'detector returned nothing for a fabricated id'
 Report 'registered capabilities named by bundles have packages on disk' (($badCaps | Where-Object { $_ -match 'packages/' }).Count -eq 0) (($badCaps | Where-Object { $_ -match 'packages/' }) -join '; ')
-Report 'technical-series-production bundle exists' ($ids -contains 'technical-series-production') 'missing bundle id technical-series-production'
-Report 'engaging-learning bundle exists' ($ids -contains 'engaging-learning') 'missing bundle id engaging-learning'
-Report 'local-media-production bundle exists' ($ids -contains 'local-media-production') 'missing bundle id local-media-production'
+Report 'slack-workspace bundle exists' ($ids -contains 'slack-workspace') 'missing bundle id slack-workspace'
 
 Write-Host ""
 Write-Host "RESULT: $($reported - $failures.Count) passed, $($failures.Count) failed"

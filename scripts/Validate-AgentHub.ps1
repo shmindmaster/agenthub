@@ -11,7 +11,6 @@ $errors = [Collections.Generic.List[string]]::new()
 . (Join-Path $root 'scripts\RegistryContentHash.ps1')
 . (Join-Path $root 'scripts\lib\CapabilityGraph.ps1')
 . (Join-Path $root 'scripts\lib\FleetRoles.ps1')
-. (Join-Path $root 'scripts\lib\MediaCollections.ps1')
 
 function Fail([string]$Message) { $script:errors.Add($Message) }
 function Read-Json([string]$Path) {
@@ -35,10 +34,6 @@ $marketplace = Read-Json (Join-Path $root '.agents\plugins\marketplace.json')
 $capabilities = Read-Json (Join-Path $root 'registry\capabilities.json')
 $mcps = Read-Json (Join-Path $root 'registry\mcps.json')
 $agents = Read-Json (Join-Path $root 'registry\agents.json')
-$deliveryPath = Join-Path $root 'registry\product-video-delivery.json'
-# Absence is not an opt-out. Validation requires this registry and its
-# baseline below (2026-10-21).
-$delivery = Read-Json $deliveryPath
 $pluginFormats = Read-Json (Join-Path $root 'registry\plugin-formats.json')
 
 $pluginRoot = Join-Path $root 'packages'
@@ -51,7 +46,6 @@ $schemaChecks = @(
   @{ Doc = $capabilities; Name = 'registry/capabilities.json'; Versions = @(1, 2) }
   @{ Doc = $mcps; Name = 'registry/mcps.json'; Versions = @(1, 2, 3, 4, 5, 6) }
   @{ Doc = $agents; Name = 'registry/agents.json'; Versions = @(1, 2) }
-  @{ Doc = $delivery; Name = 'registry/product-video-delivery.json'; Versions = @(3) }
   @{ Doc = $pluginFormats; Name = 'registry/plugin-formats.json'; Versions = @(1) }
 )
 foreach ($check in $schemaChecks) {
@@ -409,19 +403,8 @@ foreach ($mcpServer in @($mcps.mcpServers)) {
 if ($verifiedRevisionCount -eq 0) {
   Fail 'no MCP server has a verified protocol.revision; the registry records a protocol contract that was never established against any server'
 }
-# Delivery roots (2026-10-21): every registered product is unique. Career and interview destinations moved to the
-# private overlay on 2026-12-05, and one more personal row moved there on 2026-12-10. The public floor is the nine
-# product rows that remain. Library root, stage-folder and restriction rules (2026-12-07) live in
-# scripts/lib/MediaCollections.ps1.
-$deliveryBaseline = 9
-$deliveryProducts = @(@($delivery.products) | Where-Object { $null -ne $_ })
-if ($deliveryProducts.Count -lt $deliveryBaseline) { Fail "product video delivery registry must contain at least $deliveryBaseline products (lists $($deliveryProducts.Count)); career rows live in the private overlay and this public floor must not shrink silently" }
-$deliveryIds = @($deliveryProducts | ForEach-Object { [string]$_.productId })
-$dupIds = @($deliveryIds | Group-Object | Where-Object Count -gt 1 | ForEach-Object Name)
-if ($dupIds.Count) { Fail "product video delivery registry repeats productId: $($dupIds -join ', ')" }
-$overlayDeliveryPath = if ($overlayRoot) { Join-Path $overlayRoot 'privacy\product-video-delivery.json' } else { $null }
-$overlayDelivery = if ($overlayDeliveryPath -and (Test-Path -LiteralPath $overlayDeliveryPath)) { Read-Json $overlayDeliveryPath } else { $null }
-foreach ($collectionError in @(Test-MediaCollectionRegistry -Delivery $delivery -Overlay $overlayDelivery)) { Fail $collectionError }
+# Product video delivery rows and their media-collection rules moved to the private overlay
+# with media-studio on 2026-12-10.
 
 # Autonomy/permission model (registry/fleet-profile.json.autonomyProfiles): a host
 # marked 'interactive' must never be dispatched unattended, so this data must not

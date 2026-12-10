@@ -68,9 +68,17 @@ if ($functionAst) {
 }
 
 # Verify the exact references sent to hosts that expand the same token differently.
-$docwise = $registry.mcpServers | Where-Object id -eq 'docwise-remote'
-foreach ($hostId in 'copilot', 'cursor', 'opencode', 'grok', 'amp') {
-    Assert-True ($hostId -in $docwise.hosts -and $null -ne $policy.hosts.$hostId.PSObject.Properties['docwise-remote']) "DocWise is missing its native route on $hostId"
+# Hosted bearer-token MCP fixture. The registry row itself lives in the private overlay
+# (privacy/mcps.json); the sync engine still migrates its retired key, so the writers are
+# exercised against the same shape here.
+$docwise = [pscustomobject]@{
+    transport = 'http'
+    url = 'https://docwise.invalid/mcp'
+    headers = [pscustomobject]@{ Authorization = 'Bearer ${env:DOCWISE_MCP_TOKEN}' }
+    hostConfigOverrides = [pscustomobject]@{
+        cursor = [pscustomobject]@{ headerEnvStyle = 'native' }
+        copilot = [pscustomobject]@{ tools = @('search_docs', 'get_document', 'index_status') }
+    }
 }
 foreach ($name in 'Convert-McpEnvironmentReference', 'Convert-McpStringMapEnvironmentReferences', 'ConvertTo-HostEnvironmentReference', 'ConvertTo-CursorMcpEntry', 'ConvertTo-CopilotMcpEntry', 'ConvertTo-AmpMcpEntry', 'ConvertTo-OpenCodeEnvReferences', 'ConvertTo-OpenCodeMcpEntry') {
     $helperAst = $ast.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name }, $true)

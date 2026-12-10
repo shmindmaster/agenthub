@@ -1,5 +1,0 @@
-{
-  "entities": ["example-health", "example-labs", "personal"],
-  "cloneEntity": "example-health",
-  "cloneEntityNote": "cloneEntity is the entity whose films use the AssemblyAI clones; every other entity defaults to Deepgram. A private overlay can replace this file with privacy/narration-entities.json."
-}
