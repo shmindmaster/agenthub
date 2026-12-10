@@ -118,16 +118,16 @@ Doctor finds problems; it does not fix them. For that, AgentHub has a sync engin
 
 ## How it compares
 
-As of December 2026. These tools mostly do different jobs and work well together: generate or install with them, then run doctor to check the result. A dash means this README makes no claim; see each project's own documentation.
+As of December 2026. These tools mostly do different jobs and work well together: generate or install with them, then run `agenthub audit` to check the result. "Not claimed" means this README makes no claim; see each project's own documentation.
 
 | | Audits what is loaded | Shows cross-agent disagreement | Writes config | Checks for secrets |
 | --- | --- | --- | --- | --- |
-| AgentHub doctor | Yes | Yes | No (read-only) | Yes, recognised values are redacted |
-| ruler | — | — | Yes | — |
-| rulesync | — | — | Yes | — |
-| `npx skills` | — | — | Yes (installs skills) | — |
+| AgentHub audit | Yes | Yes | No (read-only) | Yes, recognised values are redacted |
+| ruler | Not claimed | Not claimed | Yes | Not claimed |
+| rulesync | Not claimed | Not claimed | Yes | Not claimed |
+| `npx skills` | Not claimed | Not claimed | Yes (installs skills) | Not claimed |
 | Skill bundles (Superpowers and similar) | No | No | Yes (add skills and workflows) | No |
-| Vendor managed settings | Single vendor | No | Enforces policy for that vendor | — |
+| Vendor managed settings | Single vendor | No | Enforces policy for that vendor | Not claimed |
 
 AgentHub's sync engine writes config too; the table row describes doctor, the part this README leads with.
 

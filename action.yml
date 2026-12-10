@@ -21,7 +21,7 @@ inputs:
   version:
     description: Version of @shmindmaster/agenthub that npx runs. Pin it so the audit does not change under you.
     required: false
-    default: '0.5.0'
+    default: '0.5.1'
   project:
     description: Directory to audit, relative to the workspace. Only project-level agent configs inside it are read; the runner's home directory is not.
     required: false
