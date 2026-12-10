@@ -1,5 +1,7 @@
 # AgentHub
 
+<a href="https://glama.ai/mcp/servers/shmindmaster/agenthub"><img width="380" height="200" src="https://glama.ai/mcp/servers/shmindmaster/agenthub/badge" alt="agenthub MCP server on Glama" /></a>
+
 **Your coding agents drift apart without telling you: the same MCP server defined two ways, a server one agent has and another lacks, a secret sitting in a config file. One read-only command shows all of it.**
 
 ![AgentHub audit demo](docs/assets/doctor-demo.gif)
