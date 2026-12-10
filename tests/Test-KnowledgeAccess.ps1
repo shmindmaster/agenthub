@@ -182,7 +182,7 @@ Report 'opportunity routes evidence to search-docs and repository source' (
     $engine -match 'search-docs' -and $engine -match 'repository source' -and $engine -notmatch 'RepoWise' -and $engine -match 'client-facing handling' -and
     $engine -notmatch 'knowledge_v\d'
 ) 'skill must route documents to search-docs, code to repository source, with client-facing handling'
-Report 'document search refuses legal, Duckie Qdrant, and a local model' (
+Report 'document search refuses legal, a private Qdrant, and a local model' (
     $skill -match '20_Legal_Matters' -and $skill -match ':6333' -and $skill -match 'local model' -and
     $engine -match 'You are the writer'
 ) 'skill dropped a hard exclusion or the writer rule'

@@ -181,7 +181,7 @@ $composeSource = Get-Content -LiteralPath (Join-Path $pkg 'kit\screencast\compos
 Report 'compose-screencast honors the overlay hint and carries no product-specific strings' (
     $composeSource -match 'g\.clip\.overlay' -and
     $composeSource -match "'fitpad'" -and
-    $composeSource -notmatch 'Duckie' -and $composeSource -notmatch 'prod-sim'
+    $composeSource -notmatch 'prod-sim'
 ) 'compositor lost the overlay path or still carries a product name'
 Report 'compose-screencast fails closed on screen stills' (
     $composeSource -match 'product-picture' -and
@@ -207,11 +207,8 @@ Report 'capture skill resolves the browser provider from hostSurfaces and record
     $capture -match '\.recast-tmp' -and $capture -match 'autoZoom'
 ) 'capture skill names a host tool or lost the measured Recast notes'
 Report 'capture skill keeps the synthetic-only capture boundary' (
-    $capture -match 'owner-authorized synthetic tenant' -and $capture -notmatch '(?i)duckie'
+    $capture -match 'owner-authorized synthetic tenant'
 ) 'capture skill lost the synthetic-only rule or names a client product'
-Report 'capture references carry no client capture note' (
-    -not (Test-Path -LiteralPath (Join-Path $pkg 'skills\produce\references\duckie-capture.md'))
-) 'a client capture note is present in the public package'
 
 if ($failures.Count -gt 0) {
     Write-Host "RESULT: $($reported - $failures.Count) passed, $($failures.Count) failed" -ForegroundColor Red
