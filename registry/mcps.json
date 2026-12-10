@@ -142,7 +142,7 @@
           "zread": "Preserve the existing Z.ai Coding Plan hosted repository documentation connection in Droid's native HTTP configuration. Sync does not provision credentials or register the server.",
           "browse": "Owner-configured OpenCode Browse local relay for signed-in Chrome/Edge. Preserve the direct registration; fleet sync must not prune it.",
           "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it.",
-          "exa-abacare": "ABACare AI LLC's Exa team key (EXA_API_KEY, Exa for Startups credits) on the same hosted server, installed disabled and switched on only for ABACare work. Listed so Sync-AgentHub -Prune keeps it; Test-PluginOnlyMcp skips it while disabled."
+          "exa-abacare": "A separate Exa account route (EXA_API_KEY) on the same hosted server, installed disabled and enabled only for the work it is scoped to. Listed so Sync-AgentHub -Prune keeps it; Test-PluginOnlyMcp skips it while disabled."
         },
         "zcode": {
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. Shared repository index for public repos.",
@@ -192,7 +192,7 @@
           "browse": "Owner-configured OpenCode Browse local relay for signed-in Chrome/Edge. Preserve the direct registration; fleet sync must not prune it.",
           "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it.",
           "desktop-commander": "Existing local device entry. Keep it disabled. Fleet sync must not prune it and must not enable it.",
-          "exa-abacare": "ABACare AI LLC's Exa team key (EXA_API_KEY, Exa for Startups credits) on the same hosted server, installed disabled and switched on only for ABACare work. Listed so Sync-AgentHub -Prune keeps it; Test-PluginOnlyMcp skips it while disabled."
+          "exa-abacare": "A separate Exa account route (EXA_API_KEY) on the same hosted server, installed disabled and enabled only for the work it is scoped to. Listed so Sync-AgentHub -Prune keeps it; Test-PluginOnlyMcp skips it while disabled."
         },
         "opencode": {
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. OpenCode stores it as a remote MCP server.",
@@ -214,7 +214,7 @@
           "context7": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
           "github": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
           "opencode-console": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
-          "exa-abacare": "ABACare AI LLC's Exa team key (EXA_API_KEY, Exa for Startups credits) on the same hosted server, installed disabled and switched on only for ABACare work. Listed so Sync-AgentHub -Prune keeps it; Test-PluginOnlyMcp skips it while disabled."
+          "exa-abacare": "A separate Exa account route (EXA_API_KEY) on the same hosted server, installed disabled and enabled only for the work it is scoped to. Listed so Sync-AgentHub -Prune keeps it; Test-PluginOnlyMcp skips it while disabled."
         },
         "amp": {
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. Shared repository index for public repos.",
@@ -246,7 +246,7 @@
           "parallel": "Use kilo mcp add to register the vendor hosted anonymous HTTP endpoint in kilo.jsonc.",
           "browse": "Owner-configured OpenCode Browse local relay for signed-in Chrome/Edge. Preserve the direct registration; fleet sync must not prune it.",
           "browser-skill": "Owner-configured BrowserSkill (bsk) MCP for Agent Window automation on the same profiles. Preserve the direct registration; fleet sync must not prune it.",
-          "exa-abacare": "ABACare AI LLC's Exa team key (EXA_API_KEY, Exa for Startups credits) on the same hosted server, installed disabled and switched on only for ABACare work. Listed so Sync-AgentHub -Prune keeps it; Test-PluginOnlyMcp skips it while disabled."
+          "exa-abacare": "A separate Exa account route (EXA_API_KEY) on the same hosted server, installed disabled and enabled only for the work it is scoped to. Listed so Sync-AgentHub -Prune keeps it; Test-PluginOnlyMcp skips it while disabled."
         },
         "mimo-code": {
           "browse": "Owner-configured OpenCode Browse local relay for signed-in Chrome/Edge. Preserve the direct registration; fleet sync must not prune it.",
