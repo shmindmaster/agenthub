@@ -2,9 +2,9 @@
 
 <a href="https://glama.ai/mcp/servers/shmindmaster/agenthub"><img width="380" height="200" src="https://glama.ai/mcp/servers/shmindmaster/agenthub/badge" alt="agenthub MCP server on Glama" /></a>
 
-**Your coding agents drift apart without telling you: the same MCP server defined two ways, a server one agent has and another lacks, a secret sitting in a config file. One read-only command shows all of it.**
+**Keep Claude Code, Codex, Cursor and 20+ coding agents on one standard: the same rules, skills and MCP servers, with secrets kept out of their configs.**
 
-![AgentHub audit demo](docs/assets/doctor-demo.gif)
+Every coding agent keeps its own instruction file, skills folder and MCP config, so they drift apart and a teammate on Cursor keeps following the rule you fixed in Claude Code last week. AgentHub reads what each agent actually loads and shows where they disagree and where a secret sits in plain text; its sync engine then writes one source of truth into each agent's own format, and never overwrites a file you wrote by hand.
 
 ```bash
 npx @shmindmaster/agenthub audit
@@ -12,8 +12,17 @@ npx @shmindmaster/agenthub audit
 
 `agenthub doctor` is an alias of `audit` and works the same way.
 
+The GIF shows the audit report: agents found, MCP servers, skills, and each HIGH finding with the file and the fix.
 
-Node 20+ on Windows, macOS and Linux. Read-only. No account. No network. Nothing is written.
+![AgentHub audit report across coding agents](docs/assets/doctor-demo.gif)
+
+Next: [Keep your agents in sync](docs/sync.md)
+
+Also in this repo: [ask-before-write](packages/security/ask-before-write), which holds an agent's writes for a person's approval, and [approval-capsule](packages/product/kits/execution-controls), which binds each approval to the exact action it covers.
+
+If this saves you time, a star helps other developers find it.
+
+The audit needs Node 20+ on Windows, macOS and Linux. It is read-only: no account, no network, and nothing is written.
 
 You use more than one coding agent. Each keeps its own MCP servers, skills and instruction files, and they quietly drift apart. `audit` reads all of them and tells you:
 
@@ -21,9 +30,9 @@ You use more than one coding agent. Each keeps its own MCP servers, skills and i
 - **What is unsafe:** secrets written into MCP config and plain-`http://` remote servers. Recognised secrets are redacted (by name or by format) before printing anything; it cannot recognise a secret that has neither, so read a report before you post it publicly.
 - **Where your agents disagree:** the same MCP server defined differently, a server one agent has and another lacks, and instruction files that diverge.
 
-## Sample output (example home directory)
+## What the report looks like
 
-This is real `audit` output against a constructed example home directory with planted test tokens, trimmed. The full text is in [`docs/assets/doctor-demo.txt`](docs/assets/doctor-demo.txt). Your own run will show your machine.
+This is real `audit` output from a fixture home directory, trimmed. The full text is in [`docs/assets/doctor-demo.txt`](docs/assets/doctor-demo.txt). Your own run will show your machine.
 
 ```text
 AgentHub audit: 6 agents · 25 MCP servers · 37 skills · 6 instruction files
@@ -40,7 +49,7 @@ Cursor + Cursor Agent CLI      5      34  2 files ~408 tok     3 warn
 
 HIGH  MCP server 'github' has a GitHub token written into env.GITHUB_PERSONAL_ACCESS_TOKEN. Anything that reads, backs up or syncs this file can copy it.
       agents: claude · ~/.claude.json
-      fix: In ~/.claude.json, replace the value at env.GITHUB_PERSONAL_ACCESS_TOKEN for 'github' with a reference to an environment variable (for example GITHUB_PERSONAL_ACCESS_TOKEN, set in your shell profile or OS keychain, using Claude Code's variable syntax, ${GITHUB_PERSONAL_ACCESS_TOKEN}), then rotate the exposed value at its provider.
+      fix: In ~/.claude.json, replace the value at env.GITHUB_PERSONAL_ACCESS_TOKEN for 'github' with a reference to an environment variable (such as GITHUB_PERSONAL_ACCESS_TOKEN, set in your shell profile or OS keychain, using Claude Code's variable syntax, ${GITHUB_PERSONAL_ACCESS_TOKEN}), then rotate the exposed value at its provider.
 HIGH  MCP server 'internal-docs' talks to a remote host over plain http://, so requests and any credentials travel unencrypted.
       agents: antigravity · ~/.gemini/config/mcp_config.json
       fix: In ~/.gemini/config/mcp_config.json, change the url of 'internal-docs' from http:// to https:// (the server must offer TLS; if it does not, run it on loopback or put it behind a TLS proxy).
@@ -144,3 +153,16 @@ Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_
 ## License
 
 [Apache-2.0](LICENSE)
+
+---
+
+**More tools for agents that act on real systems** (all Apache-2.0):
+[AgentHub](https://github.com/shmindmaster/agenthub) keeps your coding agents on one standard ·
+[faultplane](https://github.com/shmindmaster/faultplane) replays retries and timeouts in CI ·
+[Heatlot](https://github.com/shmindmaster/heatlot) checks supplier certs with cited verdicts ·
+[Torq](https://github.com/shmindmaster/torq) keeps SAP and Maximo in step with human approval ·
+[ask-before-write](https://github.com/shmindmaster/agenthub/tree/main/packages/security/ask-before-write) ·
+[approval-capsule](https://github.com/shmindmaster/agenthub/tree/main/packages/product/kits/execution-controls) ·
+[replyonce](https://github.com/shmindmaster/faultplane/tree/main/packages/replyonce) ·
+[subtext-scan](https://github.com/shmindmaster/faultplane/tree/main/packages/subtext-scan) ·
+[prompt-safeguards](https://github.com/shmindmaster/faultplane/tree/main/packages/safeguards)
