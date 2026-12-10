@@ -96,7 +96,9 @@
           "higgsfield": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
           "opencode_console": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
           "runway": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
-          "web_search": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it."
+          "web_search": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
+          "granola": "Owner-configured direct MCP entry (Granola meeting notes, https://mcp.granola.ai). Preserve; fleet sync must not prune it. No vendor plugin equivalent.",
+          "irukadark": "Owner-configured direct MCP entry (IrukaDark desktop assistant, https://mcp.irukadark.com). Preserve; fleet sync must not prune it. No vendor plugin equivalent."
         },
         "codex": {
           "deepwiki": "Public DeepWiki at https://mcp.deepwiki.com/mcp. No API key. Shared repository index for public repos. Private indexes stay on the authenticated devin server.",
@@ -111,7 +113,9 @@
           "cloudflare": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
           "1password": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
           "opencode_console": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
-          "web_search": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it."
+          "web_search": "Owner-configured direct MCP entry. Preserve; fleet sync must not prune it.",
+          "exa": "Owner-configured direct MCP entry (Exa hosted search, three tools; complements native Codex web search with semantic search). Preserve; fleet sync must not prune it.",
+          "cua_repl": "Codex native computer-use REPL served by the installed Codex app; recorded disabled. Preserve; fleet sync must not prune or enable it."
         },
         "cursor": {
           "docwise-remote": "Native hosted DocWise with an environment-backed bearer token.",
