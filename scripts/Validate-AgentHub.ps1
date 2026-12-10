@@ -410,9 +410,10 @@ if ($verifiedRevisionCount -eq 0) {
   Fail 'no MCP server has a verified protocol.revision; the registry records a protocol contract that was never established against any server'
 }
 # Delivery roots (2026-10-21): every registered product is unique. Career and interview destinations moved to the
-# private overlay on 2026-12-05. The public floor is the ten product and client rows that remain. Library root,
-# stage-folder and restriction rules (2026-12-07) live in scripts/lib/MediaCollections.ps1.
-$deliveryBaseline = 10
+# private overlay on 2026-12-05, and one more personal row moved there on 2026-12-10. The public floor is the nine
+# product rows that remain. Library root, stage-folder and restriction rules (2026-12-07) live in
+# scripts/lib/MediaCollections.ps1.
+$deliveryBaseline = 9
 $deliveryProducts = @(@($delivery.products) | Where-Object { $null -ne $_ })
 if ($deliveryProducts.Count -lt $deliveryBaseline) { Fail "product video delivery registry must contain at least $deliveryBaseline products (lists $($deliveryProducts.Count)); career rows live in the private overlay and this public floor must not shrink silently" }
 $deliveryIds = @($deliveryProducts | ForEach-Object { [string]$_.productId })

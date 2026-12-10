@@ -49,12 +49,6 @@
       "note": "Standalone public research dataset and Python scoring scripts; README and scoring entry points establish a research artifact, with no native product surface. Renamed from shmindmaster/agent-prompt-safeguards-2026 to shmindmaster/safeguards on 2026-11-05. Classified from repository evidence 2026-10-24."
     },
     {
-      "productId": "duckie",
-      "repository": "shmindmaster/duckie",
-      "bucket": "noNative",
-      "note": "Web and service support-agent monorepo, as declared by its README (Next.js web app, Python workers, Supabase). No React Native, Expo, or eas.json. Classified from repository evidence 2026-11-06."
-    },
-    {
       "productId": "fakeplane",
       "repository": "shmindmaster/fakeplane",
       "bucket": "noNative",

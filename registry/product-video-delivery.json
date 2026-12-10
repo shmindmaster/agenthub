@@ -137,18 +137,6 @@
       "deliveryEligible": true
     },
     {
-      "productId": "duckie",
-      "displayName": "Duckie",
-      "aliases": [
-        "Duckie App"
-      ],
-      "kind": "client-product",
-      "repositoryUrl": "https://github.com/musa-dev-team/duckie-app",
-      "docsUrl": null,
-      "libraryFolder": "Duckie",
-      "deliveryEligible": true
-    },
-    {
       "productId": "revolva",
       "displayName": "Revolva",
       "aliases": [],
