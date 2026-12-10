@@ -315,36 +315,35 @@ function Test-SectionNamesTheHostsOwnManagementCli {
     return @{ Passed = $true; Detail = $null }
 }
 
-# --- Behavior 4 (the load-bearing one): continuous execution is gated on the
-# host's autonomy profile, and the gate still resolves against the registry.
+# --- Behavior 4 (the load-bearing one): continuous execution is the default, and
+# a host that cannot run unattended is not told to continue on its own.
 #
-# Both source proposals said "continue directly to the next required task"
-# unconditionally. registry/fleet-profile.json marks a third of the fleet
-# `interactive`, meaning it must never be dispatched unattended -- so an
-# unconditional instruction rendered into those hosts' instruction files tells
-# them to do the one thing their profile forbids.
+# Owner direction 2026-12-10 reversed the framing this test used to pin. The old
+# bullet made continuous execution *conditional on permission*: "applies only
+# where the autonomy profile permits it ... ask instead". That turned the registry
+# into a permission gate and put an AgentHub confirmation on top of each host's
+# own approval system, which is the compatibility layer the owner removed.
 #
-# 'interactive' appears as a literal here on purpose, because it is the profile
-# whose semantics the policy sentence encodes; what is NOT hardcoded is which
-# hosts carry it. The two registry assertions below are what stop the policy and
-# the registry drifting apart: rename the profile in fleet-profile.json and the
-# knownDefaultProfiles check fires; move every host off it and the anti-vacuity
-# check fires, because a gate no host is subject to is a gate nothing tests. ---
-# Token presence alone is not a gate assertion. Review rewrote this bullet to say
-# continuous execution "is available on every host", that the autonomy profile
-# "records context only", and that on an `interactive` host you should "continue
-# as well" -- an exact inversion of the requirement, with every token this test
-# used to look for still in place, and the suite reported 6 passed, 0 failed. An
-# assertion that passes over an inverted gate is worse than no assertion, because
-# it certifies the inversion. The two phrases that carry the conditional are
-# pinned first, and the whole set is matched against the gate bullet alone. ---
+# What survives is the part that was never about permission. A host marked
+# `interactive` cannot be dispatched unattended at all — it has no unattended
+# contract. Telling it to continue on its own is a category error, not a
+# restriction, so the policy must still say so. The registry assertion below is
+# what stops the policy and the registry drifting apart: rename the profile in
+# fleet-profile.json and the knownDefaultProfiles check fires; move every host
+# off it and the anti-vacuity check fires, because a distinction no host has is
+# a distinction nothing tests. ---
+# Token presence alone is not an assertion. The two phrases that carry the new
+# requirement are pinned first — autonomy is the default, and a host that cannot
+# run unattended is excluded by capability — and the whole set is matched against
+# the gate bullet alone, so a section that says the right thing somewhere else
+# cannot satisfy it. ---
 $gatedProfileName = 'interactive'
 $autonomyGateAnchor = 'Continuous execution'
 $autonomyGatePhrases = [ordered]@{
-    'the permission is conditional, not a grant'             = 'applies only where'
-    'and it says what to do when the condition fails'        = 'ask instead'
-    'the gate resolves against the registry autonomy table'  = 'autonomyProfiles'
-    'and the file that carries it'                           = 'registry/fleet-profile.json'
+    'autonomy is the default, not a grant'                    = 'is the default'
+    'and a host that cannot run unattended is not told to continue' = 'cannot be dispatched unattended'
+    'the capability record resolves against the registry autonomy table' = 'autonomyProfiles'
+    'and the file that carries it'                            = 'registry/fleet-profile.json'
 }
 function Test-ContinuousExecutionIsGatedOnTheAutonomyProfile {
     $section = Get-RoutingSection
@@ -355,24 +354,24 @@ function Test-ContinuousExecutionIsGatedOnTheAutonomyProfile {
         return @{ Passed = $false; Detail = 'registry/fleet-profile.json declares no autonomyProfiles.knownDefaultProfiles, so any profile name the policy invented would validate.' }
     }
     if ($gatedProfileName -notin $knownDefaultProfiles) {
-        return @{ Passed = $false; Detail = "the policy gates on the '$gatedProfileName' profile, which registry/fleet-profile.json no longer lists in autonomyProfiles.knownDefaultProfiles ($($knownDefaultProfiles -join ', ')). The policy and the registry have drifted apart: the sentence rendered into the fleet's instruction files names a profile nothing assigns." }
+        return @{ Passed = $false; Detail = "the policy names the '$gatedProfileName' profile, which registry/fleet-profile.json no longer lists in autonomyProfiles.knownDefaultProfiles ($($knownDefaultProfiles -join ', ')). The policy and the registry have drifted apart: the sentence rendered into the fleet's instruction files names a profile nothing assigns." }
     }
     if ($interactiveHostIds.Count -eq 0) {
-        return @{ Passed = $false; Detail = "anti-vacuity: registry/fleet-profile.json marks zero hosts '$gatedProfileName', so the gate applies to no host and this behavior would be asserting nothing." }
+        return @{ Passed = $false; Detail = "anti-vacuity: registry/fleet-profile.json marks zero hosts '$gatedProfileName', so the capability distinction applies to no host and this behavior would be asserting nothing." }
     }
     $gateBullet = Get-SectionBullet -Anchor $autonomyGateAnchor
     if ($null -eq $gateBullet) {
-        return @{ Passed = $false; Detail = "the routing section has no single bullet gating '$autonomyGateAnchor'. $($interactiveHostIds.Count) of the fleet's hosts are marked '$gatedProfileName' and must never be dispatched unattended; without this bullet their instruction files carry an unconditional licence to continue." }
+        return @{ Passed = $false; Detail = "the routing section has no single bullet anchored on '$autonomyGateAnchor'. $($interactiveHostIds.Count) of the fleet's hosts are marked '$gatedProfileName' and cannot be dispatched unattended; without this bullet their instruction files carry an instruction to continue on their own." }
     }
     $missing = @(Find-MissingPhrases -Text $gateBullet -Phrases $autonomyGatePhrases)
     if ($missing.Count -gt 0) {
-        return @{ Passed = $false; Detail = "the autonomy-gate bullet does not gate continuous execution: $($missing -join '; '). Bullet as written: '$gateBullet'" }
+        return @{ Passed = $false; Detail = "the autonomy bullet does not state the requirement: $($missing -join '; '). Bullet as written: '$gateBullet'" }
     }
     # Backticked, not bare: 'interactive' also occurs in ordinary prose in this
-    # section, so a bare substring search would stay green with the whole gate
+    # section, so a bare substring search would stay green with the whole
     # sentence deleted.
     if ($gateBullet.IndexOf(('`' + $gatedProfileName + '`'), [StringComparison]::Ordinal) -lt 0) {
-        return @{ Passed = $false; Detail = "the autonomy-gate bullet never names the ``$gatedProfileName`` profile as an identifier, so it does not say which of the $($interactiveHostIds.Count) gated hosts must ask." }
+        return @{ Passed = $false; Detail = "the autonomy bullet never names the ``$gatedProfileName`` profile as an identifier, so it does not say which of the $($interactiveHostIds.Count) hosts cannot run unattended." }
     }
     return @{ Passed = $true; Detail = $null }
 }
