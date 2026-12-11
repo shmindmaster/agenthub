@@ -434,8 +434,10 @@ function Get-MappingRoute($Cap, [string]$OwnerHost, [string]$DeploymentStatus) {
     # A deployed catalog travels on the loose-skill hosts' runtime rows; hosts with a native
     # plugin install still get the plugin so it appears in their plugin picker.
     if ($Cap.deployedCatalog -and $DeploymentStatus -eq 'managed-loose-skills') { return 'runtime' }
-    if ($OwnerHost -eq 'grok' -and $Cap.id -in 'product', 'media-studio', 'sarosh', 'coding-agent-dispatch') { return 'native-local-plugin' }
-    if ($OwnerHost -eq 'copilot' -and $Cap.id -eq 'media-studio') { return 'native-local-plugin' }
+    # A host mapping may declare pluginRoute to install the plugin by a different route than
+    # its loose-skill deploymentStatus (the private overlay uses it for grok and copilot).
+    $owned = @($Cap.hostMappings | Where-Object { [string]$_.hostId -eq $OwnerHost }) | Select-Object -First 1
+    if ($owned -and $owned.pluginRoute) { return [string]$owned.pluginRoute }
     return $DeploymentStatus
 }
 

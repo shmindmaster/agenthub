@@ -48,9 +48,12 @@ function Get-AgentHubOverlayRootForWarp([string]$RepoRoot) {
 
 $packages = @()
 # OpenCode and Kilo request research explicitly through the plugin planner.
-# Private packages: prefer checkout overlays/personal, else sibling agenthub-private clone.
+# Private packages named by the overlay's warpSkillPackages: prefer checkout overlays/personal, else sibling agenthub-private clone.
 $overlayRoot = Get-AgentHubOverlayRootForWarp $Root
-foreach ($privatePkg in @(if ($overlayRoot -and (Test-Path -LiteralPath (Join-Path $overlayRoot 'packages'))) { Get-ChildItem -LiteralPath (Join-Path $overlayRoot 'packages') -Directory | ForEach-Object Name })) {
+$overlayListRoot = if ($overlayRoot) { $overlayRoot } else { Join-Path (Split-Path -Parent ([IO.Path]::GetFullPath($Root).TrimEnd('\', '/'))) 'agenthub-private' }
+$overlayManifest = Join-Path $overlayListRoot 'overlay.json'
+$warpPrivatePackages = if (Test-Path -LiteralPath $overlayManifest) { @((Get-Content -LiteralPath $overlayManifest -Raw | ConvertFrom-Json).warpSkillPackages) } else { @() }
+foreach ($privatePkg in $warpPrivatePackages) {
     $candidates = @()
     if ($overlayRoot) { $candidates += (Join-Path $overlayRoot "packages\$privatePkg") }
     $candidates += (Join-Path (Split-Path -Parent ([IO.Path]::GetFullPath($Root).TrimEnd('\', '/'))) "agenthub-private\packages\$privatePkg")
