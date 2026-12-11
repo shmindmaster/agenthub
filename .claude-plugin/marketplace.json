@@ -22,6 +22,12 @@
       "name": "ah-agent-audit",
       "displayName": "AgentHub Agent Audit",
       "source": "./packages/agent-audit"
+    },
+    {
+      "name": "ask-before-write",
+      "displayName": "ask-before-write",
+      "source": "./packages/security/ask-before-write/plugin",
+      "description": "Reads pass, writes ask a person and show the arguments, denied tools never run."
     }
   ]
 }

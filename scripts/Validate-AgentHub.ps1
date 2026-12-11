@@ -174,8 +174,24 @@ foreach ($packageName in $packageNames) {
 }
 
 $claudeMarketplace = Read-Json (Join-Path $root '.claude-plugin\marketplace.json')
-if ((@($claudeMarketplace.plugins.name | Sort-Object) -join '|') -ne ($catalogNames -join '|')) {
-  Fail 'Claude-compatible marketplace does not match the canonical plugin catalog'
+# The Claude marketplace is the canonical catalog plus, optionally, Claude-only plugins.
+# ask-before-write is a Claude Code hook kept under packages/security, so it is listed
+# only here; every canonical plugin must still be present, and a Claude-only entry must
+# point at a directory that holds its own .claude-plugin/plugin.json.
+$claudeOnlyAllowed = @('ask-before-write')
+$claudeNames = @($claudeMarketplace.plugins.name | Sort-Object)
+$claudeMissing = @($catalogNames | Where-Object { $_ -notin $claudeNames })
+$claudeExtra = @($claudeNames | Where-Object { $_ -notin $catalogNames })
+if ($claudeMissing.Count -gt 0) {
+  Fail ('Claude-compatible marketplace is missing canonical plugins: ' + ($claudeMissing -join ', '))
+}
+foreach ($extraName in $claudeExtra) {
+  if ($extraName -notin $claudeOnlyAllowed) { Fail "Claude-compatible marketplace lists '$extraName', which is not in the canonical plugin catalog and not an allowed Claude-only plugin" ; continue }
+  $extraEntry = @($claudeMarketplace.plugins | Where-Object name -eq $extraName)[0]
+  $extraManifest = Join-Path $root ([string]$extraEntry.source + '\.claude-plugin\plugin.json')
+  if (-not (Test-Path -LiteralPath $extraManifest -PathType Leaf)) { Fail "Claude-only plugin '$extraName' has no .claude-plugin/plugin.json at $($extraEntry.source)"; continue }
+  $extraManifestJson = Read-Json $extraManifest
+  if ($extraManifestJson -and $extraManifestJson.name -ne $extraName) { Fail "manifest name mismatch in $extraManifest" }
 }
 
 # Cursor installs ah-* only from its own marketplace (no Claude import). Cursor indexes .cursor-plugin/marketplace.json from GitHub
