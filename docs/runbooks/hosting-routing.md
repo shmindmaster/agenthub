@@ -19,7 +19,7 @@ deployed revision and public behavior before recording a move.
 | Intermittent nonproduction container API | Pilot Cloud Run with zero minimum instances and an app-specific Neon Postgres project. |
 | Production or sensitive application | Preserve the existing deployment boundary, release process and recovery targets. Use dedicated compute or a managed isolation boundary where stronger isolation is required. |
 | Local or offline product | Preserve the local workflow and host only the capabilities that need server access. |
-| Coding sandbox, build or test | Prefer E2B for supported work and use Daytona when a required capability is unavailable on E2B. Keep persistent hosting in its approved lane. |
+| Coding sandbox, build or test | Prefer E2B for supported work and use AWS when a required capability is unavailable on E2B. Keep persistent hosting in its approved lane. |
 
 Build application images off the shared host. Keep included GitHub Actions
 capacity where economical and consider CodeBuild (`ci/codebuild`) for

@@ -38,11 +38,11 @@ Briefly stealing focus and restoring it afterward is still a failure. An idle pe
   - **Qualified writes only:** `set_value`, `invoke`, `toggle`, `select`, `expand_collapse`, and `scroll` via ref require an explicit overlay allowlist (`AGENTHUB_CUA_ALLOWLIST`, `schemaVersion: 1`) matching exact `exe` + `version` + window `class` + `action`, plus guard-issued `pid + hwnd + snapshot_id` identity verification, single-controller window lease, human-takeover fencing, per-call timeout + process-tree kill on `cancel`, startup overlay detection, and before/after focus/cursor/clipboard telemetry.
   - **Hard-blocked before execution (`BLOCKED` / `FOREGROUND_REQUIRED`, `side_effects: "none"`):** `focus-window`, `focus`, `bring_to_front`, `launch`, `close-app`, `minimize`/`maximize`/`restore`/`move-window`/`resize-window`, `open-system-surface`, all `clipboard-*`, all global `key`/`hotkey`/`mouse`/`drag`/`type`, `--headed`, coordinate clicks, and any unknown tool.
 - **Not default locally:** raw `agent-desktop`, `Windows-MCP`, `Terminator`, `open-computer-use`, and native host foreground computer-use daemons.
-- **Explicit foreground-worker escalation:** when a task genuinely requires foreground/physical GUI input (drag, stubborn dialogs, unallowlisted apps, or full mouse/keyboard takeover), escalate explicitly to a dedicated viewable remote session — an authorized remote Windows worker (Daytona or AWS, comparing complete cost) for Windows apps, or `e2b-dev/desktop` for Linux GUI — **never** by auto-retrying foreground/headed input on the owner's workstation.
+- **Explicit foreground-worker escalation:** when a task genuinely requires foreground/physical GUI input (drag, stubborn dialogs, unallowlisted apps, or full mouse/keyboard takeover), escalate explicitly to a dedicated viewable remote session — an authorized remote Windows worker on AWS for Windows apps, or `e2b-dev/desktop` for Linux GUI — **never** by auto-retrying foreground/headed input on the owner's workstation.
 
 ## Compute (lean operator host)
 
-Canonical skill refs: the private dispatch plugin's `compute.md` and the private mobile lab's `mac.md` / `mac-daytona.md`.
+Canonical skill refs: the private dispatch plugin's `compute.md` and the private mobile lab's `mac.md`.
 
 1. Prefer an authorized Linux sandbox for work it can do (builds, tests, isolated browser/desktop, analysis).
 2. Else compare authorized overflow providers on complete job cost.

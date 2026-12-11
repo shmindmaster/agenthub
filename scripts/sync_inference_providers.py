@@ -1,7 +1,7 @@
-"""Additive-only AgentHub Daytona inference provider rollout and drift detector.
+"""Additive-only AgentHub private inference provider rollout and drift detector.
 
 Reads registry/inference-providers.json and translates the canonical
-agenthub-daytona provider + model aliases into each supported coding agent's
+shtrial provider + model aliases into each supported coding agent's
 native format without changing existing defaults, subscriptions, or agent
 assignments. Never prints secret values.
 
@@ -31,8 +31,8 @@ sys.path.append(str(Path(__file__).resolve().parent / "lib"))
 from agenthub_overlay import overlay_file  # noqa: E402
 
 OVERLAY_KEYS = ("provider", "models", "legacyProviderIds")
-MANAGED_BEGIN = "# BEGIN agenthub-daytona managed block"
-MANAGED_END = "# END agenthub-daytona managed block"
+MANAGED_BEGIN = "# BEGIN shtrial managed block"
+MANAGED_END = "# END shtrial managed block"
 
 FUNDING_CLASSES = (
     "interactive subscription",
@@ -268,7 +268,7 @@ def is_placeholder_spec(spec: dict[str, Any]) -> bool:
 
 def legacy_provider_ids(spec: dict[str, Any]) -> set[str]:
     """Provider ids earlier rollouts wrote, which a sync removes."""
-    return {"daytona-fast", "daytona-flagship", "daytona-specialist", *spec.get("legacyProviderIds", [])}
+    return set(spec.get("legacyProviderIds", []))
 
 
 def utc_iso() -> str:
@@ -279,7 +279,7 @@ def resolve_inference_key(user_home: Path) -> str:
     env_key = os.environ.get("AGENTHUB_INFERENCE_KEY", "").strip()
     if env_key:
         return env_key
-    secret_file = user_home / ".config" / "opencode" / "daytona" / "secrets" / "inference.key"
+    secret_file = user_home / ".config" / "opencode" / "shtrial" / "secrets" / "inference.key"
     if secret_file.is_file():
         val = secret_file.read_text(encoding="utf-8").strip()
         if val:
@@ -361,7 +361,7 @@ def model_by_id(spec: dict[str, Any]) -> dict[str, dict[str, Any]]:
 def build_opencode_provider(spec: dict[str, Any], user_home: Path | None = None) -> dict[str, Any]:
     prov = spec["provider"]
     secret_file = (
-        user_home / ".config" / "opencode" / "daytona" / "secrets" / "inference.key"
+        user_home / ".config" / "opencode" / "shtrial" / "secrets" / "inference.key"
         if user_home is not None
         else None
     )
@@ -462,7 +462,7 @@ def build_codex_profile_files(spec: dict[str, Any]) -> dict[str, str]:
     prov = spec["provider"]
     out: dict[str, str] = {}
     for m in spec["models"]:
-        short = m["id"].replace("agent-", "daytona-")
+        short = m["id"].replace("agent-", "shtrial-")
         out[f"{short}.config.toml"] = (
             f'model_provider = "{prov["id"]}"\n'
             f'model = "{m["id"]}"\n'
@@ -515,7 +515,7 @@ def build_factory_entries(spec: dict[str, Any], repo: Path) -> list[dict[str, An
     prov = spec["provider"]
     out = []
     for m in spec["models"]:
-        short = m["id"].replace("agent-", "daytona-")
+        short = m["id"].replace("agent-", "shtrial-")
         entry = {
             "model": short,
             "displayName": m["displayName"],
@@ -586,7 +586,7 @@ def build_grok_block(spec: dict[str, Any]) -> str:
                     f"[model.{key}]",
                     f'model = "{m["id"]}"',
                     f'name = "{m["displayName"]}"',
-                    f'description = "Permanent AgentHub Daytona gateway ({prov["baseUrl"]})"',
+                    f'description = "AgentHub private gateway ({prov["baseUrl"]})"',
                     f'base_url = "{prov["baseUrl"]}"',
                     f'env_key = "{prov["credentialEnv"]}"',
                     'api_backend = "chat_completions"',
@@ -604,7 +604,7 @@ def build_grok_block(spec: dict[str, Any]) -> str:
     return "\n\n".join(sections)
 
 
-LEGACY_VSCODE_GROUP_NAMES = {"Daytona H200"}
+LEGACY_VSCODE_GROUP_NAMES: set[str] = set()
 
 
 def strip_legacy_toml_sections(text: str, section_headers: set[str]) -> tuple[str, list[str]]:
@@ -1113,7 +1113,7 @@ def run_sync(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Additive AgentHub Daytona inference provider sync")
+    parser = argparse.ArgumentParser(description="Additive AgentHub private inference provider sync")
     parser.add_argument("--repo-root", default=str(Path(__file__).resolve().parent.parent))
     parser.add_argument("--user-profile", default=str(Path.home()))
     parser.add_argument("--roaming-config", default="")

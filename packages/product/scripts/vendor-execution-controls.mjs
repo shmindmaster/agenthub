@@ -2,7 +2,7 @@
 // Copy the execution-controls kit into a product repository, or check that a
 // vendored copy is byte-identical to this kit.
 //
-// Products deploy on their own (Railway, DigitalOcean, Vercel), so they cannot
+// Products deploy on their own (Railway, Vercel), so they cannot
 // import from AgentHub at runtime. They vendor one language's files plus a
 // manifest of hashes; `--check` in the product's tests fails when anyone edits
 // the vendored copy instead of the kit.

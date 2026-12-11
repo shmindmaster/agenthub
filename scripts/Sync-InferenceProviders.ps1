@@ -1,7 +1,7 @@
 #Requires -Version 7
 <#
 .SYNOPSIS
-  Audit or apply additive AgentHub Daytona inference provider entries across supported coding agents.
+  Audit or apply additive AgentHub private inference provider entries across supported coding agents.
 #>
 [CmdletBinding()]
 param(

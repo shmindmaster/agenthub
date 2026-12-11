@@ -20,7 +20,6 @@ import {
   validateCapabilitySnapshot,
 } from '../scripts/remote-lifecycle.mjs';
 import { parseArgs as parseE2bArgs } from '../scripts/e2b-run.mjs';
-import { parseArgs as parseDaytonaArgs } from '../scripts/daytona-run.mjs';
 
 const NOW = '2026-12-09T06:00:00Z';
 const FRESH_SNAP = { refreshedAt: '2026-12-09T05:50:00Z', maxAgeSeconds: 3600 };
@@ -94,8 +93,8 @@ test('CORE-202 / REM-11: native-first routing and complete-cost comparison (gros
     },
   };
   const remoteB = {
-    id: 'daytona-mac',
-    provider: 'daytona',
+    id: 'aws-mac',
+    provider: 'aws',
     os: 'macos',
     capabilitySnapshot: FRESH_SNAP,
     cost: {
@@ -128,7 +127,7 @@ test('CORE-202 / REM-11: native-first routing and complete-cost comparison (gros
     nowIso: NOW,
   });
   assert.equal(macDecision.kind, 'remote');
-  assert.equal(macDecision.selected.id, 'daytona-mac');
+  assert.equal(macDecision.selected.id, 'aws-mac');
   assert.equal(macDecision.cost.grossTotalUsd, 14.0);
   assert.equal(macDecision.cost.netCashUsd, 14.0);
 
@@ -302,15 +301,11 @@ test('CORE-346 / FIN-19: bounded GPU acquisition preserves slot holds, reconcile
   assert.deepEqual(shutdown.retainedLiabilities.snapshots, ['snap-9']);
 });
 
-test('e2b-run and daytona-run CLI parsers accept run-record, checkpoint, and preserve-on-export-failure flags', () => {
+test('e2b-run CLI parser accepts run-record, checkpoint, and preserve-on-export-failure flags', () => {
   const e2b = parseE2bArgs(['--owner', 'proj', '--run-record', 'rec.json', '--checkpoint', 'chk.json', '--preserve-on-export-failure', '--task-id', 'CORE-267', '--', 'echo', 'ok']);
   assert.equal(e2b.runRecord, 'rec.json');
   assert.equal(e2b.checkpoint, 'chk.json');
   assert.equal(e2b.preserveOnExportFailure, true);
   assert.equal(e2b.taskId, 'CORE-267');
 
-  const daytona = parseDaytonaArgs(['--owner', 'proj', '--run-record', 'rec.json', '--checkpoint', 'chk.json', '--preserve-on-export-failure', '--', 'echo', 'ok']);
-  assert.equal(daytona.runRecord, 'rec.json');
-  assert.equal(daytona.checkpoint, 'chk.json');
-  assert.equal(daytona.preserveOnExportFailure, true);
 });

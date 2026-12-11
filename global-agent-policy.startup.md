@@ -22,7 +22,7 @@ Resolve policy references from that file's repository, not the agent home. Do no
 
 ## Load before the relevant action
 
-- Compute, services, schedules, worktrees, cleanup: "Engineering behavior", "Cost-aware provider routing", "Provider availability"; compute.md/mac.md/mac-daytona.md and current private guidance. Follow worktree-root, lifecycle, artifact verification and cleanup rules; preserve the only copy of data.
+- Compute, services, schedules, worktrees, cleanup: "Engineering behavior", "Cost-aware provider routing", "Provider availability"; compute.md/mac.md and current private guidance. Follow worktree-root, lifecycle, artifact verification and cleanup rules; preserve the only copy of data.
 - Capability/host changes: "Execution model", "Capability ownership", "Capability routing", "Provider availability".
 - Mobile: "Mobile scope"; resolve registry/mobile-scope.json and mobile-platform-standard first. Excluded products and placeholders remain frozen.
 - Media/audio/video/demo/capture: "Media production repository boundary", "Video and content quality", "Cost-aware provider routing"; media-studio. Product repositories remain read-only.

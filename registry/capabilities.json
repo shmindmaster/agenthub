@@ -256,7 +256,7 @@
       "name": "gpu-cluster-inference",
       "retiredOn": "2026-10-29",
       "supersededBy": "media-studio",
-      "reason": "The DigitalOcean H100 cluster is deleted. Compute is chosen by capacity (local GPU, Daytona, Azure, on-demand droplets, AWS) per the policy; remote APIs serve LLM, speech and images.",
+      "reason": "Compute is chosen by capacity (E2B, AWS, Azure) per the policy; remote APIs serve LLM, speech and images.",
       "whyFleetScoped": "Same eight-host spread as local-ai-stack."
     },
     {
