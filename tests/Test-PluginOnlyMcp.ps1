@@ -23,6 +23,7 @@ param()
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 . (Join-Path $repoRoot 'scripts/lib/McpConfigShape.ps1')
+. (Join-Path $repoRoot 'scripts/lib/RegistryOverlay.ps1')
 $failures = New-Object System.Collections.Generic.List[string]
 $passed = 0
 
@@ -30,7 +31,7 @@ function Assert-True([bool]$Condition, [string]$Message) {
     if ($Condition) { $script:passed++ } else { $script:failures.Add($Message) }
 }
 
-$registry = Get-Content -LiteralPath (Join-Path $repoRoot 'registry/mcps.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$registry = Read-AgentHubRegistryDocument -RepositoryRoot $repoRoot -Name 'mcps.json'
 $agents = Get-Content -LiteralPath (Join-Path $repoRoot 'registry/agents.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 $agentIds = @($agents.activeAgents.id) + @($agents.inactiveAgents.id)
 $policy = $registry.activationPolicy.pluginOnly
@@ -45,6 +46,52 @@ foreach ($hostEntry in $policy.hosts.PSObject.Properties) {
 }
 foreach ($named in 'claude', 'codex', 'cursor', 'grok', 'factory', 'antigravity', 'copilot', 'vscode-insiders', 'cline', 'opencode', 'amp', 'devin', 'kilo', 'mimo-code') {
     Assert-True ($null -ne $policy.hosts.PSObject.Properties[$named]) "coding host '$named' is not plugin-only"
+}
+
+$overlayScratch = Join-Path ([IO.Path]::GetTempPath()) ('mcp-overlay-policy-' + [guid]::NewGuid().ToString('N'))
+$previousOverlay = $env:AGENTHUB_OVERLAY
+try {
+    New-Item -ItemType Directory -Path (Join-Path $overlayScratch 'privacy') -Force | Out-Null
+    @'
+{
+  "mcpServers": [],
+  "activationPolicy": {
+    "pluginOnly": {
+      "hosts": {
+        "claude": {
+          "parallel": "overlay reason wins",
+          "owner-direct": "owner-configured direct entry"
+        },
+        "zcode": {
+          "owner-direct": "owner-configured direct entry"
+        }
+      }
+    }
+  }
+}
+'@ | Set-Content -LiteralPath (Join-Path $overlayScratch 'privacy\mcps.json') -Encoding UTF8 -NoNewline
+    $publicDocument = [pscustomobject]@{
+        schemaVersion = 6
+        mcpServers = @()
+        activationPolicy = [pscustomobject]@{
+            preferenceOrder = @('shared-remote', 'on-demand-local')
+            pluginOnly = [pscustomobject]@{
+                hosts = [pscustomobject]@{
+                    claude = [pscustomobject]@{ parallel = 'public reason' }
+                }
+            }
+        }
+    }
+    $env:AGENTHUB_OVERLAY = $overlayScratch
+    $merged = Merge-AgentHubRegistryOverlay -Document $publicDocument -Name 'mcps.json' -RepositoryRoot $repoRoot
+    Assert-True ($merged.activationPolicy.pluginOnly.hosts.claude.parallel -eq 'overlay reason wins') 'overlay pluginOnly reason did not replace the public reason for the same host and key'
+    Assert-True ($merged.activationPolicy.pluginOnly.hosts.claude.'owner-direct' -eq 'owner-configured direct entry') 'overlay pluginOnly entry did not merge into an existing host'
+    Assert-True ($merged.activationPolicy.pluginOnly.hosts.zcode.'owner-direct' -eq 'owner-configured direct entry') 'overlay pluginOnly entry did not add a missing host'
+    Assert-True (($merged.activationPolicy.preferenceOrder -join ',') -eq 'shared-remote,on-demand-local') 'pluginOnly overlay merge dropped activationPolicy.preferenceOrder'
+} finally {
+    if ($null -eq $previousOverlay) { Remove-Item Env:AGENTHUB_OVERLAY -ErrorAction SilentlyContinue }
+    else { $env:AGENTHUB_OVERLAY = $previousOverlay }
+    if (Test-Path -LiteralPath $overlayScratch) { Remove-Item -LiteralPath $overlayScratch -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
 # --- sync: run the real function on a fixture ---------------------------------

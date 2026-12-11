@@ -9,7 +9,8 @@ them over the public document:
 
   repo-standard.json     the overlay may replace fleetRoot, excluded and repos
   mobile-scope.json      overlay products are appended to products
-  mcps.json              overlay mcpServers rows are merged by id
+  mcps.json              overlay mcpServers rows are merged by id; activationPolicy.pluginOnly
+                         host entries are merged by host and key
   native-connectors.json overlay managedMarketplaces rows are merged by hostId + name;
                          hostExposures lists are unioned into each host's exposures and
                          onDemandLocalMcpIds into lifecyclePolicy.onDemandLocalMcpIds
@@ -81,6 +82,30 @@ function Merge-AgentHubRegistryOverlay {
     }
     if ($Name -eq 'native-connectors.json') {
         Merge-AgentHubConnectorExposures -Document $Document -Extra $extra
+    }
+    if ($Name -eq 'mcps.json' -and $extra.PSObject.Properties['activationPolicy']) {
+        $overlayPolicy = $extra.activationPolicy
+        if ($overlayPolicy.PSObject.Properties['pluginOnly'] -and $overlayPolicy.pluginOnly.PSObject.Properties['hosts']) {
+            if (-not $Document.PSObject.Properties['activationPolicy']) {
+                Set-AgentHubRegistryProperty -Target $Document -Name 'activationPolicy' -Value ([pscustomobject]@{})
+            }
+            if (-not $Document.activationPolicy.PSObject.Properties['pluginOnly']) {
+                Set-AgentHubRegistryProperty -Target $Document.activationPolicy -Name 'pluginOnly' -Value ([pscustomobject]@{})
+            }
+            if (-not $Document.activationPolicy.pluginOnly.PSObject.Properties['hosts']) {
+                Set-AgentHubRegistryProperty -Target $Document.activationPolicy.pluginOnly -Name 'hosts' -Value ([pscustomobject]@{})
+            }
+            $targetHosts = $Document.activationPolicy.pluginOnly.hosts
+            foreach ($overlayHost in $overlayPolicy.pluginOnly.hosts.PSObject.Properties) {
+                if (-not $targetHosts.PSObject.Properties[$overlayHost.Name]) {
+                    Set-AgentHubRegistryProperty -Target $targetHosts -Name $overlayHost.Name -Value ([pscustomobject]@{})
+                }
+                $targetHost = $targetHosts.PSObject.Properties[$overlayHost.Name].Value
+                foreach ($entry in $overlayHost.Value.PSObject.Properties) {
+                    Set-AgentHubRegistryProperty -Target $targetHost -Name $entry.Name -Value $entry.Value
+                }
+            }
+        }
     }
     $listRule = if ($rule['Append']) { $rule['Append'] } else { $rule['Merge'] }
     if ($listRule) {
