@@ -171,8 +171,8 @@
     {
       "name": "privacy-fictionalizer",
       "retiredOn": "2026-10-21",
-      "supersededBy": "sarosh-writing",
-      "reason": "Moved to the private sarosh-writing overlay as a reference (P4): fictionalization is used outside film.",
+      "supersededBy": "private-overlay",
+      "reason": "Moved to the private overlay as a reference (P4): fictionalization is used outside film.",
       "whyFleetScoped": "Deployed as a loose skill on every managed-loose-skills host and inside the Claude/Codex native plugins; a capability-scoped retirement on the folded package would miss the shared ~/.agents/skills copies."
     },
     {
@@ -368,40 +368,40 @@
       "name": "sarosh-communication",
       "visibility": "private",
       "retiredOn": "2026-11-03",
-      "supersededBy": "sarosh:write",
-      "reason": "The private sarosh plugin 1.1.0 ships write in place of this skill.",
+      "supersededBy": "private-overlay:write",
+      "reason": "The private overlay ships write in place of this skill.",
       "whyFleetScoped": "AgentHub-unique name; safe to sweep everywhere."
     },
     {
-      "name": "sarosh-writing",
+      "name": "private-overlay",
       "visibility": "private",
       "retiredOn": "2026-11-03",
-      "supersededBy": "sarosh:write",
-      "reason": "The private sarosh plugin ships write, which covers long-form authored work.",
+      "supersededBy": "private-overlay:write",
+      "reason": "The private overlay ships write, which covers long-form authored work.",
       "whyFleetScoped": "AgentHub-unique name; safe to sweep everywhere."
     },
     {
       "name": "sarosh-audio-voice",
       "visibility": "private",
       "retiredOn": "2026-11-03",
-      "supersededBy": "sarosh:write",
-      "reason": "The private sarosh plugin ships write, which covers the route into owner speech.",
+      "supersededBy": "private-overlay:write",
+      "reason": "The private overlay ships write, which covers the route into owner speech.",
       "whyFleetScoped": "AgentHub-unique name; safe to sweep everywhere."
     },
     {
       "name": "opportunity-engine",
       "visibility": "private",
       "retiredOn": "2026-11-03",
-      "supersededBy": "sarosh:opportunity",
-      "reason": "The private sarosh plugin 1.1.0 ships opportunity in place of this skill.",
+      "supersededBy": "private-overlay:opportunity",
+      "reason": "The private overlay ships opportunity in place of this skill.",
       "whyFleetScoped": "AgentHub-unique name; safe to sweep everywhere."
     },
     {
       "name": "search-documents",
       "visibility": "private",
       "retiredOn": "2026-11-03",
-      "supersededBy": "sarosh:search-docs",
-      "reason": "The private sarosh plugin 1.1.0 ships search-docs in place of this skill.",
+      "supersededBy": "private-overlay:search-docs",
+      "reason": "The private overlay ships search-docs in place of this skill.",
       "whyFleetScoped": "AgentHub-unique name; safe to sweep everywhere."
     },
     {

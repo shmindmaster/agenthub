@@ -50,7 +50,7 @@ $packages = @()
 # OpenCode and Kilo request research explicitly through the plugin planner.
 # Private packages: prefer checkout overlays/personal, else sibling agenthub-private clone.
 $overlayRoot = Get-AgentHubOverlayRootForWarp $Root
-foreach ($privatePkg in @('sarosh', 'docwise', 'assemblyai', 'coding-agent-dispatch', 'media-studio', 'funding')) {
+foreach ($privatePkg in @(if ($overlayRoot -and (Test-Path -LiteralPath (Join-Path $overlayRoot 'packages'))) { Get-ChildItem -LiteralPath (Join-Path $overlayRoot 'packages') -Directory | ForEach-Object Name })) {
     $candidates = @()
     if ($overlayRoot) { $candidates += (Join-Path $overlayRoot "packages\$privatePkg") }
     $candidates += (Join-Path (Split-Path -Parent ([IO.Path]::GetFullPath($Root).TrimEnd('\', '/'))) "agenthub-private\packages\$privatePkg")

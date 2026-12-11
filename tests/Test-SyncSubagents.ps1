@@ -304,7 +304,7 @@ function Test-SecondApplyIsIdempotent {
 }
 
 # --- Behavior 7: a capability with no agents/ directory at all (the
-# majority of registry/capabilities.json -- e.g. digitalocean) is skipped cleanly,
+# majority of registry/capabilities.json -- e.g. a private-only entry) is skipped cleanly,
 # never causing an error, and never appears in the results. ---
 function Test-CapabilityWithoutAgentsDirectoryIsSkippedCleanly {
     $userProfile = New-SyntheticProfile -Name 'no-agents-dir' -InstallCodex

@@ -61,7 +61,7 @@ must not invent a second rebase.
 PathBinding  <—  HostCatalog  <—  Sync-* scripts
 CapabilityGraph  <—  Sync-* scripts
 overlays/personal  —depends on—>  core registry
-core  —must not import—>  overlays/personal or packages/sarosh-*
+core  —must not import—>  overlays/personal or private overlay packages
 private packages live only under overlays/personal/packages/
 ```
 
