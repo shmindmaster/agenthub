@@ -20,36 +20,6 @@
       }
     },
     {
-      "name": "ah-media-studio",
-      "source": {
-        "source": "local",
-        "path": "./packages/media-studio"
-      },
-      "policy": {
-        "installation": "AVAILABLE",
-        "authentication": "ON_USE"
-      },
-      "category": "Productivity",
-      "interface": {
-        "displayName": "AgentHub Media Studio"
-      }
-    },
-    {
-      "name": "ah-funding",
-      "source": {
-        "source": "local",
-        "path": "./packages/funding"
-      },
-      "policy": {
-        "installation": "AVAILABLE",
-        "authentication": "ON_USE"
-      },
-      "category": "Productivity",
-      "interface": {
-        "displayName": "AgentHub Funding"
-      }
-    },
-    {
       "name": "ah-browser-workflows",
       "source": {
         "source": "local",

@@ -64,9 +64,9 @@ cutover. Test rollback before moving public traffic.
 
 Confirm the exact deployed revision, data and restore, domain and certificate
 routing, genuine sign-in and permission paths where applicable, jobs and
-callbacks, and a representative user workflow. Keep deployed Clerk and other
+callbacks, and a representative user workflow. Keep deployed sign-in and other
 product integrations active during hosting-only moves. Run identity replacement
-and retirement separately under the [authentication migration runbook](clerk-auth.md).
+and retirement as a separate change.
 Record actual operating usage and cost before attributing savings.
 
 Before retiring resources, check applications, databases, persistent files and

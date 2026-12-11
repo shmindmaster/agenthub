@@ -1083,6 +1083,71 @@ function Test-AutoClawSharedSkillProvenance {
 
 Report 'AutoClaw mirror requires the vendor signature and matching shared files' (Test-AutoClawSharedSkillProvenance) 'expected only the matching signed mirror to pass'
 
+function Test-BrowserSkillBundledReceiptProvenance {
+    . (Join-Path $repoRoot 'scripts/lib/SharedSkillOwnership.ps1')
+    $fixture = New-SyncCapabilitiesFixture -CapabilityId 'zz-bsk-receipt' -HostId 'zz-host' -SkillName 'sample-skill' -SkillContent 'fixture'
+    try {
+        $shared = Join-Path $fixture.Root 'browser-skill-fixture'
+        [void][IO.Directory]::CreateDirectory((Join-Path $shared 'references'))
+        [IO.File]::WriteAllText((Join-Path $shared 'SKILL.md'), 'browser skill fixture')
+        [IO.File]::WriteAllText((Join-Path $shared 'references/one.md'), 'reference fixture')
+        $files = [ordered]@{}
+        foreach ($relativePath in @('SKILL.md', 'references/one.md')) {
+            $fullPath = Join-Path $shared $relativePath
+            $files[$relativePath] = (Get-FileHash -LiteralPath $fullPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
+        $receipt = [ordered]@{ version = 2; source = 'bundled'; files = $files }
+        [IO.File]::WriteAllText((Join-Path $shared '.bsk-source'), ($receipt | ConvertTo-Json -Depth 5))
+        [IO.File]::WriteAllText((Join-Path $shared '.bsk.lock'), '')
+        if (-not (Test-BrowserSkillBundledReceipt -Shared $shared)) { return $false }
+        [IO.File]::WriteAllText((Join-Path $shared 'extra.md'), 'unexpected')
+        if (Test-BrowserSkillBundledReceipt -Shared $shared) { return $false }
+        Remove-Item -LiteralPath (Join-Path $shared 'extra.md') -Force
+        [IO.File]::WriteAllText((Join-Path $shared 'references/one.md'), 'changed')
+        return (-not (Test-BrowserSkillBundledReceipt -Shared $shared))
+    } finally {
+        Remove-SyncCapabilitiesFixture -Fixture $fixture
+    }
+}
+
+Report 'BrowserSkill requires a bundled receipt with matching hashes and no unexpected files' (Test-BrowserSkillBundledReceiptProvenance) 'expected only the exact receipt-verified BrowserSkill directory to pass'
+
+function Test-MaintainerSharedSkillRegistration {
+    . (Join-Path $repoRoot 'scripts/lib/SharedSkillOwnership.ps1')
+    $fixture = New-SyncCapabilitiesFixture -CapabilityId 'zz-maintainer-skills' -HostId 'zz-host' -SkillName 'sample-skill' -SkillContent 'fixture'
+    try {
+        $profile = Join-Path $fixture.Root 'profile'
+        $sharedRoot = Join-Path $profile '.agents/skills'
+        $mirrorSource = Join-Path $fixture.Root 'canonical-fleet-browser'
+        $mirrorShared = Join-Path $sharedRoot 'fleet-browser'
+        foreach ($directory in @($mirrorSource, $mirrorShared)) {
+            [void][IO.Directory]::CreateDirectory($directory)
+            [IO.File]::WriteAllText((Join-Path $directory 'SKILL.md'), 'canonical browser skill')
+            [IO.File]::WriteAllText((Join-Path $directory 'routing.json'), '{"fixture":true}')
+        }
+        $homeCanonical = Join-Path $sharedRoot 'fleet-desktop'
+        [void][IO.Directory]::CreateDirectory($homeCanonical)
+        [IO.File]::WriteAllText((Join-Path $homeCanonical 'SKILL.md'), 'canonical desktop skill')
+        $registry = [pscustomobject]@{
+            maintainerSharedSkills = [pscustomobject]@{
+                skills = @(
+                    [pscustomobject]@{ name = 'fleet-browser'; kind = 'mirror'; sourcePath = $mirrorSource; files = @('SKILL.md', 'routing.json') },
+                    [pscustomobject]@{ name = 'fleet-desktop'; kind = 'home-canonical' }
+                )
+            }
+        }
+        $found = @(Get-RegisteredSharedSkillPaths -UserProfile $profile -NativeConnectors $registry)
+        if ($found -notcontains $mirrorShared -or $found -notcontains $homeCanonical) { return $false }
+        [IO.File]::WriteAllText((Join-Path $mirrorShared 'routing.json'), '{"fixture":false}')
+        $afterDrift = @(Get-RegisteredSharedSkillPaths -UserProfile $profile -NativeConnectors $registry)
+        return ($afterDrift -notcontains $mirrorShared -and $afterDrift -contains $homeCanonical)
+    } finally {
+        Remove-SyncCapabilitiesFixture -Fixture $fixture
+    }
+}
+
+Report 'maintainer shared skills register exact mirrors and home-canonical rows' (Test-MaintainerSharedSkillRegistration) 'expected a mirror to register only while it matches its canonical source'
+
 $rJunction = Test-JunctionRuntimeWritesKeepLogicalLedger
 Report 'junction runtime writes preserve canonical ledger keys and converge' $rJunction.Passed $rJunction.Detail
 $rBadCopy = Test-CopyVerificationRejectsBadCopies

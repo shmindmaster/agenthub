@@ -6,14 +6,6 @@
       "reason": "Probes the installed host CLIs (copilot, grok, cursor, code-insiders, ...) with --version; CI runners have none of them."
     },
     {
-      "file": "tests/Test-MobileScope.ps1",
-      "reason": "Scans the owner's local fleet clone root and requires the mobile-scope section that lives in the private overlay policy."
-    },
-    {
-      "file": "tests/Test-MediaStudioRepositoryBoundary.ps1",
-      "reason": "Requires the fleet-wide repository boundary from the private overlay policy (overlays/personal/global-agent-policy.md)."
-    },
-    {
       "file": "tests/Test-DeclaredExecutableAccountability.ps1",
       "reason": "Checks that each host executable in registry/agents.json resolves on this machine; CI runners have none of the agents installed."
     },
@@ -24,10 +16,6 @@
     {
       "file": "tests/Test-DeclaredVsDeployedMcp.ps1",
       "reason": "Compares registry MCP declarations with each host's deployed config in the live user profile."
-    },
-    {
-      "file": "tests/Test-DeployedEvidenceFinish.ps1",
-      "reason": "Requires media-studio skills and plugin caches deployed into the live user profile."
     },
     {
       "file": "tests/Test-InstalledPluginFreshness.ps1",

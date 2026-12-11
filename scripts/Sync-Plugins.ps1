@@ -13,6 +13,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'lib/CapabilityGraph.ps1')
+. (Join-Path $PSScriptRoot 'lib/RegistryOverlay.ps1')
 . (Join-Path $PSScriptRoot 'RegistryContentHash.ps1')
 . (Join-Path $PSScriptRoot 'lib/PathBinding.ps1')
 . (Join-Path $PSScriptRoot 'lib/HostCatalog.ps1')
@@ -981,7 +982,11 @@ if (-not $HostId -or $HostId -eq 'claude') {
     }
 }
 if (-not $HostId) {
-    $nativeConnectors = Read-Document (Join-Path $root 'registry/native-connectors.json')
+    $nativeConnectors = $null
+    $nativeConnectorsPath = Join-Path $root 'registry/native-connectors.json'
+    if (Test-Path -LiteralPath $nativeConnectorsPath -PathType Leaf) {
+        $nativeConnectors = Read-AgentHubRegistryDocument -RepositoryRoot $root -Name 'native-connectors.json'
+    }
     foreach ($skill in @(Get-UnmanagedSharedSkills -UserProfile $UserProfile -NativeConnectors $nativeConnectors)) {
         $conflicts += [pscustomobject]@{ host='shared'; status='unmanaged'; kind='loose-skill'; name=$skill.Name }
     }
