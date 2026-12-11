@@ -1,7 +1,7 @@
 {
   "name": "approval-capsule",
   "version": "1.1.1",
-  "description": "Bind a person's approval to the exact change they reviewed: an agent that edits the payload afterwards is refused. Includes hash-chained receipts.",
+  "description": "Your reviewer approved a $40 refund, then the agent changed it to $4,000. approval-capsule refuses the edited change. TypeScript and Python.",
   "license": "Apache-2.0",
   "author": "Sarosh Hussain (https://saroshhussain.com)",
   "homepage": "https://github.com/shmindmaster/agenthub/tree/main/packages/product/kits/execution-controls#readme",
@@ -18,9 +18,9 @@
     "human-in-the-loop",
     "approval",
     "guardrails",
+    "tamper-evident",
     "audit-log",
     "idempotency",
-    "agentic",
     "tool-calling"
   ],
   "type": "module",

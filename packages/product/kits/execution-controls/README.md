@@ -1,12 +1,18 @@
 # approval-capsule
 
-A person approves a change. The agent then edits it. `approval-capsule` refuses
-the edited change, because the approval is bound to a hash of the exact payload,
-record revision, tenant and proposer the person was shown.
+**You approved a $40 refund. Before it ran, the agent changed it to $4,000. Would your code notice?**
 
-TypeScript and Python, no runtime dependencies, Apache-2.0. Both languages give
-the same hashes, so a proposal made in a Python service verifies in a
-TypeScript one. In this repository it is the `execution-controls` kit.
+approval-capsule ties each approval to a hash of the exact payload the person saw. If anything changes after review, the change is refused; if the same approval arrives twice, nothing happens the second time. TypeScript and Python, same hashes, no dependencies.
+
+```bash
+npx -y approval-capsule
+```
+
+![The agent edits an approved $40 refund to $4,000 and is refused twice; the approved $40 runs once; a replay does nothing](docs/media/approval-capsule.gif)
+
+Next: [Quickstart](#quickstart). Then run the adversarial suite against your own approval route. If it catches one, a star on [AgentHub](https://github.com/shmindmaster/agenthub), where it lives, helps others find it.
+
+Apache-2.0. The approval is bound to a hash of the exact payload, record revision, tenant and proposer the person was shown, so a proposal made in a Python service verifies in a TypeScript one.
 
 ## See it refuse
 
@@ -156,39 +162,17 @@ demo, `spec/` and `schemas/`.
 
 The demo-side contract lives next door in `../demo-harness`.
 
-## Vendoring instead of installing
+Products that must not depend on a registry copy can vendor the files, and contributors who change the kit follow the steps in [docs/maintaining.md](docs/maintaining.md).
 
-Products that must not depend on a registry copy one language's files in:
+---
 
-1. Vendor from an AgentHub checkout:
-
-   ```bash
-   node packages/product/scripts/vendor-execution-controls.mjs --lang python --dest <repo>/apps/api/services/execution_controls
-   node packages/product/scripts/vendor-execution-controls.mjs --lang ts --dest <repo>/server/lib/execution-controls --import-ext js
-   ```
-
-   This writes the files plus `KIT_MANIFEST.json`. Add
-   `vendor-execution-controls.mjs --check --dest <dir>` (or an equivalent
-   hash check in the product's own test runner) so an edited copy fails.
-
-2. Wire the approval route as [spec §5](spec/approval-capsule.md#5-applying)
-   says: tenant-scoped lookup, row lock, `decide`, then apply plus record plus
-   audit row in one transaction, or the audit row alone.
-
-3. Run the adversarial suite against the real route.
-
-4. Emit a receipt for each model call, rule check and decision, and send it
-   through the product's tracer with `emitReceiptSpan` / `emit_receipt_span`.
-
-5. Show it: the approval card renders the payload, revision, evidence and the
-   hash prefix; a refusal is a product state with a way forward; the engine
-   badge says `rules` when no model ran.
-
-## Changing the kit
-
-Change the spec, both implementations and the vectors together, bump
-`KIT_VERSION` in `ts/index.ts` and `python/execution_controls/__init__.py` and
-the version in `package.json` and `python/pyproject.toml`, run
-`../../tests/validate-kits.ps1`, then re-vendor into each adopter. A breaking
-change to a hashed shape is a new version string (`approval-capsule/v2`), never
-an edit to v1.
+**More tools for agents that act on real systems** (all Apache-2.0):
+[AgentHub](https://github.com/shmindmaster/agenthub) keeps your coding agents on one standard ·
+[faultplane](https://github.com/shmindmaster/faultplane) replays retries and timeouts in CI ·
+[Heatlot](https://github.com/shmindmaster/heatlot) checks supplier certs with cited verdicts ·
+[Torq](https://github.com/shmindmaster/torq) keeps SAP and Maximo in step with human approval ·
+[ask-before-write](https://github.com/shmindmaster/agenthub/tree/main/packages/security/ask-before-write) ·
+[approval-capsule](https://github.com/shmindmaster/agenthub/tree/main/packages/product/kits/execution-controls) ·
+[replyonce](https://github.com/shmindmaster/faultplane/tree/main/packages/replyonce) ·
+[subtext-scan](https://github.com/shmindmaster/faultplane/tree/main/packages/subtext-scan) ·
+[prompt-safeguards](https://github.com/shmindmaster/faultplane/tree/main/packages/safeguards)

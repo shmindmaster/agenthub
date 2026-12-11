@@ -1,15 +1,18 @@
 # ask-before-write
 
-> Canonical copy in the AgentHub security package. The original
-> `shmindmaster/ask-before-write` repository was folded here on 2026-12-09 and
-> archived; this copy is the maintained source. It is held as a Claude-specific
-> security hook rather than an AgentHub cross-host plugin.
+**Claude Code is one tool call away from emailing the wrong person. ask-before-write makes it show you the call and wait.**
+
+Reads go straight through. Anything that writes (send, create, delete, pay) stops at a prompt showing the exact arguments, including hidden right-to-left characters that would reorder what you read, and tools you deny never run. Your rules are one JSON file.
+
+```bash
+git clone https://github.com/shmindmaster/agenthub && claude --plugin-dir agenthub/packages/security/ask-before-write/plugin
+```
 
 ![A write to a local MCP server stops at a prompt; zero calls reach the server.](docs/media/ask-before-write.gif)
 
-A Claude Code plugin that puts a person in front of MCP writes. Reads pass,
-writes stop at a prompt that shows the arguments about to be sent, and denied
-tools never run. The rules are a JSON file you write.
+Next: [Write your rules](#rules). Part of [AgentHub](https://github.com/shmindmaster/agenthub); a star there keeps it maintained.
+
+What the prompt looks like:
 
 ```text
 Hook PreToolUse:mcp__mail__send_email requires confirmation for this tool:
@@ -35,9 +38,6 @@ You need `node` on your PATH. Tested on Claude Code 2.1.310 and 2.1.337. Before
 claude --plugin-dir <path-to-agenthub>/packages/security/ask-before-write/plugin
 ```
 
-The standalone marketplace repository is archived and remains readable for the
-original v0.1.0 release, but it is no longer the maintained source.
-
 ## What happens to a call
 
 Only MCP tools (`mcp__server__tool`) are checked, in this order:
@@ -61,7 +61,7 @@ ones are shown whole. A call with too many arguments to name is refused.
 
 With no rules file, tools named `get_*`, `list_*`, `search_*` and `read_*` are
 reads and everything else asks. To write your own, put this in
-`~/.claude/ask-before-write.json` ([example](examples/ask-before-write.json)):
+`~/.claude/ask-before-write.json` ([starter file](examples/ask-before-write.json)):
 
 ```json
 {
@@ -196,8 +196,25 @@ node tests/e2e/interactive.mjs
 The end-to-end tests use `bypassPermissions`; run them in a disposable machine.
 `interactive.mjs` needs `tmux`. The recording was made headlessly with
 `tests/demo/record.mjs` (tmux and [agg](https://github.com/asciinema/agg)), on
-a local MCP server with example data.
+a local MCP server.
+
+## Where this lives
+
+This directory is the only copy of ask-before-write. It used to be a separate repository, which was folded into AgentHub on 2026-12-09 and no longer exists. It is a Claude Code hook rather than a plugin for every AgentHub host.
 
 ## License
 
 Apache-2.0. Author: Sarosh Hussain. See [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+
+---
+
+**More tools for agents that act on real systems** (all Apache-2.0):
+[AgentHub](https://github.com/shmindmaster/agenthub) keeps your coding agents on one standard ·
+[faultplane](https://github.com/shmindmaster/faultplane) replays retries and timeouts in CI ·
+[Heatlot](https://github.com/shmindmaster/heatlot) checks supplier certs with cited verdicts ·
+[Torq](https://github.com/shmindmaster/torq) keeps SAP and Maximo in step with human approval ·
+[ask-before-write](https://github.com/shmindmaster/agenthub/tree/main/packages/security/ask-before-write) ·
+[approval-capsule](https://github.com/shmindmaster/agenthub/tree/main/packages/product/kits/execution-controls) ·
+[replyonce](https://github.com/shmindmaster/faultplane/tree/main/packages/replyonce) ·
+[subtext-scan](https://github.com/shmindmaster/faultplane/tree/main/packages/subtext-scan) ·
+[prompt-safeguards](https://github.com/shmindmaster/faultplane/tree/main/packages/safeguards)
