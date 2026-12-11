@@ -23,8 +23,11 @@ try {
     Expect-Rejection 'unreferenced adjacent guidance is rejected'
     Set-Content -LiteralPath $policyFile -Encoding UTF8 -Value ($mandatory + '- Before any mobile work: Read `C:\wrong\guidance\mobile.md`.')
     Expect-Rejection 'a different absolute guidance path is rejected'
-    Set-Content -LiteralPath $policyFile -Encoding UTF8 -Value ($mandatory + '- Before any mobile work: Read `guidance\mobile.md`.')
-    Expect-Rejection 'a relative guidance path is rejected'
+    Set-Content -LiteralPath $policyFile -Encoding UTF8 -Value ($mandatory + '- Mobile: Read `guidance\mobile.md`.')
+    if ((Read-AgentHubTestPolicy -PolicyPath $policyFile -Domains mobile) -notmatch 'REQUIRED_GUARD') { throw 'Relative canonical guidance was not loaded' }
+    Write-Host 'PASS: relative canonical guidance is included'
+    Set-Content -LiteralPath $policyFile -Encoding UTF8 -Value ($mandatory + '- Mobile: Read `other\guidance\mobile.md`.')
+    Expect-Rejection 'a different relative guidance path is rejected'
     Set-Content -LiteralPath $policyFile -Encoding UTF8 -Value ("## Load detailed policy when the task needs it`nOptional reading.`n" + $routing)
     Expect-Rejection 'optional routing is rejected'
     Set-Content -LiteralPath $policyFile -Encoding UTF8 -Value ($mandatory + $routing)
