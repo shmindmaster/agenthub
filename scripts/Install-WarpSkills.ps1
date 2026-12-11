@@ -52,7 +52,7 @@ $packages = @()
 $overlayRoot = Get-AgentHubOverlayRootForWarp $Root
 $overlayListRoot = if ($overlayRoot) { $overlayRoot } else { Join-Path (Split-Path -Parent ([IO.Path]::GetFullPath($Root).TrimEnd('\', '/'))) 'agenthub-private' }
 $overlayManifest = Join-Path $overlayListRoot 'overlay.json'
-$warpPrivatePackages = if (Test-Path -LiteralPath $overlayManifest) { @((Get-Content -LiteralPath $overlayManifest -Raw | ConvertFrom-Json).warpSkillPackages) } else { @() }
+$warpPrivatePackages = if (Test-Path -LiteralPath $overlayManifest) { @((Get-Content -LiteralPath $overlayManifest -Raw -Encoding UTF8 | ConvertFrom-Json).warpSkillPackages) } else { @() }
 foreach ($privatePkg in $warpPrivatePackages) {
     $candidates = @()
     if ($overlayRoot) { $candidates += (Join-Path $overlayRoot "packages\$privatePkg") }
