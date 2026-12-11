@@ -1205,5 +1205,9 @@
         ]
       }
     ]
+  },
+  "maintainerSharedSkills": {
+    "policy": "Maintainer-owned loose shared skills are inventory rows, not a permission to add new loose skills. A row must name either a mirror whose shared files exactly match its canonical source or a home-canonical skill whose shared copy is itself the source. Maintainer-specific rows live in the private overlay; the public default is empty.",
+    "skills": []
   }
 }

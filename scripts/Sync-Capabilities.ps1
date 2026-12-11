@@ -28,6 +28,7 @@ $root = [IO.Path]::GetFullPath($RepositoryRoot).TrimEnd('\', '/')
 . (Join-Path $PSScriptRoot 'SkillFrontmatterYaml.ps1')
 . (Join-Path $PSScriptRoot 'lib\HostCatalog.ps1')
 . (Join-Path $PSScriptRoot 'lib\CapabilityGraph.ps1')
+. (Join-Path $PSScriptRoot 'lib\RegistryOverlay.ps1')
 . (Join-Path $PSScriptRoot 'lib\SharedSkillOwnership.ps1')
 
 # -UserProfile has to actually move where this script writes, or it is a
@@ -452,7 +453,7 @@ $registeredSharedSkillPaths = [Collections.Generic.HashSet[string]]::new([String
 if ($Apply -and $Prune) {
   $nativeConnectorsPath = Join-Path $root 'registry/native-connectors.json'
   if (Test-Path -LiteralPath $nativeConnectorsPath -PathType Leaf) {
-    $nativeConnectors = Get-Content -LiteralPath $nativeConnectorsPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $nativeConnectors = Read-AgentHubRegistryDocument -RepositoryRoot $root -Name 'native-connectors.json'
     foreach ($registeredPath in @(Get-RegisteredSharedSkillPaths -UserProfile $UserProfile -NativeConnectors $nativeConnectors)) {
       [void]$registeredSharedSkillPaths.Add((Resolve-PhysicalWritePath $registeredPath))
     }
