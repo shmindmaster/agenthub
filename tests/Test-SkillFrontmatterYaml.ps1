@@ -92,7 +92,7 @@ try {
 $root = Join-Path ([IO.Path]::GetTempPath()) ('agenthub-yamlfm-root-' + [guid]::NewGuid().ToString('N'))
 try {
     $badDir = Join-Path $root 'use-railway'
-    $goodDir = Join-Path $root 'sarosh-communication'
+    $goodDir = Join-Path $root 'already-valid-skill'
     $managedDir = Join-Path $root 'managed-skill'
     New-Item -ItemType Directory -Path $badDir, $goodDir, $managedDir -Force | Out-Null
     [IO.File]::WriteAllText((Join-Path $badDir 'SKILL.md'), $railway, [Text.UTF8Encoding]::new($false))

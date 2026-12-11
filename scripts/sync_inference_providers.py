@@ -1,7 +1,7 @@
 """Additive-only AgentHub private inference provider rollout and drift detector.
 
 Reads registry/inference-providers.json and translates the canonical
-shtrial provider + model aliases into each supported coding agent's
+gateway provider + model aliases into each supported coding agent's
 native format without changing existing defaults, subscriptions, or agent
 assignments. Never prints secret values.
 
@@ -31,8 +31,15 @@ sys.path.append(str(Path(__file__).resolve().parent / "lib"))
 from agenthub_overlay import overlay_file  # noqa: E402
 
 OVERLAY_KEYS = ("provider", "models", "legacyProviderIds")
-MANAGED_BEGIN = "# BEGIN shtrial managed block"
-MANAGED_END = "# END shtrial managed block"
+MANAGED_BEGIN = "# BEGIN agenthub-gateway managed block"
+MANAGED_END = "# END agenthub-gateway managed block"
+
+
+def set_managed_markers(provider_id: str) -> None:
+    """Name the TOML managed block after the effective provider id (the overlay sets the real one)."""
+    global MANAGED_BEGIN, MANAGED_END
+    MANAGED_BEGIN = f"# BEGIN {provider_id} managed block"
+    MANAGED_END = f"# END {provider_id} managed block"
 
 FUNDING_CLASSES = (
     "interactive subscription",
@@ -265,6 +272,7 @@ def load_spec(repo_root: Path) -> dict[str, Any]:
         extra = load_json(private)
         spec.update({k: extra[k] for k in OVERLAY_KEYS if k in extra})
     validate_serving(spec)
+    set_managed_markers(spec["provider"]["id"])
     return spec
 
 
@@ -292,11 +300,11 @@ def utc_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
 
-def resolve_inference_key(user_home: Path) -> str:
+def resolve_inference_key(user_home: Path, provider_id: str) -> str:
     env_key = os.environ.get("AGENTHUB_INFERENCE_KEY", "").strip()
     if env_key:
         return env_key
-    secret_file = user_home / ".config" / "opencode" / "shtrial" / "secrets" / "inference.key"
+    secret_file = user_home / ".config" / "opencode" / provider_id / "secrets" / "inference.key"
     if secret_file.is_file():
         val = secret_file.read_text(encoding="utf-8").strip()
         if val:
@@ -378,7 +386,7 @@ def model_by_id(spec: dict[str, Any]) -> dict[str, dict[str, Any]]:
 def build_opencode_provider(spec: dict[str, Any], user_home: Path | None = None) -> dict[str, Any]:
     prov = spec["provider"]
     secret_file = (
-        user_home / ".config" / "opencode" / "shtrial" / "secrets" / "inference.key"
+        user_home / ".config" / "opencode" / prov["id"] / "secrets" / "inference.key"
         if user_home is not None
         else None
     )
@@ -479,7 +487,7 @@ def build_codex_profile_files(spec: dict[str, Any]) -> dict[str, str]:
     prov = spec["provider"]
     out: dict[str, str] = {}
     for m in spec["models"]:
-        short = m["id"].replace("agent-", "shtrial-")
+        short = m["id"].replace("agent-", f"{prov['id']}-")
         out[f"{short}.config.toml"] = (
             f'model_provider = "{prov["id"]}"\n'
             f'model = "{m["id"]}"\n'
@@ -532,7 +540,7 @@ def build_factory_entries(spec: dict[str, Any], repo: Path) -> list[dict[str, An
     prov = spec["provider"]
     out = []
     for m in spec["models"]:
-        short = m["id"].replace("agent-", "shtrial-")
+        short = m["id"].replace("agent-", f"{prov['id']}-")
         entry = {
             "model": short,
             "displayName": m["displayName"],
@@ -1089,7 +1097,7 @@ def run_sync(
             for host_id in spec["hosts"]
             if host_id in ADAPTERS and (not host_filter or host_id in host_filter)
         ]
-    key = resolve_inference_key(user_home) if apply or user_home.resolve() == Path.home().resolve() else ""
+    key = resolve_inference_key(user_home, spec["provider"]["id"]) if apply or user_home.resolve() == Path.home().resolve() else ""
     results: list[dict[str, Any]] = []
 
     tmp_backup_root = None

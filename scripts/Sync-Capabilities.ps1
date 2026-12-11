@@ -73,6 +73,11 @@ Use-AgentHubPlatformPaths -AgentsDocument $agentsDocument -Platform $requestedPl
 $script:skillPathBinding = New-AgentHubPathBindingContext -TargetUserProfile $UserProfile -InvokingUserProfile $realProfile -RegistryUserProfile (Get-AgentHubRecordedUserProfile $agentsDocument) -Platform $requestedPlatform
 $overlayRoot = Get-AgentHubOverlayRoot -RepositoryRoot $root -ReportPrimaryCheckout:(-not $QuietOverlayResolution)
 $capabilities.capabilities = @(Get-AgentHubEffectiveCapabilities -CapabilitiesDocument $capabilities -OverlayRoot $overlayRoot)
+# The overlay may retire its own private skill names fleet-wide; they are swept with the public ones.
+$overlayCapabilitiesDocument = Get-AgentHubOverlayCapabilitiesDocument -OverlayRoot $overlayRoot
+if ($overlayCapabilitiesDocument -and $overlayCapabilitiesDocument.retiredFleetSkills) {
+  $capabilities.retiredFleetSkills = @(@($capabilities.retiredFleetSkills) + @($overlayCapabilitiesDocument.retiredFleetSkills))
+}
 $capabilities.capabilities = @($capabilities.capabilities | Where-Object { $_.id -notin @($capabilities.fleetSuppressedCapabilities) })
 
 # Inactive hosts are retained as inventory, not as deployment targets, matching

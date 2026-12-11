@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": {
-    "id": "shtrial",
+    "id": "agenthub-gateway",
     "displayName": "AgentHub Private Inference",
     "baseUrl": "https://inference.example.invalid/v1",
     "mediaBaseUrl": "https://inference.example.invalid/v1/media",
@@ -73,7 +73,7 @@
     "codex": {
       "integration": "native-merge",
       "configPath": "{userHome}/.codex/config.toml",
-      "profilePattern": "{userHome}/.codex/shtrial-*.config.toml",
+      "profilePattern": "{userHome}/.codex/{providerId}-*.config.toml",
       "schema": "codex-toml-responses-standalone-profiles",
       "credentialMode": "env-reference",
       "protocolRequirement": "responses"

@@ -56,7 +56,9 @@ foreach ($c in @($caps.capabilities)) {
 # route would have cleaned 5, left 9, and reported success. Both kinds are
 # asserted identically below, because the END STATE is the same either way.
 $fleetRetired = @{}
-foreach ($r in @($caps.retiredFleetSkills)) {
+. (Join-Path $repoRoot 'scripts\lib\CapabilityGraph.ps1')
+$overlayCaps = Get-AgentHubOverlayCapabilitiesDocument -OverlayRoot (Get-AgentHubOverlayRoot -RepositoryRoot $repoRoot)
+foreach ($r in @(@($caps.retiredFleetSkills) + @($overlayCaps.retiredFleetSkills | Where-Object { $_ }))) {
     if ($r.name) { $fleetRetired[[string]$r.name] = $true; $retired[[string]$r.name] = '<fleet>' }
 }
 Report 'the fleet-retirement list is readable and non-empty' ($fleetRetired.Count -gt 0) `
