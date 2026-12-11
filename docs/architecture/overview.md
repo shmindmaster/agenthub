@@ -30,7 +30,7 @@ and per-host deployment:
 ## Flow
 
 ```text
-policy-core.md / global-agent-policy.md   agents/*.agent.md
+global-agent-policy.md                     agents/*.agent.md
         │                                       │
         ▼                                       ▼
 Sync-Instructions.ps1                   Sync-Subagents.ps1

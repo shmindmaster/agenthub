@@ -59,7 +59,12 @@ param()
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = [IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
-$validatePluginScript = Join-Path $repoRoot 'packages\product\tests\validate-plugin.ps1'
+. (Join-Path $PSScriptRoot 'lib\PrivateOverlay.ps1')
+# The package validator for the product plugin lives in the private overlay, so the three
+# behaviors that read it run only where an overlay resolves.
+$validatePluginOverlay = Resolve-AgentHubTestOverlay -RepositoryRoot $repoRoot
+$validatePluginScript = if ($validatePluginOverlay.Root) { Join-Path $validatePluginOverlay.Root 'packages\product\tests\validate-plugin.ps1' } else { $null }
+if ($validatePluginScript -and -not (Test-Path -LiteralPath $validatePluginScript -PathType Leaf)) { $validatePluginScript = $null }
 $validateAgentHubScript = Join-Path $repoRoot 'scripts\Validate-AgentHub.ps1'
 $syncAgentHubScript = Join-Path $repoRoot 'scripts\Sync-AgentHub.ps1'
 $hostExe = (Get-Process -Id $PID).Path
@@ -321,12 +326,14 @@ function Test-AlreadyTolerantAnchorsStayTolerant {
     return @{ Passed = $true; Detail = $null }
 }
 
-$r1 = Test-PackageValidatorNoLongerFailsOnCrlfRegexAnchorChecks
-Report 'the real, CRLF-checked-out package validator runs clean end to end' $r1.Passed $r1.Detail
-
-$r2 = Test-ValidatePluginToolsCaptureExcludesTrailingCr
-Report 'validate-plugin.ps1 tools: capture excludes a trailing CR under CRLF' $r2.Passed $r2.Detail
-
+if ($validatePluginScript) {
+    $r1 = Test-PackageValidatorNoLongerFailsOnCrlfRegexAnchorChecks
+    Report 'the real, CRLF-checked-out package validator runs clean end to end' $r1.Passed $r1.Detail
+    $r2 = Test-ValidatePluginToolsCaptureExcludesTrailingCr
+    Report 'validate-plugin.ps1 tools: capture excludes a trailing CR under CRLF' $r2.Passed $r2.Detail
+} else {
+    Write-Host "SKIP: validate-plugin.ps1 behaviors -- the product package validator is in the private overlay ($($validatePluginOverlay.Reason))"
+}
 $r3 = Test-ValidateAgentHubNameCaptureExcludesTrailingCr
 Report 'Validate-AgentHub.ps1 skill name capture excludes a trailing CR under CRLF' $r3.Passed $r3.Detail
 
@@ -342,9 +349,10 @@ Report 'Sync-AgentHub.ps1 top-level mcp_servers section-header scan matches unde
 $r7 = Test-SyncAgentHubPruneRemovesStaleCrlfMcpSection
 Report 'end-to-end: -Apply -Prune removes a stale mcp_servers section from a CRLF host TOML' $r7.Passed $r7.Detail
 
-$r8 = Test-AlreadyTolerantAnchorsStayTolerant
-Report 'anchors already using the \s*$ dialect stay CRLF-tolerant (regression guard)' $r8.Passed $r8.Detail
-
+if ($validatePluginScript) {
+    $r8 = Test-AlreadyTolerantAnchorsStayTolerant
+    Report 'anchors already using the \s*$ dialect stay CRLF-tolerant (regression guard)' $r8.Passed $r8.Detail
+}
 if ($failures.Count -gt 0) {
     Write-Host "RESULT: $($failures.Count) failed, $($reported - $failures.Count) passed" -ForegroundColor Red
     exit 1

@@ -12,7 +12,7 @@
     Layout under -Root (default %LOCALAPPDATA%\AgentHub\demo\agenthub-profile):
         .agenthub-demo-profile.json   marker that Remove verifies before deleting
         repo\registry\agents.json     snapshot of this checkout's host catalog
-        repo\policy-core.md           the PUBLIC portable policy (no owner identity)
+        repo\global-agent-policy.md           the PUBLIC portable policy (no owner identity)
         home\                         the throwaway user profile hosts are written into
 
     Every Sync-Instructions call passes -RepositoryRoot <Root>\repo and
@@ -25,7 +25,7 @@
         New         create (or reset) the profile; deterministic for a commit
         Audit       Sync-Instructions -Audit against the profile
         Apply       Sync-Instructions -Apply against the profile
-        EditPolicy  append ONE line to the profile's policy-core.md (idempotent)
+        EditPolicy  append ONE line to the profile's global-agent-policy.md (idempotent)
         Diff        print the profile policy's lines that differ from the checkout
         Remove      delete the profile after verifying its marker
 
@@ -75,7 +75,7 @@ $Root = [IO.Path]::GetFullPath($Root).TrimEnd('\', '/')
 $markerPath = Join-Path $Root $MarkerName
 $profileRepo = Join-Path $Root 'repo'
 $profileHome = Join-Path $Root 'home'
-$profilePolicy = Join-Path $profileRepo 'policy-core.md'
+$profilePolicy = Join-Path $profileRepo 'global-agent-policy.md'
 
 function Write-Display([string]$Text) {
     if ($NoCrop) { Write-Host $Text } else { Write-Host (Format-AgentHubDisplayText -Text $Text -HomePath $realHome) }
@@ -168,7 +168,7 @@ switch ($Action) {
         New-Item -ItemType Directory -Path (Join-Path $profileRepo 'registry') -Force | Out-Null
         New-Item -ItemType Directory -Path $profileHome -Force | Out-Null
         Copy-Item -LiteralPath (Join-Path $repoRoot 'registry\agents.json') -Destination (Join-Path $profileRepo 'registry\agents.json')
-        Copy-Item -LiteralPath (Join-Path $repoRoot 'policy-core.md') -Destination $profilePolicy
+        Copy-Item -LiteralPath (Join-Path $repoRoot 'global-agent-policy.md') -Destination $profilePolicy
         $marker = [ordered]@{
             schema = $MarkerSchema
             root = $Root
@@ -199,10 +199,10 @@ switch ($Action) {
     }
     'Diff' {
         Assert-Profile
-        $base = @(Get-Content -LiteralPath (Join-Path $repoRoot 'policy-core.md') -Encoding UTF8)
+        $base = @(Get-Content -LiteralPath (Join-Path $repoRoot 'global-agent-policy.md') -Encoding UTF8)
         $edited = @(Get-Content -LiteralPath $profilePolicy -Encoding UTF8)
         $delta = @(Compare-Object -ReferenceObject $base -DifferenceObject $edited)
-        if ($delta.Count -eq 0) { Write-Display 'Profile policy matches the checkout policy-core.md.' }
+        if ($delta.Count -eq 0) { Write-Display 'Profile policy matches the checkout global-agent-policy.md.' }
         foreach ($d in $delta) {
             $sign = if ($d.SideIndicator -eq '=>') { '+' } else { '-' }
             Write-Display "$sign $($d.InputObject)"

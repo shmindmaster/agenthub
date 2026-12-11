@@ -13,7 +13,7 @@ servers, and policy across all coding-agent hosts in the fleet.
   overlay fleet policy on top of them; it must not republish or pin a copy.
 - Product repositories never contain plugin code, video tooling, or generated
   experience artifacts.
-- The portable control plane is `policy-core.md` plus `registry/` templates.
+- The portable control plane is `global-agent-policy.md` plus `registry/` templates.
   Owner identity, local runtime roots, and private evidence stay in
   `overlays/personal/` and are never tracked here.
 - Everything generated at runtime lives under `%LOCALAPPDATA%\AgentHub`.

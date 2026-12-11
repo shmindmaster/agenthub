@@ -86,11 +86,7 @@ $generic = @(
        # doctor's secret-leak tests need user@host URL fixtures (db.internal,
        # github.com) to prove the credentials in them are redacted.
        ExemptFiles = @('test/doctor/secret-leaks.test.mjs', 'test/doctor/never-leaks.test.mjs') }
-    @{ Name = 'no credential-shaped strings'; Pattern = '(sk-[A-Za-z0-9_-]{24,}|ghp_[A-Za-z0-9]{24,}|github_pat_[A-Za-z0-9_]{24,}|AKIA[0-9A-Z]{16}|xox[bpa]-[0-9A-Za-z-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)'
-       # The repo's own secret-scanner test must carry a synthetic credential-shaped
-       # fixture to scan for; its assertions verify the value never leaks into the
-       # report. Exempt that one file, not the pattern.
-       ExemptFiles = @('packages/product/skills/engineer/scripts/scan-repo.test.mjs') }
+    @{ Name = 'no credential-shaped strings'; Pattern = '(sk-[A-Za-z0-9_-]{24,}|ghp_[A-Za-z0-9]{24,}|github_pat_[A-Za-z0-9_]{24,}|AKIA[0-9A-Z]{16}|xox[bpa]-[0-9A-Za-z-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)' }
     # A deployment's own hostname and model choices belong in the private overlay.
     # The classes keep these patterns from matching their own source in a plain grep.
     @{ Name = 'no self-hosted inference hostnames'; Pattern = '//inference\.(?!example\.)(?:[a-z0-9-]+\.)+[a-z]{2,}' }
@@ -105,7 +101,7 @@ foreach ($rule in $generic) {
 # verbatim into every host and carry no owner identity or personal paths.
 # Generic vendor env var names (OPENAI_API_KEY, etc.) are explicitly allowed;
 # owner-specific identifiers are enforced via the private overlay denylist.
-$policyFiles = @('global-agent-policy.md', 'policy-core.md')
+$policyFiles = @('global-agent-policy.md')
 $policyPattern = 'OneDrive|[A-Z]:\\Users\\|[A-Z]:\\Local-AI|[A-Z]:\\Repos\\|\bOwner voice\b|PRIVATE_OWNER_MARKER'
 $policyHits = @()
 foreach ($name in $policyFiles) {
@@ -147,7 +143,7 @@ Report 'synthetic self-test: generic vendor env var names and example emails are
 # Stranger-facing prose must read as a product, not as a maintainer's private
 # operations log: no dated maintainer-direction tags and no internal tracker IDs.
 # No file is exempt: operator runbooks live in the private overlay.
-$strangerFacing = '^(README\.md|AGENTS\.md|CONTRIBUTING\.md|global-agent-policy\.md|policy-core\.md|docs/.+\.md)$'
+$strangerFacing = '^(README\.md|AGENTS\.md|CONTRIBUTING\.md|global-agent-policy\.md|docs/.+\.md)$'
 $strangerRules = @(
     @{ Name = 'no dated owner-direction tags'; Pattern = '(?i)owner\s+direction' }
     @{ Name = 'no internal tracker IDs'; Pattern = '\b(SH|CORE)-\d{2,}\b' }

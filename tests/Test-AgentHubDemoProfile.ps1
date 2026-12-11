@@ -76,8 +76,7 @@ try {
         $new.ExitCode -eq 0 -and
         (Test-Path -LiteralPath (Join-Path $root '.agenthub-demo-profile.json')) -and
         (Test-Path -LiteralPath (Join-Path $root 'repo\registry\agents.json')) -and
-        (Test-Path -LiteralPath (Join-Path $root 'repo\policy-core.md')) -and
-        -not (Test-Path -LiteralPath (Join-Path $root 'repo\global-agent-policy.md'))
+        (Test-Path -LiteralPath (Join-Path $root 'repo\global-agent-policy.md'))
     ) "exit=$($new.ExitCode) output=$($new.Output)"
 
     $a1 = Invoke-Demo @('-Action', 'Audit', '-Root', $root)
@@ -99,8 +98,8 @@ try {
         @($a1, $p1, $a2, $a3, $p2, $a4 | Where-Object { $_.ExitCode -ne 0 }).Count -eq 0
     ) "claude states were [$states], expected [$expectedStates]"
 
-    $profilePolicy = [IO.File]::ReadAllText((Join-Path $root 'repo\policy-core.md'))
-    $checkoutPolicy = [IO.File]::ReadAllText((Join-Path $repoRoot 'policy-core.md'))
+    $profilePolicy = [IO.File]::ReadAllText((Join-Path $root 'repo\global-agent-policy.md'))
+    $checkoutPolicy = [IO.File]::ReadAllText((Join-Path $repoRoot 'global-agent-policy.md'))
     $editLines = @($profilePolicy -split "`n" | Where-Object { $_ -like '- Demo profile rule:*' })
     Report 'EditPolicy adds exactly one line, only in the profile, and is idempotent' (
         $e1.ExitCode -eq 0 -and $e2.ExitCode -eq 0 -and $editLines.Count -eq 1 -and
@@ -158,7 +157,7 @@ try {
     $afterReset = Invoke-Demo @('-Action', 'Audit', '-Root', $root)
     Report 'New on an existing profile resets it to the deterministic starting state' (
         $reset.ExitCode -eq 0 -and (Get-StateLine $afterReset.Output 'claude') -eq 'missing/none' -and
-        [IO.File]::ReadAllText((Join-Path $root 'repo\policy-core.md')) -notmatch 'Demo profile rule:'
+        [IO.File]::ReadAllText((Join-Path $root 'repo\global-agent-policy.md')) -notmatch 'Demo profile rule:'
     ) "after reset: $(Get-StateLine $afterReset.Output 'claude')"
 
     $remove = Invoke-Demo @('-Action', 'Remove', '-Root', $root)

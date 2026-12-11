@@ -1,4 +1,4 @@
-﻿#Requires -Version 5.1
+#Requires -Version 5.1
 <#
 .SYNOPSIS
     Resolves the effective capability set from the core registry plus overlay.
@@ -75,7 +75,7 @@ function Get-AgentHubOverlayRoot {
                 }
             }
         }
-        # The overlay's own clone beside the checkout (C:\Repos\shmindmaster\agenthub-private
+        # The overlay's own clone beside the checkout (agenthub-private
         # next to ...\agenthub). A linked worktree looks beside its primary checkout.
         if (-not $resolution.Root) {
             $anchors = @($RepositoryRoot)
@@ -312,7 +312,7 @@ function Resolve-AgentHubPolicyPath {
       2. otherwise, if this machine is marked as an overlay host
          (Test-AgentHubOverlayRequired), throw: never deploy public policy
          over owner policy;
-      3. otherwise the tracked public global-agent-policy.md, then policy-core.md.
+      3. otherwise the tracked public global-agent-policy.md.
     #>
     param(
         [Parameter(Mandatory)][string]$RepositoryRoot,
@@ -320,7 +320,6 @@ function Resolve-AgentHubPolicyPath {
         [string]$LocalAppData = [Environment]::GetFolderPath('LocalApplicationData')
     )
     $public = Join-Path $RepositoryRoot 'global-agent-policy.md'
-    $core = Join-Path $RepositoryRoot 'policy-core.md'
     $overlay = Get-AgentHubOverlayRoot -RepositoryRoot $RepositoryRoot -ReportPrimaryCheckout:$ReportPrimaryCheckout
     if ($overlay) {
         if (Test-Path -LiteralPath (Join-Path $overlay 'overlay.json') -PathType Leaf) {
@@ -334,6 +333,5 @@ function Resolve-AgentHubPolicyPath {
         throw "This machine is marked as an overlay host (AGENTHUB_OVERLAY_REQUIRED=1 or an overlay-required marker under AgentHub local data) but $why. Refusing to resolve the public policy, which would strip owner rules from every host. Run from the primary checkout, set AGENTHUB_OVERLAY to the overlay directory, or restore overlays/personal/global-agent-policy.md."
     }
     if (Test-Path -LiteralPath $public) { return $public }
-    if (Test-Path -LiteralPath $core) { return $core }
-    throw "No policy file under '$RepositoryRoot'. Expected global-agent-policy.md or policy-core.md."
+    throw "No policy file under '$RepositoryRoot'. Expected global-agent-policy.md."
 }

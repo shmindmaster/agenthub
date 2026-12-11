@@ -1,7 +1,7 @@
 # Fleet Repository Standard
 
 Canonical statement of the repository knowledge + agent-instruction standard
-for every owned repo under `C:\Repos\shmindmaster` (the roster in
+for every repo in the roster (the roster in
 `registry/repo-standard.json`). Mechanically enforced by
 [`scripts/Check-RepoStandard.ps1`](../../scripts/Check-RepoStandard.ps1) with
 the roster in [`registry/repo-standard.json`](../../registry/repo-standard.json).

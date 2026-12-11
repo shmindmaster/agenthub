@@ -111,6 +111,18 @@ function New-FixtureRepositoryRoot {
     return $root
 }
 
+# Behaviors 4-8 need a registry that has agents. The public registry ships none (agent
+# packages live in the private overlay), so they run against a fixture root that also
+# declares one capability without an agents/ directory.
+$script:RebaseFixtureId = 'zz-fixture-reviewer-5d2e'
+function New-AgentsFixtureRoot {
+    $root = New-FixtureRepositoryRoot -FixtureCapabilityId $script:RebaseFixtureId -ToolsLine 'tools: Read, Grep' -IncludeReadonlyTrue $false
+    $regPath = Join-Path $root 'registry\capabilities.json'
+    $reg = Get-Content -LiteralPath $regPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $reg.capabilities = @($reg.capabilities) + [pscustomobject]@{ id = 'zz-no-agents-dir-5d2e'; owner = 'test-fixture'; capabilityType = 'skills'; canonicalSource = 'packages/zz-no-agents-dir-5d2e' }
+    ($reg | ConvertTo-Json -Depth 10) | Set-Content -LiteralPath $regPath -Encoding UTF8 -NoNewline
+    return $root
+}
 # --- Behavior 1: capability-generic iteration. A fixture capability with an
 # agents/ directory is picked up and appears in the audit output WITHOUT its
 # id ever being written into Sync-Subagents.ps1 -- proven by using an id
@@ -210,10 +222,11 @@ function Test-ReadOnlyMapsToSandboxModeForCodex {
 function Test-DestinationPathsAreRebasedUnderUserProfileOverride {
     $userProfile = Join-Path $env:AGENTHUB_TEST_SCRATCH ("agenthub-subagents-rebase-" + [guid]::NewGuid())
     New-Item -ItemType Directory -Path (Join-Path $userProfile '.codex') -Force | Out-Null
+    $fixtureRoot = New-AgentsFixtureRoot
     try {
-        $result = Invoke-SyncSubagents -ExtraArgs @('-Audit', '-UserProfile', $userProfile)
-        if ($result.Output -notmatch '(?m)product\s+codex\s+reviewer\s+\S+\s+\S+\s+(\S+)') {
-            return @{ Passed = $false; Detail = "could not find a product/codex/reviewer row with a path. Output: $($result.Output)" }
+        $result = Invoke-SyncSubagents -ExtraArgs @('-Audit', '-RepositoryRoot', $fixtureRoot, '-UserProfile', $userProfile)
+        if ($result.Output -notmatch ('(?m)' + [regex]::Escape($script:RebaseFixtureId) + '\s+codex\s+sample-role\s+\S+\s+\S+\s+(\S+)')) {
+            return @{ Passed = $false; Detail = "could not find a fixture codex/sample-role row with a path. Output: $($result.Output)" }
         }
         $reportedPath = $Matches[1]
         if (-not $reportedPath.StartsWith($userProfile, [StringComparison]::OrdinalIgnoreCase)) {
@@ -221,6 +234,7 @@ function Test-DestinationPathsAreRebasedUnderUserProfileOverride {
         }
         return @{ Passed = $true; Detail = $null }
     } finally {
+        Remove-Item -LiteralPath $fixtureRoot -Recurse -Force -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath $userProfile -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
@@ -231,18 +245,19 @@ function Test-DestinationPathsAreRebasedUnderUserProfileOverride {
 # 'unmanaged', run exits non-zero, file left byte-identical. ---
 function Test-UnmanagedDestinationRefusesAndExitsNonZero {
     $userProfile = New-SyntheticProfile -Name 'unmanaged' -InstallCodex
-    $dest = Join-Path $userProfile '.codex\agents\product-reviewer.toml'
+    $fixtureRoot = New-AgentsFixtureRoot
+    $dest = Join-Path $userProfile (".codex\agents\$script:RebaseFixtureId-sample-role.toml")
     $handWritten = "this is not a TOML subagent file at all, just some unrelated hand-written text that happens to live at the exact generated filename`n"
     try {
         New-Item -ItemType Directory -Path (Split-Path -Parent $dest) -Force | Out-Null
         [IO.File]::WriteAllText($dest, $handWritten, [Text.UTF8Encoding]::new($false))
 
-        $result = Invoke-SyncSubagents -ExtraArgs @('-Apply', '-UserProfile', $userProfile)
+        $result = Invoke-SyncSubagents -ExtraArgs @('-Apply', '-RepositoryRoot', $fixtureRoot, '-UserProfile', $userProfile)
         if ($result.ExitCode -eq 0) {
             return @{ Passed = $false; Detail = "exit code was 0 (reported success) with an unmanaged destination present. Output: $($result.Output)" }
         }
-        if ($result.Output -notmatch '(?m)product\s+codex\s+reviewer\s+unmanaged\b') {
-            return @{ Passed = $false; Detail = "expected an 'unmanaged' row for product/codex/reviewer. Output: $($result.Output)" }
+        if ($result.Output -notmatch ('(?m)' + [regex]::Escape($script:RebaseFixtureId) + '\s+codex\s+sample-role\s+unmanaged\b')) {
+            return @{ Passed = $false; Detail = "expected an 'unmanaged' row for the fixture codex/sample-role. Output: $($result.Output)" }
         }
         $stillThere = [IO.File]::ReadAllText($dest)
         if ($stillThere -cne $handWritten) {
@@ -250,6 +265,7 @@ function Test-UnmanagedDestinationRefusesAndExitsNonZero {
         }
         return @{ Passed = $true; Detail = $null }
     } finally {
+        Remove-Item -LiteralPath $fixtureRoot -Recurse -Force -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath $userProfile -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
@@ -259,8 +275,9 @@ function Test-UnmanagedDestinationRefusesAndExitsNonZero {
 # updates. ---
 function Test-SecondApplyIsIdempotent {
     $userProfile = New-SyntheticProfile -Name 'idempotent' -InstallCodex -InstallOpenCode -InstallAntigravity
+    $fixtureRoot = New-AgentsFixtureRoot
     try {
-        $first = Invoke-SyncSubagents -ExtraArgs @('-Apply', '-UserProfile', $userProfile)
+        $first = Invoke-SyncSubagents -ExtraArgs @('-Apply', '-RepositoryRoot', $fixtureRoot, '-UserProfile', $userProfile)
         if ($first.ExitCode -ne 0) {
             return @{ Passed = $false; Detail = "first -Apply exit code was $($first.ExitCode). Output: $($first.Output)" }
         }
@@ -269,7 +286,7 @@ function Test-SecondApplyIsIdempotent {
         }
         $firstUpdated = [int]$Matches[1]
 
-        $second = Invoke-SyncSubagents -ExtraArgs @('-Apply', '-UserProfile', $userProfile)
+        $second = Invoke-SyncSubagents -ExtraArgs @('-Apply', '-RepositoryRoot', $fixtureRoot, '-UserProfile', $userProfile)
         if ($second.ExitCode -ne 0) {
             return @{ Passed = $false; Detail = "second -Apply exit code was $($second.ExitCode). Output: $($second.Output)" }
         }
@@ -281,6 +298,7 @@ function Test-SecondApplyIsIdempotent {
         }
         return @{ Passed = $true; Detail = $null }
     } finally {
+        Remove-Item -LiteralPath $fixtureRoot -Recurse -Force -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath $userProfile -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
@@ -290,16 +308,18 @@ function Test-SecondApplyIsIdempotent {
 # never causing an error, and never appears in the results. ---
 function Test-CapabilityWithoutAgentsDirectoryIsSkippedCleanly {
     $userProfile = New-SyntheticProfile -Name 'no-agents-dir' -InstallCodex
+    $fixtureRoot = New-AgentsFixtureRoot
     try {
-        $result = Invoke-SyncSubagents -ExtraArgs @('-Audit', '-UserProfile', $userProfile)
+        $result = Invoke-SyncSubagents -ExtraArgs @('-Audit', '-RepositoryRoot', $fixtureRoot, '-UserProfile', $userProfile)
         if ($result.ExitCode -ne 0) {
-            return @{ Passed = $false; Detail = "exit code was $($result.ExitCode) running against the real registry, which contains capabilities with no agents/ dir. Output: $($result.Output)" }
+            return @{ Passed = $false; Detail = "exit code was $($result.ExitCode) running against a registry that declares a capability with no agents/ dir. Output: $($result.Output)" }
         }
-        if ($result.Output -match '(?m)^digitalocean\s') {
-            return @{ Passed = $false; Detail = "capability 'digitalocean' (no agents/ directory) unexpectedly appears in the results. Output: $($result.Output)" }
+        if ($result.Output -match '(?m)^zz-no-agents-dir-5d2e\s') {
+            return @{ Passed = $false; Detail = "capability 'zz-no-agents-dir-5d2e' (no agents/ directory) unexpectedly appears in the results. Output: $($result.Output)" }
         }
         return @{ Passed = $true; Detail = $null }
     } finally {
+        Remove-Item -LiteralPath $fixtureRoot -Recurse -Force -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath $userProfile -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
@@ -310,12 +330,13 @@ function Test-CapabilityWithoutAgentsDirectoryIsSkippedCleanly {
 function Test-HostNotInstalledIsSkippedCleanlyWithoutCreatingDirectories {
     $userProfile = Join-Path $env:AGENTHUB_TEST_SCRATCH ("agenthub-subagents-not-installed-" + [guid]::NewGuid())
     # Deliberately do NOT pre-create .codex, .config\opencode, .gemini\antigravity-cli, etc.
+    $fixtureRoot = New-AgentsFixtureRoot
     try {
-        $result = Invoke-SyncSubagents -ExtraArgs @('-Apply', '-UserProfile', $userProfile)
+        $result = Invoke-SyncSubagents -ExtraArgs @('-Apply', '-RepositoryRoot', $fixtureRoot, '-UserProfile', $userProfile)
         if ($result.ExitCode -ne 0) {
             return @{ Passed = $false; Detail = "exit code was $($result.ExitCode) for a profile with zero hosts installed. Output: $($result.Output)" }
         }
-        if ($result.Output -notmatch '(?m)product\s+codex\s+reviewer\s+skipped \(host not installed\)') {
+        if ($result.Output -notmatch ('(?m)' + [regex]::Escape($script:RebaseFixtureId) + '\s+codex\s+sample-role\s+skipped \(host not installed\)')) {
             return @{ Passed = $false; Detail = "expected a 'skipped (host not installed)' row for codex. Output: $($result.Output)" }
         }
         if (Test-Path -LiteralPath (Join-Path $userProfile '.codex')) {
@@ -323,6 +344,7 @@ function Test-HostNotInstalledIsSkippedCleanlyWithoutCreatingDirectories {
         }
         return @{ Passed = $true; Detail = $null }
     } finally {
+        Remove-Item -LiteralPath $fixtureRoot -Recurse -Force -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath $userProfile -Recurse -Force -ErrorAction SilentlyContinue
     }
 }

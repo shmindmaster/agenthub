@@ -51,7 +51,7 @@ npm run sync -- --apply
 
 | Surface | Where it lives |
 | --- | --- |
-| Portable policy | `policy-core.md` |
+| Portable policy | `global-agent-policy.md` |
 | Personal rules | `overlays/personal/policy-fragment.md` |
 | Private capability ids | `overlays/personal/overlay.json` |
 | Machine roots | `agenthub.profile.json` (gitignored) |

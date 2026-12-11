@@ -4,20 +4,7 @@
   "owner": {
     "name": "Sarosh Hussain"
   },
-  "renames": {
-    "product": "ah-product"
-  },
   "plugins": [
-    {
-      "name": "ah-product",
-      "displayName": "AgentHub Product",
-      "source": "./packages/product"
-    },
-    {
-      "name": "ah-browser-workflows",
-      "displayName": "AgentHub Browser Workflows",
-      "source": "./packages/browser-workflows"
-    },
     {
       "name": "ah-agent-audit",
       "displayName": "AgentHub Agent Audit",

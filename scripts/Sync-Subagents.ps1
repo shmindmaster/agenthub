@@ -61,6 +61,10 @@
     'unmanaged' destination or a host reported 'skipped (host not
     installed)'.
 
+.PARAMETER AllowEmptyWorkSet
+    Exit 0 with a note when no capability ships subagents, instead of failing.
+    The sync wrapper passes it: the public registry ships no subagent package,
+    so a checkout without a private overlay legitimately has nothing to render.
 .PARAMETER RepositoryRoot
     Repository root to read registry/capabilities.json,
     registry/subagent-formats.json, and every capability's agents/ directory
@@ -75,6 +79,7 @@ param(
     [switch]$Audit,
     [switch]$Apply,
     [switch]$QuietOverlayResolution,
+    [switch]$AllowEmptyWorkSet,
     [string]$RepositoryRoot,
     [string]$UserProfile
 )
@@ -166,13 +171,13 @@ function ConvertTo-TomlString {
 # etc.) is skipped cleanly, not treated as an error.
 # ---------------------------------------------------------------------------
 function Get-EligibleCapabilities {
-    param($CapabilitiesReg, [string]$RepoRoot)
+    param($CapabilitiesReg, [string]$RepoRoot, [string]$OverlayRoot)
     $result = New-Object System.Collections.Generic.List[object]
     foreach ($cap in $CapabilitiesReg.capabilities) {
         $capId = [string]$cap.id
         $canonicalSource = [string]$cap.canonicalSource
         if ([string]::IsNullOrWhiteSpace($canonicalSource)) { continue }
-        $packageRoot = Join-Path $RepoRoot ($canonicalSource -replace '/', '\')
+        $packageRoot = Resolve-AgentHubPackageRoot -RepositoryRoot $RepoRoot -Capability $cap -OverlayRoot $OverlayRoot
         $agentsDir = Join-Path $packageRoot 'agents'
         if (-not (Test-Path -LiteralPath $agentsDir -PathType Container)) { continue }
         $agentFiles = @(Get-ChildItem -LiteralPath $agentsDir -Filter '*.agent.md' -File | Sort-Object Name)
@@ -418,7 +423,11 @@ function Get-DestinationState {
 # ---------------------------------------------------------------------------
 # Capability + agent discovery
 # ---------------------------------------------------------------------------
-$capabilities = Get-EligibleCapabilities -CapabilitiesReg $capabilitiesReg -RepoRoot $RepositoryRoot
+$capabilities = Get-EligibleCapabilities -CapabilitiesReg $capabilitiesReg -RepoRoot $RepositoryRoot -OverlayRoot $overlayRoot
+if (@($capabilities).Count -eq 0 -and $AllowEmptyWorkSet) {
+    Write-Host 'Sync-Subagents: no capability ships subagents; nothing to render.'
+    exit 0
+}
 if (@($capabilities).Count -eq 0) {
     throw "Zero capabilities in $CapabilitiesFile have a populated agents/ directory. Refusing to report success against an empty work set."
 }

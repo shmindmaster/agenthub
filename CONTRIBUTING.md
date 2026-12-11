@@ -78,7 +78,7 @@ Or: `npm run init` then `npm run validate`.
 - `scripts/agenthub-cli.mjs`: thin Node wrapper over `AgentHub.ps1`.
 - `overlays/personal.example/`: template for a local private overlay. Not required for public capabilities.
 - `overlays/personal/`: this machine's private capability list when present.
-- `policy-core.md`: portable policy. `global-agent-policy.md` is the generic public policy; owner-specific policy lives only in `overlays/personal/global-agent-policy.md` (gitignored), which replaces it on an overlay host.
+- `global-agent-policy.md` is the generic public policy; owner-specific policy lives only in `overlays/personal/global-agent-policy.md` (gitignored), which replaces it on an overlay host.
 - `agenthub.profile.example.json`: optional local roots. The real `agenthub.profile.json` is gitignored.
 
 ## Rules
@@ -87,7 +87,7 @@ Or: `npm run init` then `npm run validate`.
 - A `-UserProfile` override must not write the live profile. Do not weaken `tests/Test-SyncInstructions.ps1` or `tests/Test-SyncAgentHubRegistryRoot.ps1`.
 - Core must not import `overlays/personal` or a `visibility: private` package as a default dependency.
 - Use official host formats. Do not invent a plugin manifest for a host that has none.
-- Personal names, local runtime roots, and client document paths belong in the overlay, not in `policy-core.md` or tracked host templates.
+- Personal names, local runtime roots, and client document paths belong in the overlay, not in `global-agent-policy.md` or tracked host templates.
 - Platforms are Windows, macOS, and Linux. Do not add a second path layout, and do not invent a mobile host path. A `.cmd` / `.exe` / `AppData` pin is Windows-only; do not map it onto `~/Library` or XDG. When a host's documented location differs by OS, record the macOS/Linux value under that host's `platformPaths.<darwin|linux>` in `registry/agents.json`, with a `note` citing the vendor page it was verified against. Tests and scripts must pass on all three: use `Join-Path`/`[IO.Path]` rather than `\` literals in .NET calls, `[IO.Path]::GetTempPath()` and `$HOME` rather than `$env:TEMP`/`$env:USERPROFILE`, and guard Windows-only cmdlet parameters such as `-WindowStyle`.
 
 ## Checks

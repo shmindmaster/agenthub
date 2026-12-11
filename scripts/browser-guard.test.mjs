@@ -761,35 +761,6 @@ test('OPENCODE_BROWSER_ALLOW_FOREGROUND env blocks calls before forwarding', () 
   }
 });
 
-test('browser-workflows start-session.mjs fails closed without profile and does not substitute Edge Automation or ban personal', async () => {
-  const { spawnSync } = await import('node:child_process');
-  const scriptPath = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '../packages/browser-workflows/skills/browser-operate/scripts/start-session.mjs');
-  const tmp = makeTmpDir('guard-start-sess-');
-  try {
-    const routingFile = path.join(tmp, 'routing.json');
-    fs.writeFileSync(routingFile, JSON.stringify(syntheticRoutingV1()));
-
-    // Missing profile -> BLOCKED (exit 3), never substitutes Edge Automation
-    const envClean = { ...process.env };
-    delete envClean.AGENTHUB_BROWSER_PROFILE;
-    delete envClean.AGENTHUB_BROWSER_INSTANCE_ID;
-    envClean.AGENTHUB_BROWSER_ROUTING = routingFile;
-    const r1 = spawnSync(process.execPath, [scriptPath], { encoding: 'utf8', env: envClean });
-    assert.equal(r1.status, 3);
-    const j1 = JSON.parse(r1.stdout.trim());
-    assert.equal(j1.status, 'BLOCKED');
-    assert.equal(j1.code, CODES.UNBOUND);
-
-    // Edge Automation not in routing -> BLOCKED (exit 3)
-    const r2 = spawnSync(process.execPath, [scriptPath, '--profile', 'Edge Automation', '--routing', routingFile], { encoding: 'utf8', env: envClean });
-    assert.equal(r2.status, 3);
-    const j2 = JSON.parse(r2.stdout.trim());
-    assert.equal(j2.code, CODES.UNBOUND);
-  } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
-  }
-});
-
 test('browse CLI positional tabs new/close/unknown, dialog accept, and navigate back enforce binding and ownership', async () => {
   const ctxChrome = { binding: makeBinding('browse', 'chrome-personal'), grants: {}, agent: 'a-pos' };
 

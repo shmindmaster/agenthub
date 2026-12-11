@@ -242,12 +242,29 @@ def write_json(path: Path, data: Any) -> None:
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+def model_enabled_in_host(model: dict[str, Any], host_id: str) -> bool:
+    """A model is on unless serving.deferred hides it; serving.enabledInHosts keeps a deferred model on for those hosts."""
+    serving = model.get("serving") or {}
+    return not serving.get("deferred", False) or host_id in (serving.get("enabledInHosts") or [])
+def validate_serving(spec: dict[str, Any]) -> None:
+    """serving.enabledInHosts must be a list of host ids that the registry declares under hosts."""
+    known = set(spec.get("hosts") or {})
+    for m in spec.get("models", []):
+        enabled = (m.get("serving") or {}).get("enabledInHosts")
+        if enabled is None:
+            continue
+        if not isinstance(enabled, list) or not all(isinstance(h, str) for h in enabled):
+            raise ValueError(f"model {m.get('id')!r}: serving.enabledInHosts must be a list of host ids")
+        unknown = sorted(set(enabled) - known)
+        if unknown:
+            raise ValueError(f"model {m.get('id')!r}: serving.enabledInHosts names unknown hosts {unknown}")
 def load_spec(repo_root: Path) -> dict[str, Any]:
     spec = load_json(repo_root / "registry" / "inference-providers.json")
     private = overlay_file(repo_root, "inference-providers.json")
     if private:
         extra = load_json(private)
         spec.update({k: extra[k] for k in OVERLAY_KEYS if k in extra})
+    validate_serving(spec)
     return spec
 
 
@@ -395,7 +412,7 @@ def build_opencode_provider(spec: dict[str, Any], user_home: Path | None = None)
                 "input": m["maxInputTokens"],
                 "output": m["maxOutputTokens"],
             },
-            "disabled": bool((m.get("serving") or {}).get("deferred", False)),
+            "disabled": not model_enabled_in_host(m, "opencode"),
             "body": {"reasoning_effort": default_effort},
             "variants": [
                 {"id": effort, "body": {"reasoning_effort": effort}}

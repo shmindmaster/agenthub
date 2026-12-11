@@ -106,9 +106,10 @@ function Test-HostValidatorRejectsABrokenManifest {
         return New-EmptyResult "the 'claude' CLI is not on PATH, so the anti-vacuity mutation could not be run."
     }
 
-    $package = Get-PluginPackages | Where-Object { $_.Name -eq 'product' } | Select-Object -First 1
+    # Any plugin works: the mutation sets its agents field to a directory string, the shape Claude Code rejects.
+    $package = Get-PluginPackages | Select-Object -First 1
     if (-not $package) {
-        return New-EmptyResult 'product package not found; this mutation targets its agents array specifically.'
+        return New-EmptyResult 'no plugin package with a Claude manifest was found to mutate.'
     }
     $trackedManifest = Join-Path $package.FullName '.claude-plugin\plugin.json'
     $trackedBytesBefore = [IO.File]::ReadAllBytes($trackedManifest)
@@ -141,6 +142,10 @@ function Test-HostValidatorRejectsABrokenManifest {
                 $pristine = [IO.File]::ReadAllText($copyManifest)
                 # The exact defect that shipped: an array field written as a directory string.
                 $mutated = $pristine -replace '(?s)"agents"\s*:\s*\[.*?\]', '"agents": "./agents/"'
+                if ($mutated -eq $pristine) {
+                    # No agents array to rewrite: add the same wrong-typed field.
+                    $mutated = [regex]::Replace($pristine, '\{', "{ `"agents`": `"./agents/`",", 1)
+                }
                 if ($mutated -eq $pristine) {
                     $detail = "could not mutate the agents array in $copyManifest -- the field shape changed, so this anti-vacuity check is no longer testing what it claims to."
                 } else {

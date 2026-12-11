@@ -2,8 +2,7 @@
 <#
 .SYNOPSIS
     Regenerates each host's global instruction file from the canonical
-    global-agent-policy.startup.md when present (otherwise the canonical
-    global-agent-policy.md) and syncs it into the host's documented
+    global-agent-policy.md and syncs it into the host's documented
     destination. Self-derives its repository root from this script's own
     on-disk location unless -RepositoryRoot is passed explicitly.
 
@@ -124,13 +123,11 @@ $Marker = '<!-- agenthub:managed -->'
 # worktree and audited from an LF checkout reports drift on every host while
 # each checkout reports itself clean. LF is the canonical form: it is what git
 # stores and what the content hasher normalizes to before hashing.
-$StartupPolicyFile = Join-Path (Split-Path -Parent $PolicyFile) 'global-agent-policy.startup.md'
-$HasStartupPolicy = Test-Path -LiteralPath $StartupPolicyFile -PathType Leaf
-$LoadedPolicyFile = if ($HasStartupPolicy) { $StartupPolicyFile } else { $PolicyFile }
+$LoadedPolicyFile = $PolicyFile
 $PolicyBody = [System.IO.File]::ReadAllText($LoadedPolicyFile).Replace("`r`n", "`n")
 $PolicyBody = $PolicyBody.Replace('{{policyPath}}', $PolicyFile)
 if ([string]::IsNullOrWhiteSpace($PolicyBody)) {
-    throw "Startup policy document is empty: $LoadedPolicyFile"
+    throw "Policy document is empty: $LoadedPolicyFile"
 }
 $CanonicalMarker = '<!-- agenthub:canonical -->'
 $CanonicalPolicyBytes = [System.Text.Encoding]::UTF8.GetByteCount($PolicyBody)
@@ -139,12 +136,9 @@ $CanonicalMarkerCount = ([regex]::Matches($PolicyBody, [regex]::Escape($Canonica
 if ($CanonicalMarkerCount -gt 1) {
     throw "Canonical policy document contains duplicate '$CanonicalMarker' blocks ($CanonicalMarkerCount) in $PolicyFile. Remove duplicated policy text before syncing (CORE-17)."
 }
-$MaxPolicyBytes = if ($HasStartupPolicy) { 8000 } else { 48000 }
+$MaxPolicyBytes = 8000
 if ($CanonicalPolicyBytes -gt $MaxPolicyBytes) {
-    throw "Policy document exceeds startup context ceiling ($CanonicalPolicyBytes bytes > $MaxPolicyBytes bytes, ~$CanonicalPolicyEstTokens est tokens): $LoadedPolicyFile. Keep the startup policy compact and load canonical detail by task."
-}
-if ($HasStartupPolicy -and $CanonicalMarkerCount -ne 1) {
-    throw "Startup policy must contain exactly one '$CanonicalMarker' marker: $LoadedPolicyFile"
+    throw "Policy document exceeds startup context ceiling ($CanonicalPolicyBytes bytes > $MaxPolicyBytes bytes, ~$CanonicalPolicyEstTokens est tokens): $LoadedPolicyFile. Keep the policy compact."
 }
 if ($PolicyBody -match '\{\{[^}]+\}\}') {
     throw "Policy document contains an unresolved template placeholder: $LoadedPolicyFile"
@@ -503,7 +497,7 @@ $counts = @{
 Write-Host ("SUMMARY: current={0} drift={1} missing={2} unmanaged={3} skipped={4} updated={5} total={6} workSet={7}" -f `
     $counts.current, $counts.drift, $counts.missing, $counts.unmanaged, $counts.skipped, $counts.updated, $results.Count, $workSetCount)
 Write-Host ("PAYLOAD: bytes={0} estTokens={1} canonicalMarkers={2}" -f $CanonicalPolicyBytes, $CanonicalPolicyEstTokens, $CanonicalMarkerCount)
-Write-Host "POLICY: startup=$LoadedPolicyFile detail=$PolicyFile"
+Write-Host "POLICY: $PolicyFile"
 Write-Host "SHARED: $($counts.shared) surfaces report their instruction owner's state."
 
 if ($hasUnmanaged) {

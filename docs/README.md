@@ -14,14 +14,11 @@ stranger-safe first run. For this private fleet checkout, also use
 
 ## Architecture
 
-- [Portfolio intelligence direction](architecture/portfolio-intelligence.md) — proposed commercial pilots, product opportunities and evidence requirements.
 
 - [architecture/control-plane-modules.md](./architecture/control-plane-modules.md) —
   PathBinding, host catalog, capability overlay, and the public/personal split.
 - [architecture/overview.md](./architecture/overview.md) — registry model and
   validation layers (fleet checkout).
-- [architecture/portfolio-policy.md](./architecture/portfolio-policy.md) —
-  proposed portfolio sharing policy (private).
 
 ## Development
 
@@ -35,7 +32,6 @@ stranger-safe first run. For this private fleet checkout, also use
   exact-head-SHA verdicts, reviewer independence, bounded iteration, no
   auto-merge; carries the `## Code Review Rules` block copied into each
   repo's `AGENTS.md`.
-- [Portfolio product and architecture standard](architecture/portfolio-standard.md) — production-grade apps, durable data, hosting, provider pilots and cutover evidence. Ships with `ah-product`.
 - [development/agent-orientation.md](./development/agent-orientation.md), [agent-change-contract.md](./development/agent-change-contract.md) — agent reference loaded on demand from the triggers in `AGENTS.md`.
 - [development/chrome-cdp.md](./development/chrome-cdp.md) — browser MCP notes.
 
@@ -52,8 +48,6 @@ stranger-safe first run. For this private fleet checkout, also use
 - [runbooks/stale-agent-sessions.md](./runbooks/stale-agent-sessions.md) —
   on-demand recycle of coding-agent sessions older than seven days, and where
   each agent keeps them.
-- [runbooks/hosting-routing.md](./runbooks/hosting-routing.md) — deployment
-  provider selection and retained-integration rules.
 - [runbooks/aws-app-hosting.md](./runbooks/aws-app-hosting.md) — shared
   ECS-on-EC2 template for experiment apps (`ci/aws-app/`).
 

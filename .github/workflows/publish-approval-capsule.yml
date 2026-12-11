@@ -1,7 +1,7 @@
 name: Publish approval-capsule to PyPI
 
 # Pushing an approval-capsule-v<version> tag publishes both packages built from
-# packages/product/kits/execution-controls through trusted publishing (GitHub Actions OIDC,
+# packages/execution-controls through trusted publishing (GitHub Actions OIDC,
 # no stored token): the Python package to PyPI and the npm package to npm with a provenance
 # attestation. The PyPI project needs this repository, this workflow file and the environment
 # "pypi" as its publisher. The npm package needs this repository and this workflow file, no
@@ -21,7 +21,7 @@ jobs:
     defaults:
       run:
         shell: bash
-        working-directory: packages/product/kits/execution-controls
+        working-directory: packages/execution-controls
     steps:
       - uses: actions/checkout@v5
         with:
@@ -69,7 +69,7 @@ jobs:
     defaults:
       run:
         shell: bash
-        working-directory: packages/product/kits/execution-controls
+        working-directory: packages/execution-controls
     steps:
       - uses: actions/checkout@v5
         with:

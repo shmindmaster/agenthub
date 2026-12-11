@@ -147,7 +147,5 @@ Track on a sample of PRs from several repositories: every ready PR reviewed once
 
 - [repo-standard.md](./repo-standard.md) — the fleet repository standard the
   `AGENTS.md` section above must fit into.
-- `docs/architecture/portfolio-standard.md` — product standard the
-  review checks cite (tenant isolation §3, PHI email §7).
 - Global policy Handoff section (`global-agent-policy.md`) — draft-then-ready
   PR flow and review-response duty.

@@ -46,13 +46,21 @@ function Get-AgentHubOverlayRootForWarp([string]$RepoRoot) {
     return $null
 }
 
-$packages = @(
-    'packages/product', 'packages/browser-workflows'
-)
+$packages = @()
 # OpenCode and Kilo request research explicitly through the plugin planner.
 # Private packages: prefer checkout overlays/personal, else sibling agenthub-private clone.
 $overlayRoot = Get-AgentHubOverlayRootForWarp $Root
 foreach ($privatePkg in @('sarosh', 'docwise', 'assemblyai', 'coding-agent-dispatch', 'media-studio', 'funding')) {
+    $candidates = @()
+    if ($overlayRoot) { $candidates += (Join-Path $overlayRoot "packages\$privatePkg") }
+    $candidates += (Join-Path (Split-Path -Parent ([IO.Path]::GetFullPath($Root).TrimEnd('\', '/'))) "agenthub-private\packages\$privatePkg")
+    $resolved = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    if ($resolved) {
+        $packages += ([IO.Path]::GetRelativePath($Root, $resolved)).Replace('\', '/')
+    }
+}
+# The product package comes from the overlay too and also gets the scripts/references/kits links below.
+foreach ($privatePkg in @('product')) {
     $candidates = @()
     if ($overlayRoot) { $candidates += (Join-Path $overlayRoot "packages\$privatePkg") }
     $candidates += (Join-Path (Split-Path -Parent ([IO.Path]::GetFullPath($Root).TrimEnd('\', '/'))) "agenthub-private\packages\$privatePkg")
@@ -75,9 +83,10 @@ foreach ($package in $packages) {
         $links.Add([pscustomobject]@{ Path = Join-Path $WarpHome "skills/$($skill.Name)"; Target = $skill.FullName })
     }
 }
-if (-not $PluginId -or $PluginId -eq 'product') {
+foreach ($package in $packages) {
+    if ((Split-Path -Leaf $package) -ne 'product') { continue }
     foreach ($folder in 'scripts', 'references', 'kits') {
-        $links.Add([pscustomobject]@{ Path = Join-Path $WarpHome $folder; Target = Join-Path $Root "packages/product/$folder" })
+        $links.Add([pscustomobject]@{ Path = Join-Path $WarpHome $folder; Target = Join-Path $Root "$package/$folder" })
     }
 }
 

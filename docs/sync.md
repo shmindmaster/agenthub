@@ -94,7 +94,7 @@ Some of what you give your agents should not be public: your own instructions, p
 - `registry/capabilities.json` records ownership and which agents get each capability.
 - `registry/mcps.json` lists the shared MCP servers, with environment or OAuth references and no credential values.
 - `registry/agents.json` holds each agent's native paths as `{userHome}`, `{localData}` and `{roamingConfig}` templates.
-- `policy-core.md` and `global-agent-policy.md` are the portable instructions that get compiled into each agent's instruction file.
+- `global-agent-policy.md` is the portable instruction file that gets compiled into each agent's instruction file.
 - `.agents/plugins/marketplace.json` is the plugin catalog. `.claude-plugin/marketplace.json` is its Claude-compatible projection.
 
 Runtime output goes under the OS local-data root: `%LOCALAPPDATA%\AgentHub` on Windows, `~/Library/Application Support/AgentHub` on macOS and `${XDG_DATA_HOME:-~/.local/share}/AgentHub` on Linux.

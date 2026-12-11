@@ -437,7 +437,6 @@ function Test-ScanTargetSetCoversEveryTrackedScript {
     $expectations = [ordered]@{
         'scripts[\\/]'      = 'scripts/'
         '[\\/]tests[\\/]'   = 'tests/ or packages/*/tests/'
-        'packages[\\/]'     = 'packages/'
     }
     foreach ($fragment in $expectations.Keys) {
         $hits = @($targets | Where-Object { $_ -match $fragment })
@@ -446,22 +445,8 @@ function Test-ScanTargetSetCoversEveryTrackedScript {
         }
     }
 
-    # The shape the old directory list could NOT reach: a tracked .ps1
-    # under packages/ that is not inside a tests/ directory. That is where
-    # validate-local-ai-stack.ps1 lives, and its two unencoded reads sat
-    # there unseen while this file reported success. Derived from the
-    # target set rather than naming that file, so it keeps holding as the
-    # tree changes -- but it does require such a file to exist, and says
-    # so loudly if one stops existing, because then this assertion would
-    # be proving nothing.
-    $packagesPrefix = [IO.Path]::GetFullPath((Join-Path $repoRoot 'packages')) + [IO.Path]::DirectorySeparatorChar
-    $outsideTests = @($targets | Where-Object {
-        $_.StartsWith($packagesPrefix, [StringComparison]::OrdinalIgnoreCase) -and $_ -notmatch '[\\/]tests[\\/]'
-    })
-    if ($outsideTests.Count -eq 0) {
-        return @{ Passed = $false; Detail = "the scan target set contains no tracked .ps1 under packages/ outside a tests/ directory. Either discovery has regressed to the old scripts//tests//packages/*/tests/ directory list, or the repository no longer holds such a file -- in which case this assertion proves nothing and must be revisited rather than left green." }
-    }
-
+    # The public packages/ tree no longer tracks a .ps1 (script packages live in the private
+    # overlay), so deep-path discovery is proven by the synthetic repository below instead.
     # Proves discovery really consults git rather than carrying a
     # directory list: a synthetic repository holding one tracked .ps1 at
     # depth, one UNTRACKED .ps1, and one tracked non-.ps1 must yield

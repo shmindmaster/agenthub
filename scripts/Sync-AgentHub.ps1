@@ -1,4 +1,4 @@
-﻿#Requires -Version 5.1
+#Requires -Version 5.1
 <#
 .SYNOPSIS
     Central synchronization engine for the AgentHub registry. Self-derives its
@@ -98,7 +98,7 @@ if ($resolvedTarget -and -not $resolvedTarget.Equals($targetUserProfile, [String
 # repo-relative paths (e.g. "packages/clerk"), not paths hardcoded to one
 # checkout. This resolves such a value against the repository root this
 # process is actually running from. It used to also rewrite paths hardcoded
-# to the historical C:\Repos\shmindmaster\agenthub checkout onto whatever
+# to a historical checkout location onto whatever
 # root was actually running -- that rewrite is now dead for registry data,
 # since Validate-AgentHub.ps1 rejects an absolute canonicalSource/hashBasis
 # outright. If one somehow still arrives absolute here, that means the

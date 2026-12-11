@@ -332,8 +332,7 @@
       },
       "managedConfigKeysNote": "2026-11-14: Sync-AgentHub merges hostSettings.opencode.model into opencode.json 'model' and .smallModel into 'small_model' beside the MCP registry merge, so a fleet sync reproduces the zero-thought host defaults. Every other opencode.json key (providers, policies, plugins, mcp, tool_output) stays host/registry-owned as before; providers are never removed by sync.",
       "quotaFallback": "zai-glm-plan/glm-5.4 -> mimo-token-plan/mimo-v2.6-flash -> opencode-go/glm-5.3-flash",
-      "quotaFallbackNote": "2026-12-03: owner requested QwenCloud Token Plan routes restored; configuration validation and live availability are tracked separately. Historical 2026-11-27: the plan was cancelled and its routes removed. When the Z.ai GLM Coding Plan quota is exhausted (402/quota errors), select the next subscription route in order: the Xiaomi MiMo Token Plan provider mimo-token-plan (MIMO_API_KEY), then the OpenCode Go subscription provider opencode-go on the stored workspace login. All are subscription plans; the opencode/ Zen wallet and other pay-as-you-go routes are refused by the dispatcher and are never a fallback.",
-      "modelNote": "2026-12-03: owner requested QwenCloud Token Plan routes restored; configuration validation and live availability are tracked separately. Historical 2026-11-27: the plan was cancelled and its routes removed. Host defaults are zai-glm-plan/glm-5.4. History: 2026-10-23: OpenCode 2.1.4 native Console account OAuth, stored by its shared service. The built-in opencode provider is configured privately with the Go-only https://opencode.ai/inference/go/v1 endpoint and no API-key override. Exact-response inference passed in 3.8 seconds. CLI and Desktop share this service; title generation uses the same Go model. 2026-11-10 (opencode 2.2.6): the Go subscription is addressed as provider opencode-go (opencode-go/<model>), which answers on the stored Go workspace login with OPENCODE_GO_API_KEY unset; opencode/<model> is the pay-as-you-go Zen wallet and returned 'Insufficient balance'. model and smallModel were corrected from opencode/glm-5.3-flash to opencode-go/glm-5.3-flash. 2026-11-14 (opencode 2.3.0): host defaults moved to the Qwen Token Plan by maintainer decision -- model qwen-token-plan/qwen3.8-max, small_model qwen-token-plan/qwen3.8-flash (keys as {env:QWEN_TOKEN_PLAN_API_KEY}); GLM (zai-glm-plan) and MiMo (mimo-token-plan) stay selectable per session, and the unattended dispatcher default in dispatchPolicy.opencode.model remains the Go subscription. The live opencode.json had drifted to nvidia/z-ai/glm-5.3-flash, a credit-wallet route no policy chose; the nvidia and deepseek provider blocks are left in place for running jobs but are not a sanctioned default."
+      "quotaFallbackNote": "2026-12-03: owner requested QwenCloud Token Plan routes restored; configuration validation and live availability are tracked separately. Historical 2026-11-27: the plan was cancelled and its routes removed. When the Z.ai GLM Coding Plan quota is exhausted (402/quota errors), select the next subscription route in order: the Xiaomi MiMo Token Plan provider mimo-token-plan (MIMO_API_KEY), then the OpenCode Go subscription provider opencode-go on the stored workspace login. All are subscription plans; the opencode/ Zen wallet and other pay-as-you-go routes are refused by the dispatcher and are never a fallback."
     },
     "copilot": {
       "model": "auto",
@@ -390,22 +389,19 @@
       "model": "mimo/mimo-v2.6-pro",
       "authMode": "apiKey",
       "authEnv": "MIMO_API_KEY",
-      "loginCommand": "kilo auth",
-      "modelNote": "2026-11-10 `kilo run` default-model smoke: agent code, mimo-v2.6-pro answered READY. Stored credentials are empty; the MiMo provider in ~/.config/kilo/config.json resolves through the MIMO_API_KEY environment variable, which is the separately authorized Token Plan key -- not an account login -- so the dispatcher must NOT strip it."
+      "loginCommand": "kilo auth"
     },
     "mimo-code": {
       "model": "xiaomi-token-plan-sgp/mimo-v2.6-pro",
       "authMode": "account",
       "authNote": "The account label here means a stored Xiaomi Token Plan key credential, not an OAuth account login; the stored credential must not be overridden by a stray MIMO_API_KEY.",
-      "loginCommand": "mimo providers",
-      "modelNote": "2026-11-10 `mimo run` default-model smoke: agent build, mimo-v2.6-pro answered READY against the stored Xiaomi Token Plan (Singapore) credential."
+      "loginCommand": "mimo providers"
     },
     "qwen": {
       "model": "mimo-v2.6-pro",
       "authMode": "apiKey",
       "authEnv": "MIMO_API_KEY",
-      "loginCommand": "none; `qwen auth` is a removed command in 0.27.1, so the Token Plan credential travels in the child environment instead",
-      "modelNote": "2026-11-11, confirmed from the vendor Qwen Code Token Plan integration page (mimo.mi.com), not smoke-verified: an OpenAI-compatible provider at token-plan-<region>.xiaomimimo.com/v1 with the tp-/ttp- plan key. The dispatcher passes --auth-type openai -m <model> and sets OPENAI_API_KEY/OPENAI_BASE_URL/OPENAI_MODEL in the child environment from MIMO_API_KEY and MIMO_BASE_URL. The stored ~/.qwen settings (selectedType nvidia, which crashed resolveModelConfig on 2026-11-10) are not used by this route."
+      "loginCommand": "none; `qwen auth` is a removed command in 0.27.1, so the Token Plan credential travels in the child environment instead"
     }
   },
   "dispatchModelPolicy": {
@@ -450,7 +446,6 @@
       },
       "readOnlyNote": "2026-11-11 `droid exec --help`: \"By default, it runs in read-only mode, requiring explicit flags to enable modifications.\" and \"DEFAULT (no flags) Read-only mode ... No modifications to files or system\". The mode is the absence of --auto, so -ReadOnly leaves --auto out and adds no flag; --settings still passes the repo-owned rules file. No model run exercised this mode; the flags come from help text only.",
       "model": "custom:glm-5.4-zai",
-      "modelNote": "2026-12-03: owner requested QwenCloud Token Plan routes restored; configuration validation and live availability are tracked separately. Historical 2026-11-27: the plan was cancelled and its routes removed. The dispatch default moved to custom:glm-5.4-zai (write-and-verify passed 2026-11-25). History, 2026-11-24: the default moved to custom:qwen4-max, because the provider retires qwen4-max-preview on 2026-11-25 at about 10 AM CST; qwen4-max answered a live Token Plan call that day. History, 2026-11-14: the dispatch default was the zero-credit BYOK plan route custom:qwen4-max-preview (QWEN_TOKEN_PLAN_API_KEY; maintainer decision 2026-11-12 prefers qwen4-max-preview for coding on Token Plan routes). The previous default gpt-6-luna is Factory-hosted and billed 651 credits for a one-line probe (2026-10-26). Factory-hosted ids stay in allowedModels for an explicit -Model opt-in; they spend Factory credits.",
       "allowedModels": [
         "gpt-6-luna",
         "gemini-3.8-flash",
@@ -571,7 +566,7 @@
         "apiBase": "https://api.devin.ai/v3",
         "apiBaseNote": "docs.devin.ai/api-reference/v3/overview: organization endpoints live under https://api.devin.ai/v3/organizations/*; the v3 OpenAPI security scheme is a bearer service-user credential (prefix cog_)."
       },
-      "reason": "2026-11-25: a create attempt returned out_of_quota; the cloud lane was not exercised and no session was created. 2026-11-19: enabled on the owner's direction recorded in cloudBudgetAuthorization. The adapter, its spend and concurrency guards and its key handling are covered by tests/Test-DevinCloud.ps1 with the HTTP function mocked. Orchestrator-verified the same day (a live end-to-end run through Invoke-DevinCloud.ps1 from the worktree, not a test): the key resolves through the 1Password service account (cog_ prefix); session ba31db7d8d394a7dbeb38009dd1310a4 was created with max_acu_limit 2 on repo shmindmaster/agenthub; a second create with the same run id returned deduplicated true; wait reached waiting_for_user; messages, then a message whose follow-up Devin answered correctly with 13 (matching git ls-tree -d at 03930bd9); stop returned status exit; acus_consumed 0.0. History: 2026-10-26 the owner wanted Devin Cloud as a peer but authorized no budget; a user-scope DEVIN_API_KEY from another org then got 403 on the personal org.",
+      "reason": "Cloud sessions run under the per-session ACU cap and concurrency cap in cloudBudgetAuthorization. The adapter, its spend and concurrency guards and its key handling are covered by tests/Test-DevinCloud.ps1 with the HTTP function mocked.",
       "ownerAction": "Rotate the agenthub-dispatch key before cloudBudgetAuthorization.keyExpiresOn (2027-02-17). Decide whether to set an org-level per-session limit (the v3 Organization max_session_acu_limit) as a backstop for MCP-created sessions; none is set.",
       "ownerDirection": "2026-11-19: 'Devin cloud and api are OK now' and 'it should be a first class agent from now'. Default per-session max_acu_limit 10 (a task may pass a higher explicit value); at most 3 Devin Cloud sessions this dispatcher tagged running at once."
     },

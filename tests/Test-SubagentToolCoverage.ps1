@@ -70,7 +70,11 @@ function Report([string]$Name, [bool]$Passed, [string]$Detail) {
 # enforces this repo-wide.
 # ---------------------------------------------------------------------------
 $formats = Get-Content -LiteralPath (Join-Path $repoRoot 'registry\subagent-formats.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+. (Join-Path $PSScriptRoot 'lib\PrivateOverlay.ps1')
+# The public registry ships no subagent package; agents come from the private overlay's rows.
+$overlay = Resolve-AgentHubTestOverlay -RepositoryRoot $repoRoot
 $capabilities = Get-Content -LiteralPath (Join-Path $repoRoot 'registry\capabilities.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$capabilities.capabilities = @(Get-AgentHubEffectiveCapabilities -CapabilitiesDocument $capabilities -OverlayRoot $overlay.Root)
 
 # ---------------------------------------------------------------------------
 # Canonical tool extraction.
@@ -108,7 +112,7 @@ function Get-CanonicalAgentTools {
 # Every (capability, agent) pair that actually exists on disk.
 $agentRecords = [Collections.Generic.List[object]]::new()
 foreach ($cap in $capabilities.capabilities) {
-    $agentsDir = Join-Path $repoRoot (Join-Path $cap.canonicalSource 'agents')
+    $agentsDir = Join-Path (Resolve-AgentHubPackageRoot -RepositoryRoot $repoRoot -Capability $cap -OverlayRoot $overlay.Root) 'agents'
     if (-not (Test-Path -LiteralPath $agentsDir)) { continue }
     foreach ($file in @(Get-ChildItem -LiteralPath $agentsDir -Filter '*.agent.md' -File)) {
         $parsed = Get-CanonicalAgentTools -Path $file.FullName
@@ -120,6 +124,10 @@ foreach ($cap in $capabilities.capabilities) {
     }
 }
 
+if ($agentRecords.Count -eq 0 -and -not $overlay.Root) {
+    Write-Host "SKIP: no public capability ships agents and there is no overlay to supply them -- $($overlay.Reason)"
+    exit 0
+}
 # Hosts that translate tool names at all. A host with toolMap null (codex,
 # opencode) passes every canonical tool through verbatim and therefore drops
 # nothing -- it has no translation table to be incomplete.

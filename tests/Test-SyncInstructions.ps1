@@ -35,8 +35,6 @@ $hostExe = (Get-Process -Id $PID).Path
 # file. -LocalAppData '' keeps the machine-wide overlay-required marker out of
 # the parent's resolution, mirroring the child's synthetic -UserProfile data root.
 $canonicalPolicyPath = Resolve-AgentHubPolicyPath -RepositoryRoot $repoRoot -LocalAppData ''
-$startupPolicyPath = Join-Path (Split-Path -Parent $canonicalPolicyPath) 'global-agent-policy.startup.md'
-$renderPolicyPath = if (Test-Path -LiteralPath $startupPolicyPath -PathType Leaf) { $startupPolicyPath } else { $canonicalPolicyPath }
 Write-Host "POLICY: $canonicalPolicyPath"
 
 $failures = [Collections.Generic.List[string]]::new()
@@ -139,7 +137,7 @@ function Test-RenderContractProducesExactBytes {
             # value has to be normalized the same way or this assertion passes
             # in an LF checkout and fails in a CRLF worktree -- the very defect
             # the normalization removed.
-            [IO.File]::ReadAllText($renderPolicyPath).Replace("`r`n", "`n").Replace('{{policyPath}}', $canonicalPolicyPath)
+            [IO.File]::ReadAllText($canonicalPolicyPath).Replace("`r`n", "`n").Replace('{{policyPath}}', $canonicalPolicyPath)
         $actual = [IO.File]::ReadAllText($claudeDest)
         if ($actual -cne $expected) {
             return @{ Passed = $false; Detail = "rendered bytes did not match the render contract exactly. First 200 chars expected=[$($expected.Substring(0,[Math]::Min(200,$expected.Length)))] actual=[$($actual.Substring(0,[Math]::Min(200,$actual.Length)))]" }
@@ -671,7 +669,7 @@ function Test-DuplicateCanonicalPolicyBlockFailsAndPayloadReported {
 $dupCheck = Test-DuplicateCanonicalPolicyBlockFailsAndPayloadReported
 Report 'CORE-17: duplicate canonical policy blocks fail loudly and clean runs report PAYLOAD footprint' $dupCheck.Passed $dupCheck.Detail
 
-function Test-CompactStartupPolicyPreservesDetailAndEnforcesBudget {
+function Test-PolicyRendersVerbatimAndEnforcesBudget {
     $scratch = Join-Path $env:AGENTHUB_TEST_SCRATCH ("agenthub-startup-" + [guid]::NewGuid())
     $fixtureRoot = Join-Path $scratch 'repo'
     $profile = Join-Path $scratch 'home'
@@ -684,20 +682,17 @@ function Test-CompactStartupPolicyPreservesDetailAndEnforcesBudget {
             @{ id = 'compact'; name = 'Compact'; nativePaths = @{ instructions = '{userHome}/AGENTS.md' } }
         ); inactiveAgents = @() } | ConvertTo-Json -Depth 10 |
             Set-Content (Join-Path $fixtureRoot 'registry/agents.json')
-        $detailPath = Join-Path $fixtureRoot 'global-agent-policy.md'
-        $startupPath = Join-Path $fixtureRoot 'global-agent-policy.startup.md'
-        $detail = "# Detail`n<!-- agenthub:canonical -->`n" + ('Detailed-only rule. ' * 4000)
-        [IO.File]::WriteAllText($detailPath, $detail)
-        $compact = "# Startup`n<!-- agenthub:canonical -->`nLoad task detail from {{policyPath}}.`n"
-        [IO.File]::WriteAllText($startupPath, $compact)
+        $policyPath = Join-Path $fixtureRoot 'global-agent-policy.md'
+        $policy = "# Policy`n<!-- agenthub:canonical -->`nShort rule.`n"
+        [IO.File]::WriteAllText($policyPath, $policy)
         $apply = Invoke-SyncInstructions -ExtraArgs @('-Apply', '-RepositoryRoot', $fixtureRoot, '-UserProfile', $profile)
         if ($apply.ExitCode -ne 0) {
             return @{ Passed = $false; Detail = "compact apply failed: $($apply.Output)" }
         }
         $deployed = [IO.File]::ReadAllText((Join-Path $profile 'AGENTS.md'))
-        if (-not $deployed.Contains($detailPath) -or $deployed.Contains('Detailed-only rule') -or
-            $deployed.Contains('{{policyPath}}') -or [IO.File]::ReadAllText($detailPath) -cne $detail) {
-            return @{ Passed = $false; Detail = 'startup must link to preserved detail without inlining it' }
+        if (-not $deployed.Contains('Short rule') -or
+            [IO.File]::ReadAllText($policyPath) -cne $policy) {
+            return @{ Passed = $false; Detail = 'policy must render verbatim and leave the source untouched' }
         }
         $again = Invoke-SyncInstructions -ExtraArgs @('-Apply', '-RepositoryRoot', $fixtureRoot, '-UserProfile', $profile)
         if ($again.ExitCode -ne 0 -or $again.Output -notmatch 'updated=0') {
@@ -710,7 +705,7 @@ function Test-CompactStartupPolicyPreservesDetailAndEnforcesBudget {
             '-ExistingManagedInstructionFiles', $legacyPath)
         $legacyBody = [IO.File]::ReadAllText($legacyPath)
         if ($legacy.ExitCode -ne 0 -or -not $legacyBody.StartsWith($frontMatter) -or
-            $legacyBody.Contains('Legacy detail') -or -not $legacyBody.Contains($detailPath)) {
+            $legacyBody.Contains('Legacy detail') -or -not $legacyBody.Contains('Short rule')) {
             return @{ Passed = $false; Detail = "explicit managed migration did not preserve native front matter: $($legacy.Output)" }
         }
         [IO.File]::WriteAllText($legacyPath, 'Owner-authored instructions.')
@@ -720,14 +715,14 @@ function Test-CompactStartupPolicyPreservesDetailAndEnforcesBudget {
             return @{ Passed = $false; Detail = 'explicit migration must refuse owner-authored instructions' }
         }
         foreach ($bad in @(
-            ("# Startup`n<!-- agenthub:canonical -->`n" + ('x' * 8001)),
+            ("# Policy`n<!-- agenthub:canonical -->`n" + ('x' * 8001)),
             '',
-            "# Startup`n<!-- agenthub:canonical -->`n{{unknown}}"
+            "# Policy`n<!-- agenthub:canonical -->`n{{unknown}}"
         )) {
-            [IO.File]::WriteAllText($startupPath, $bad)
+            [IO.File]::WriteAllText($policyPath, $bad)
             $rejected = Invoke-SyncInstructions -ExtraArgs @('-Apply', '-RepositoryRoot', $fixtureRoot, '-UserProfile', $profile)
             if ($rejected.ExitCode -eq 0 -or [IO.File]::ReadAllText((Join-Path $profile 'AGENTS.md')) -cne $deployed) {
-                return @{ Passed = $false; Detail = 'invalid or oversized startup policy must fail before deployment' }
+                return @{ Passed = $false; Detail = 'invalid or oversized policy must fail before deployment' }
             }
         }
         return @{ Passed = $true; Detail = $null }
@@ -737,8 +732,8 @@ function Test-CompactStartupPolicyPreservesDetailAndEnforcesBudget {
         Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
-$compactCheck = Test-CompactStartupPolicyPreservesDetailAndEnforcesBudget
-Report 'compact startup links preserved detail, is idempotent, and rejects invalid payloads before writing' $compactCheck.Passed $compactCheck.Detail
+$compactCheck = Test-PolicyRendersVerbatimAndEnforcesBudget
+Report 'policy renders verbatim, is idempotent, and rejects invalid payloads before writing' $compactCheck.Passed $compactCheck.Detail
 
 if ($failures.Count -gt 0) {
     Write-Host "RESULT: $($failures.Count) failed, $($reported - $failures.Count) passed" -ForegroundColor Red

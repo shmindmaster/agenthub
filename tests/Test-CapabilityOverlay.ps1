@@ -2,7 +2,7 @@
 <#
 The personal overlay is opt-in. With overlays/personal present, private
 capabilities stay in the effective graph. AGENTHUB_OVERLAY=off drops them.
-policy-core.md must not carry owner identity.
+global-agent-policy.md must not carry owner identity.
 #>
 [CmdletBinding()]
 param()
@@ -56,8 +56,8 @@ function Test-OverlayOnIncludesPrivate {
                 return @{ Passed = $false; Detail = "overlay on dropped enabled private capability '$privateId'" }
             }
         }
-        if ($ids -notcontains 'product') {
-            return @{ Passed = $false; Detail = 'overlay on dropped public capability product' }
+        if ($ids -notcontains 'security') {
+            return @{ Passed = $false; Detail = 'overlay on dropped public capability security' }
         }
         return @{ Passed = $true; Detail = $null }
     } finally {
@@ -80,8 +80,8 @@ function Test-OverlayOffDropsPrivate {
             return @{ Passed = $false; Detail = "public graph still contains private capabilities: $($privateCaps -join ', ')" }
         }
         $ids = @($effective | ForEach-Object { [string]$_.id })
-        if ($ids -notcontains 'product') {
-            return @{ Passed = $false; Detail = 'public graph dropped product' }
+        if ($ids -notcontains 'security') {
+            return @{ Passed = $false; Detail = 'public graph dropped security' }
         }
         return @{ Passed = $true; Detail = $null }
     } finally {
@@ -92,9 +92,9 @@ function Test-OverlayOffDropsPrivate {
 
 function Test-PolicyCoreHasNoOwnerIdentity {
     param([Parameter(Mandatory)][string]$OverlayRoot)
-    $core = Get-Content -LiteralPath (Join-Path $repoRoot 'policy-core.md') -Raw -Encoding UTF8
+    $core = Get-Content -LiteralPath (Join-Path $repoRoot 'global-agent-policy.md') -Raw -Encoding UTF8
     if ($core -match 'OneDrive|[A-Z]:\\Users\\') {
-        return @{ Passed = $false; Detail = "policy-core.md contains personal/private marker: $($Matches[0])" }
+        return @{ Passed = $false; Detail = "global-agent-policy.md contains personal/private marker: $($Matches[0])" }
     }
     $compiledPath = Join-Path $OverlayRoot 'global-agent-policy.md'
     if (-not (Test-Path -LiteralPath $compiledPath -PathType Leaf)) {
@@ -102,7 +102,7 @@ function Test-PolicyCoreHasNoOwnerIdentity {
     }
     $compiled = Get-Content -LiteralPath $compiledPath -Raw -Encoding UTF8
     if ([string]::IsNullOrWhiteSpace($compiled) -or $compiled -eq $core) {
-        return @{ Passed = $false; Detail = 'compiled personal policy is empty or identical to public policy-core.md' }
+        return @{ Passed = $false; Detail = 'compiled personal policy is empty or identical to public global-agent-policy.md' }
     }
     return @{ Passed = $true; Detail = $null }
 }
@@ -122,8 +122,8 @@ function Test-SyntheticOverlaySchemaAndPublicOnlyValidation {
         $resolved = Get-AgentHubOverlayRoot -RepositoryRoot $repoRoot
         $effective = @(Get-AgentHubEffectiveCapabilities -CapabilitiesDocument $capabilities -OverlayRoot $resolved)
         $ids = @($effective | ForEach-Object { [string]$_.id })
-        if ($ids -notcontains 'synthetic-private' -or $ids -notcontains 'product') {
-            return @{ Passed = $false; Detail = "synthetic overlay v1 did not merge synthetic-private alongside product" }
+        if ($ids -notcontains 'synthetic-private' -or $ids -notcontains 'security') {
+            return @{ Passed = $false; Detail = "synthetic overlay v1 did not merge synthetic-private alongside security" }
         }
 
         # 2. Unknown schemaVersion in overlay.json fails loudly before mutation.
@@ -166,7 +166,7 @@ $behaviors = @(
     @{ Name = 'AGENTHUB_OVERLAY=off drops private capabilities'; NeedsOverlay = $false; Run = { Test-OverlayOffDropsPrivate } }
     @{ Name = 'synthetic overlay v1 loads private rows, unknown schemaVersion fails loudly, and public-only validation passes'; NeedsOverlay = $false; Run = { Test-SyntheticOverlaySchemaAndPublicOnlyValidation } }
     @{ Name = 'overlay on keeps private capabilities in the effective graph'; NeedsOverlay = $true; Run = { Test-OverlayOnIncludesPrivate -OverlayRoot $overlay.Root } }
-    @{ Name = 'policy-core has no personal markers and compiled overlay policy resolves distinctly'; NeedsOverlay = $true; Run = { Test-PolicyCoreHasNoOwnerIdentity -OverlayRoot $overlay.Root } }
+    @{ Name = 'public policy has no personal markers and compiled overlay policy resolves distinctly'; NeedsOverlay = $true; Run = { Test-PolicyCoreHasNoOwnerIdentity -OverlayRoot $overlay.Root } }
 )
 foreach ($behavior in $behaviors) {
     if ($behavior.NeedsOverlay -and -not $overlay.Root) { continue }

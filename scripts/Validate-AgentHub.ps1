@@ -224,6 +224,8 @@ if (@($pluginFormats.hosts | Where-Object id -eq 'opencode').manifest) {
 }
 
 foreach ($packageName in @('product')) {
+  # The product package lives in the private overlay; check it only where it is tracked here.
+  if (-not (Test-Path -LiteralPath (Join-Path $pluginRoot $packageName) -PathType Container)) { continue }
   $agentFiles = @(Get-ChildItem -LiteralPath (Join-Path $pluginRoot "$packageName\agents") -File -ErrorAction SilentlyContinue)
   if ($agentFiles.Count -eq 0) { Fail "subagent-driven package has no agents: $packageName" }
   foreach ($agentFile in $agentFiles) {

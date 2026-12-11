@@ -11,7 +11,7 @@ read for private content or written.
 | --- | --- |
 | `.agenthub-demo-profile.json` | Marker. `Remove` and a reset `New` delete only a root that carries it for that exact path. |
 | `repo\registry\agents.json` | Snapshot of this checkout's host catalog. |
-| `repo\policy-core.md` | The public portable policy. It has no owner identity, so it is safe to show. |
+| `repo\global-agent-policy.md` | The public portable policy. It has no owner identity, so it is safe to show. |
 | `home\` | The throwaway user profile that host instruction files are written into. |
 
 The default root is `%LOCALAPPDATA%\AgentHub\demo\agenthub-profile`. Pass
@@ -49,7 +49,7 @@ pwsh -NoProfile -File scripts\AgentHubDemoProfile.ps1 -Action New         # one 
 pwsh -NoProfile -File scripts\AgentHubDemoProfile.ps1 -Action Audit       # claude ... missing   (15 missing)
 pwsh -NoProfile -File scripts\AgentHubDemoProfile.ps1 -Action Apply       # claude ... updated   (14 updated)
 pwsh -NoProfile -File scripts\AgentHubDemoProfile.ps1 -Action Audit       # claude ... current   (15 current)
-pwsh -NoProfile -File scripts\AgentHubDemoProfile.ps1 -Action EditPolicy  # + one line in the profile's policy-core.md
+pwsh -NoProfile -File scripts\AgentHubDemoProfile.ps1 -Action EditPolicy  # + one line in the profile's global-agent-policy.md
 pwsh -NoProfile -File scripts\AgentHubDemoProfile.ps1 -Action Diff        # shows that one line
 pwsh -NoProfile -File scripts\AgentHubDemoProfile.ps1 -Action Audit       # claude ... drift     (15 drift)
 pwsh -NoProfile -File scripts\AgentHubDemoProfile.ps1 -Action Apply       # claude ... updated   (14 updated)

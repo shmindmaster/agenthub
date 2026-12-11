@@ -5,36 +5,6 @@
   },
   "plugins": [
     {
-      "name": "ah-product",
-      "source": {
-        "source": "local",
-        "path": "./packages/product"
-      },
-      "policy": {
-        "installation": "AVAILABLE",
-        "authentication": "ON_INSTALL"
-      },
-      "category": "Developer Tools",
-      "interface": {
-        "displayName": "AgentHub Product"
-      }
-    },
-    {
-      "name": "ah-browser-workflows",
-      "source": {
-        "source": "local",
-        "path": "./packages/browser-workflows"
-      },
-      "policy": {
-        "installation": "AVAILABLE",
-        "authentication": "ON_USE"
-      },
-      "category": "Productivity",
-      "interface": {
-        "displayName": "AgentHub Browser Workflows"
-      }
-    },
-    {
       "name": "ah-agent-audit",
       "source": {
         "source": "local",

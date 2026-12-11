@@ -17,10 +17,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Public packages are repo-relative. Private packages resolve through the same
 # overlay roots CapabilityGraph uses: AGENTHUB_OVERLAY, overlays/personal, then
 # the sibling agenthub-private clone (overlay.json marker).
-_PUBLIC_PACKAGES = {
-    "ah-product": "packages/product",
-    "ah-browser-workflows": "packages/browser-workflows",
-}
+_PUBLIC_PACKAGES = {"ah-agent-audit": "packages/agent-audit"}
 # Every overlay package with a root plugin.json is buildable as ah-<folder>, so a
 # private package added to the overlay needs no edit here.
 

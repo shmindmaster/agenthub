@@ -142,7 +142,7 @@ function Test-SystemdUnitLineEndingsAreStable {
 
 # --- Behavior 4: if git is unavailable, fail loudly instead of returning a wrong hash. ---
 function Test-UnavailableGitFailsLoudly {
-    $packageDir = Join-Path $repoRoot 'packages\product'
+    $packageDir = Join-Path $repoRoot 'packages\security'
     $originalPath = $env:PATH
     try {
         $sep = [IO.Path]::PathSeparator
