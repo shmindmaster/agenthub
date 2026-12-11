@@ -88,6 +88,43 @@ try {
     Assert-True ($merged.activationPolicy.pluginOnly.hosts.claude.'owner-direct' -eq 'owner-configured direct entry') 'overlay pluginOnly entry did not merge into an existing host'
     Assert-True ($merged.activationPolicy.pluginOnly.hosts.zcode.'owner-direct' -eq 'owner-configured direct entry') 'overlay pluginOnly entry did not add a missing host'
     Assert-True (($merged.activationPolicy.preferenceOrder -join ',') -eq 'shared-remote,on-demand-local') 'pluginOnly overlay merge dropped activationPolicy.preferenceOrder'
+
+    @'
+{
+  "maintainerSharedSkills": {
+    "skills": [
+      {
+        "name": "sample-skill",
+        "kind": "mirror",
+        "sourcePath": "C:/private/canonical",
+        "files": [ "SKILL.md" ],
+        "reason": "overlay reason wins"
+      },
+      {
+        "name": "added-skill",
+        "kind": "home-canonical",
+        "reason": "overlay addition"
+      }
+    ]
+  }
+}
+'@ | Set-Content -LiteralPath (Join-Path $overlayScratch 'privacy\native-connectors.json') -Encoding UTF8 -NoNewline
+    $publicConnectors = [pscustomobject]@{
+        schemaVersion = 1
+        managedMarketplaces = @()
+        maintainerSharedSkills = [pscustomobject]@{
+            policy = 'public policy stays'
+            skills = @(
+                [pscustomobject]@{ name = 'sample-skill'; kind = 'home-canonical'; reason = 'public reason' }
+            )
+        }
+    }
+    $mergedConnectors = Merge-AgentHubRegistryOverlay -Document $publicConnectors -Name 'native-connectors.json' -RepositoryRoot $repoRoot
+    $sampleSkill = @($mergedConnectors.maintainerSharedSkills.skills | Where-Object { $_.name -eq 'sample-skill' } | Select-Object -First 1)[0]
+    $addedSkill = @($mergedConnectors.maintainerSharedSkills.skills | Where-Object { $_.name -eq 'added-skill' } | Select-Object -First 1)[0]
+    Assert-True ($sampleSkill.kind -eq 'mirror' -and $sampleSkill.sourcePath -eq 'C:/private/canonical' -and $sampleSkill.reason -eq 'overlay reason wins') 'overlay maintainer shared-skill row did not replace the same-name public row'
+    Assert-True ($null -ne $addedSkill -and $addedSkill.kind -eq 'home-canonical') 'overlay maintainer shared-skill row did not add a missing name'
+    Assert-True ($mergedConnectors.maintainerSharedSkills.policy -eq 'public policy stays') 'maintainer shared-skill overlay merge dropped the public policy'
 } finally {
     if ($null -eq $previousOverlay) { Remove-Item Env:AGENTHUB_OVERLAY -ErrorAction SilentlyContinue }
     else { $env:AGENTHUB_OVERLAY = $previousOverlay }
@@ -285,10 +322,18 @@ foreach ($strayHook in (Join-Path $userHome '.cursor/hooks.json'), (Join-Path $u
     Assert-True (-not (Test-Path -LiteralPath $strayHook)) "a hook file outside any plugin is back: $strayHook"
 }
 
-# Native Codex distribution and explicitly registered vendor installer receipts
-# are permitted. All other loose entries still fail the check.
+# Receipt-verified vendor skills and overlay-declared maintainer skills are
+# permitted. All other loose entries still fail the check.
 . (Join-Path $repoRoot 'scripts/lib/SharedSkillOwnership.ps1')
-$nativeConnectors = Get-Content -LiteralPath (Join-Path $repoRoot 'registry/native-connectors.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$nativeConnectors = Read-AgentHubRegistryDocument -RepositoryRoot $repoRoot -Name 'native-connectors.json'
+foreach ($row in @($nativeConnectors.maintainerSharedSkills.skills)) {
+    Assert-True (-not [string]::IsNullOrWhiteSpace([string]$row.name) -and [string]$row.name -notmatch '[\\/]') "maintainerSharedSkills has an invalid skill name '$($row.name)'"
+    Assert-True ([string]$row.kind -in @('mirror', 'home-canonical')) "maintainerSharedSkills/$($row.name) has invalid kind '$($row.kind)'"
+    Assert-True (-not [string]::IsNullOrWhiteSpace([string]$row.reason)) "maintainerSharedSkills/$($row.name) has no reason"
+    if ([string]$row.kind -eq 'mirror') {
+        Assert-True (-not [string]::IsNullOrWhiteSpace([string]$row.sourcePath) -and $null -ne $row.files -and @($row.files).Count -gt 0) "maintainerSharedSkills/$($row.name) mirror lacks a sourcePath or files"
+    }
+}
 $loose = @(Get-UnmanagedSharedSkills -UserProfile $userHome -NativeConnectors $nativeConnectors)
 Assert-True ($loose.Count -eq 0) "~/.agents/skills has unmanaged loose entries: $($loose.Name -join ', ')"
 

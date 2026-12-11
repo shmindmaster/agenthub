@@ -12,8 +12,9 @@ them over the public document:
   mcps.json              overlay mcpServers rows are merged by id; activationPolicy.pluginOnly
                          host entries are merged by host and key
   native-connectors.json overlay managedMarketplaces rows are merged by hostId + name;
-                         hostExposures lists are unioned into each host's exposures and
-                         onDemandLocalMcpIds into lifecyclePolicy.onDemandLocalMcpIds
+                         hostExposures lists are unioned into each host's exposures,
+                         onDemandLocalMcpIds into lifecyclePolicy.onDemandLocalMcpIds,
+                         and maintainerSharedSkills.skills rows are merged by name
   inference-providers.json
                          the overlay may replace provider, models and legacyProviderIds
 
@@ -158,6 +159,31 @@ function Merge-AgentHubConnectorExposures {
         $policy = $Document.lifecyclePolicy
         $merged = @($policy.onDemandLocalMcpIds) + @($Extra.onDemandLocalMcpIds | Where-Object { $_ -notin @($policy.onDemandLocalMcpIds) })
         $policy.onDemandLocalMcpIds = @($merged)
+    }
+    if ($Extra.PSObject.Properties['maintainerSharedSkills']) {
+        if (-not $Document.PSObject.Properties['maintainerSharedSkills']) {
+            Set-AgentHubRegistryProperty -Target $Document -Name 'maintainerSharedSkills' -Value ([pscustomobject]@{ skills = @() })
+        }
+        $targetBlock = $Document.maintainerSharedSkills
+        if (-not $targetBlock.PSObject.Properties['skills']) {
+            Set-AgentHubRegistryProperty -Target $targetBlock -Name 'skills' -Value @()
+        }
+        $rows = @($targetBlock.skills)
+        foreach ($row in @($Extra.maintainerSharedSkills.skills)) {
+            $name = [string]$row.name
+            if ([string]::IsNullOrWhiteSpace($name)) {
+                throw "Overlay native-connectors.json has a maintainerSharedSkills.skills row with no name."
+            }
+            $existing = @($rows | Where-Object { [string]$_.name -ceq $name } | Select-Object -First 1)
+            if ($existing.Count -gt 0) {
+                foreach ($field in $row.PSObject.Properties) {
+                    Set-AgentHubRegistryProperty -Target $existing[0] -Name $field.Name -Value $field.Value
+                }
+            } else {
+                $rows += $row
+            }
+        }
+        $targetBlock.skills = @($rows)
     }
 }
 
