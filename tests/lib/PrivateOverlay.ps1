@@ -77,12 +77,17 @@ function Read-AgentHubTestPolicy {
     }
     $result = $rootText
     foreach ($domain in $Domains) {
-        $reference = '(?m)^- Before [^\r\n]*Read `(?<guidancePath>[^`]*guidance[\\/]' + [regex]::Escape($domain) + '\.md)`\.'
+        $reference = '(?m)^- [^\r\n]*Read `(?<guidancePath>[^`]*guidance[\\/]' + [regex]::Escape($domain) + '\.md)`\.'
         if ($rootText -notmatch $reference) { throw "No mandatory task-specific load for guidance/$domain.md" }
         $declaredPath = $Matches['guidancePath']
-        $path = Join-Path (Split-Path -Parent $PolicyPath) "guidance\$domain.md"
-        if (-not [IO.Path]::IsPathRooted($declaredPath) -or
-            -not [IO.Path]::GetFullPath($declaredPath).Equals([IO.Path]::GetFullPath($path), [StringComparison]::OrdinalIgnoreCase)) {
+        $policyRoot = Split-Path -Parent $PolicyPath
+        $path = Join-Path $policyRoot "guidance\$domain.md"
+        $resolvedDeclared = if ([IO.Path]::IsPathRooted($declaredPath)) {
+            [IO.Path]::GetFullPath($declaredPath)
+        } else {
+            [IO.Path]::GetFullPath((Join-Path $policyRoot $declaredPath))
+        }
+        if (-not $resolvedDeclared.Equals([IO.Path]::GetFullPath($path), [StringComparison]::OrdinalIgnoreCase)) {
             throw "Task-specific load must name the exact canonical guidance/$domain.md"
         }
         if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing required guidance/$domain.md" }
