@@ -127,6 +127,17 @@ export function readInstructionFile(path) {
 }
 
 /**
+ * @param {InstructionFile} file
+ * @param {string | null} owner
+ */
+export function withInstructionOwnership(file, owner) {
+  return {
+    ...file,
+    ownership: { owner, evidence: owner ? 'registry' : file.managed ? 'managed-marker' : 'unknown' },
+  };
+}
+
+/**
  * Lists rule files (Markdown/MDC) in a rules directory, for hosts such as
  * Cursor whose global instructions are a directory of rules.
  * @param {string} dir

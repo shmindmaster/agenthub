@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path';
 import { buildHostCatalog, buildProjectCatalog, createPathContext, packageRoot } from './hosts.js';
 import { commandExists, commandProgram, isLoopback, readMcpSource, runnerPackage, unpinnedPackage } from './mcp.js';
 import { scrubString } from './scrub.js';
-import { listRuleFiles, listSkills, readInstructionFile } from './files.js';
+import { listRuleFiles, listSkills, readInstructionFile, withInstructionOwnership } from './files.js';
 import { checkGrokMcp, inspectAutoClaw, inspectDevin, inspectZCode } from './native.js';
 
 export const REPORT_SCHEMA_VERSION = 1;
@@ -329,13 +329,7 @@ function inspectHost(host, ctx, env, findings, detectOnPath) {
     },
     instructions: {
       ownedBy: host.instructionsOwnedBy,
-      files: presentInstructions.map((file) => ({
-        ...file,
-        ownership: {
-          owner: host.instructionsOwnedBy,
-          evidence: host.instructionsOwnedBy ? 'registry' : file.managed ? 'managed-marker' : 'unknown',
-        },
-      })),
+      files: presentInstructions.map((file) => withInstructionOwnership(file, host.instructionsOwnedBy)),
       expected: instructionFiles.filter((f) => !f.exists).map((f) => f.path),
       estimatedTokens: presentInstructions.reduce((n, f) => n + f.estimatedTokens, 0),
     },
