@@ -83,7 +83,7 @@ function New-StubDelegatedScript {
         $escapedMarker = $MarkerPath.Replace("'", "''")
         $lines.Add('if ($Apply) {')
         $lines.Add("    New-Item -ItemType Directory -Path (Split-Path -Parent '$escapedMarker') -Force | Out-Null")
-        $lines.Add("    Set-Content -LiteralPath '$escapedMarker' -Value 'invoked' -Encoding UTF8")
+        $lines.Add("    Set-Content -LiteralPath '$escapedMarker' -Value `"HostId=`$HostId PluginId=`$PluginId AutoClawAccount=`$AutoClawAccount`" -Encoding UTF8")
         $lines.Add('}')
     }
     $lines.Add("exit $ExitCode")
@@ -122,13 +122,34 @@ function New-StubRepositoryRoot {
 function Get-DirectorySnapshot {
     param([string]$Path, [string]$ExcludePrefix)
     if (-not (Test-Path -LiteralPath $Path)) { return @() }
-    $files = @(Get-ChildItem -LiteralPath $Path -Recurse -File)
+    $files = @(Get-ChildItem -LiteralPath $Path -Recurse -File -Force)
     if ($ExcludePrefix) {
         $files = @($files | Where-Object { -not $_.FullName.StartsWith($ExcludePrefix, [StringComparison]::OrdinalIgnoreCase) })
     }
     return @($files |
         ForEach-Object { "$($_.FullName.Substring($Path.Length))=$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash)" } |
         Sort-Object)
+}
+
+function Test-DirectorySnapshotDetectsHiddenChanges {
+    $profile = Join-Path $env:AGENTHUB_TEST_SCRATCH ("agenthub-snapshot-" + [guid]::NewGuid())
+    [void][IO.Directory]::CreateDirectory($profile)
+    try {
+        $empty = @(Get-DirectorySnapshot $profile)
+        $file = Join-Path $profile '.native\settings.json'
+        [void][IO.Directory]::CreateDirectory((Split-Path -Parent $file))
+        [IO.File]::WriteAllText($file, 'before')
+        $before = @(Get-DirectorySnapshot $profile)
+        [IO.File]::WriteAllText($file, 'after')
+        $after = @(Get-DirectorySnapshot $profile)
+        if ($empty.Count -ne 0 -or $before.Count -ne 1 -or $after.Count -ne 1 -or
+            -not (Compare-Object $empty $before) -or -not (Compare-Object $before $after)) {
+            return @{ Passed = $false; Detail = 'snapshot failed to capture an empty profile or detect addition and modification under a hidden directory.' }
+        }
+        return @{ Passed = $true; Detail = $null }
+    } finally {
+        Remove-Item -LiteralPath $profile -Recurse -Force -ErrorAction SilentlyContinue
+    }
 }
 
 # --- Behavior 1: an unknown subcommand exits non-zero and names the valid
@@ -211,9 +232,9 @@ function Test-SyncWithoutApplyPerformsNoWrites {
     Set-Content -LiteralPath $sentinel -Value 'untouched' -Encoding UTF8
     $runtimeExclude = Join-Path (Get-TestProfileLocalData $userProfile) 'AgentHub'
     try {
-        $before = Get-DirectorySnapshot $userProfile -ExcludePrefix $runtimeExclude
+        $before = @(Get-DirectorySnapshot $userProfile -ExcludePrefix $runtimeExclude)
         $result = Invoke-AgentHub -ExtraArgs @('sync', '-RepositoryRoot', $repoRoot, '-UserProfile', $userProfile)
-        $after = Get-DirectorySnapshot $userProfile -ExcludePrefix $runtimeExclude
+        $after = @(Get-DirectorySnapshot $userProfile -ExcludePrefix $runtimeExclude)
         if ($result.ExitCode -ne 0) {
             return @{ Passed = $false; Detail = "'sync' (audit) against the real repository exited $($result.ExitCode), expected 0. Output: $($result.Output)" }
         }
@@ -254,9 +275,9 @@ function Test-InventoryWritesNothing {
     $sentinel = Join-Path $userProfile 'sentinel.txt'
     Set-Content -LiteralPath $sentinel -Value 'untouched' -Encoding UTF8
     try {
-        $before = Get-DirectorySnapshot $userProfile
+        $before = @(Get-DirectorySnapshot $userProfile)
         $result = Invoke-AgentHub -ExtraArgs @('inventory', '-RepositoryRoot', $repoRoot, '-UserProfile', $userProfile)
-        $after = Get-DirectorySnapshot $userProfile
+        $after = @(Get-DirectorySnapshot $userProfile)
         if ($result.ExitCode -ne 0) {
             return @{ Passed = $false; Detail = "'inventory' against the real repository exited $($result.ExitCode), expected 0. Output: $($result.Output)" }
         }
@@ -364,7 +385,10 @@ function Test-ApplyWithoutLegacySelectionPreservesNativeSettings {
             [void][IO.Directory]::CreateDirectory((Split-Path -Parent $path))
             [IO.File]::WriteAllText($path, $nativeFiles[$relative], [Text.UTF8Encoding]::new($false))
         }
-        $before = Get-DirectorySnapshot $userProfile
+        $before = @(Get-DirectorySnapshot $userProfile)
+        if ($before.Count -ne $nativeFiles.Count) {
+            return @{ Passed = $false; Detail = "snapshot captured $($before.Count) of $($nativeFiles.Count) native fixture files." }
+        }
 
         $sync = Invoke-AgentHub -ExtraArgs @('sync', '-Apply', '-RepositoryRoot', $stubRoot, '-UserProfile', $userProfile)
         if ($sync.ExitCode -ne 2 -or $sync.Output -notmatch 'LegacyManagedSync') {
@@ -382,7 +406,7 @@ function Test-ApplyWithoutLegacySelectionPreservesNativeSettings {
             return @{ Passed = $false; Detail = "default plugin apply did not report a no-write skip. Output: $($plugins.Output)" }
         }
 
-        $after = Get-DirectorySnapshot $userProfile
+        $after = @(Get-DirectorySnapshot $userProfile)
         if (Compare-Object $before $after) {
             return @{ Passed = $false; Detail = "default apply changed native model/integration/instruction fixture files. Diff: $(Compare-Object $before $after | Out-String)" }
         }
@@ -428,6 +452,54 @@ function Test-LegacySelectionInvokesWriters {
     }
 }
 
+function Test-ParallelUpdateCommands {
+    $registry = Get-Content -LiteralPath (Join-Path $repoRoot 'registry\native-connectors.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $parallel = @($registry.thirdPartyExtensions.extensions | Where-Object { $_.extensionId -eq 'parallel-agent-skills' })
+    if ($parallel.Count -ne 1) { return @{ Passed = $false; Detail = 'Expected exactly one Parallel extension.' } }
+    foreach ($hostName in @('autoclaw', 'zcode')) {
+        $channel = @($parallel[0].hostChannels | Where-Object { $_.hostId -eq $hostName })
+        if ($channel.Count -ne 1) { return @{ Passed = $false; Detail = "Expected exactly one $hostName channel." } }
+        $tokens = @($channel[0].updateCommand -split '\s+')
+        if (($tokens -join ' ') -notmatch '^pwsh -NoProfile -File scripts/AgentHub\.ps1 plugins ' -or
+            @($tokens | Where-Object { $_ -eq '-LegacyManagedSync' }).Count -ne 1 -or
+            @($tokens | Where-Object { $_ -eq '-Apply' }).Count -ne 1) {
+            return @{ Passed = $false; Detail = "$hostName update must explicitly select the legacy plugin apply." }
+        }
+        $markerDir = Join-Path $env:AGENTHUB_TEST_SCRATCH ("agenthub-parallel-markers-" + [guid]::NewGuid())
+        $stubRoot = New-StubRepositoryRoot -MarkerDir $markerDir
+        $profile = Join-Path $env:AGENTHUB_TEST_SCRATCH ("agenthub-parallel-profile-" + [guid]::NewGuid())
+        try {
+            $argsForEntry = @($tokens | Select-Object -Skip 4 | ForEach-Object {
+                if ($_ -eq '<account-email>') { 'fixture@example.invalid' } else { $_ }
+            }) + @('-RepositoryRoot', $stubRoot, '-UserProfile', $profile)
+            $withoutOptIn = @($argsForEntry | Where-Object { $_ -ne '-LegacyManagedSync' })
+            $skipped = Invoke-AgentHub -ExtraArgs $withoutOptIn
+            if ($skipped.ExitCode -ne 2 -or (Test-Path -LiteralPath $markerDir)) {
+                return @{ Passed = $false; Detail = "$hostName apply without opt-in did not skip all writers." }
+            }
+            $result = Invoke-AgentHub -ExtraArgs $argsForEntry
+            $markers = @(Get-ChildItem -LiteralPath $markerDir -File -ErrorAction SilentlyContinue)
+            if ($result.ExitCode -ne 0 -or $markers.Count -ne 1 -or $markers[0].Name -ne 'Sync-Plugins.ps1.invoked') {
+                return @{ Passed = $false; Detail = "$hostName command did not invoke only the plugin writer: $($result.Output)" }
+            }
+            $recorded = Get-Content -LiteralPath $markers[0].FullName -Raw
+            $expected = "HostId=$hostName PluginId=parallel@parallel-agent-skills"
+            if (-not $recorded.Contains($expected) -or
+                ($hostName -eq 'autoclaw' -and -not $recorded.Contains('AutoClawAccount=fixture@example.invalid'))) {
+                return @{ Passed = $false; Detail = "$hostName command did not forward the intended plugin, host and account." }
+            }
+        } finally {
+            Remove-Item -LiteralPath $stubRoot -Recurse -Force -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath $markerDir -Recurse -Force -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath $profile -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+    return @{ Passed = $true; Detail = $null }
+}
+
+$snapshot = Test-DirectorySnapshotDetectsHiddenChanges
+Report 'snapshots detect additions and changes beneath hidden directories, including from empty profiles' $snapshot.Passed $snapshot.Detail
+
 $r1 = Test-UnknownSubcommandExitsNonZeroAndListsValidOnes
 Report 'an unknown subcommand exits non-zero and names the valid subcommands' $r1.Passed $r1.Detail
 
@@ -457,6 +529,9 @@ Report "default sync/plugins apply preserves native model defaults, integrations
 
 $r9 = Test-LegacySelectionInvokesWriters
 Report "explicit -LegacyManagedSync invokes the selected legacy writers" $r9.Passed $r9.Detail
+
+$parallelUpdate = Test-ParallelUpdateCommands
+Report 'Parallel update commands explicitly opt in and dispatch only the selected host and plugin' $parallelUpdate.Passed $parallelUpdate.Detail
 
 if ($failures.Count -gt 0) {
     Write-Host "RESULT: $($failures.Count) failed, $($reported - $failures.Count) passed" -ForegroundColor Red

@@ -49,6 +49,14 @@ utility and is not activated by these commands. `init` scaffolds local
 AgentHub files and does not write host configuration. Public-only doctor and
 migration usage does not require the private repository.
 
+For the recorded Parallel plugin on AutoClaw or ZCode, the registry specifies
+an explicit legacy plugin opt-in scoped to that host and
+`parallel@parallel-agent-skills`. This can register or refresh the upstream
+marketplace as well as install or update the selected plugin; it does not run
+the broad `sync` workflow. AutoClaw also requires an explicit account. Review
+the target first; these Windows desktop applies require the invoking profile,
+published plugin sources, and the target application to be closed.
+
 ## Ownership-scoped migration
 
 `agenthub migrate` changes only the content between one matching pair of
@@ -60,10 +68,11 @@ AgentHub-managed text
 <!-- /agenthub:owned:my-policy -->
 ```
 
-Preview first; apply requires the current whole-file SHA-256 and a journal
-path. Files with missing or ambiguous markers are not changed. The migration
-preserves content outside the marked block, is idempotent, and refuses to
-overwrite a block changed since migration during rollback.
+Preview first. Apply and rollback writes are temporarily disabled because the
+current filesystem replacement cannot guarantee preservation of concurrent
+edits or file metadata. Preview displays digests for the input file and the
+normalized replacement. Files with missing or ambiguous markers are not changed.
+Existing journals can be previewed, including conflict detection.
 
 ```bash
 agenthub migrate --help

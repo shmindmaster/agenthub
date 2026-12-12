@@ -125,7 +125,7 @@ To audit the agent configs in a repository and get GitHub code scanning alerts, 
 
 ## Explicit, ownership-scoped migration
 
-Migration is separate from diagnosis and always explicit. It previews first, requires an expected input SHA-256 to apply, edits only a uniquely marked `agenthub:owned:<id>` block, preserves surrounding text, and writes a journal for conflict-aware rollback. Unknown or ambiguous ownership is left untouched.
+Migration is separate from diagnosis and previews changes only for uniquely marked `agenthub:owned:<id>` blocks. Applying or rolling back changes is temporarily disabled: the current replacement mechanism cannot guarantee preservation of concurrent edits and file metadata. Existing journals can still be previewed; unknown or ambiguous ownership is left untouched.
 
 ```bash
 agenthub migrate --help

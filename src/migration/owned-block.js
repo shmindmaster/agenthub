@@ -17,7 +17,7 @@ import { basename, dirname, resolve } from 'node:path';
  * Replace only the content inside an explicitly owned instruction block.
  * Files without one unambiguous owner marker are deliberately not migrated.
  *
- * @param {{ file: string, owner: string, replacementFile: string, expectedSha256?: string, apply?: boolean, journal?: string }} options
+ * @param {{ file: string, owner: string, replacementFile: string, expectedSha256?: string, expectedReplacementSha256?: string, apply?: boolean, journal?: string }} options
  */
 export function migrateOwnedBlock(options) {
   const file = resolve(options.file);
@@ -25,18 +25,27 @@ export function migrateOwnedBlock(options) {
   const original = readUtf8File(file);
   const replacement = normalizeReplacement(readUtf8File(resolve(options.replacementFile)), owner, original);
   const block = locateBlock(original, owner);
-
-  if (block.content === replacement) {
-    return { status: 'unchanged', file, owner, sha256: hash(original), content: original };
-  }
-
   const actualSha256 = hash(original);
   const expectedSha256 = options.expectedSha256?.toLowerCase();
+  const replacementSha256 = hash(replacement);
+  const expectedReplacementSha256 = options.expectedReplacementSha256?.toLowerCase();
   if (expectedSha256 && !/^[a-f0-9]{64}$/.test(expectedSha256)) {
     throw new Error('--expected-sha256 must be a 64-character SHA-256 hex digest');
   }
   if (options.apply && !expectedSha256) {
     throw new Error('--expected-sha256 is required with --apply');
+  }
+  if (expectedReplacementSha256 && !/^[a-f0-9]{64}$/.test(expectedReplacementSha256)) {
+    throw new Error('--expected-replacement-sha256 must be a 64-character SHA-256 hex digest');
+  }
+  if (options.apply && !expectedReplacementSha256) {
+    throw new Error('--expected-replacement-sha256 is required with --apply');
+  }
+  if (expectedReplacementSha256 && expectedReplacementSha256 !== replacementSha256) {
+    throw new Error(`replacement changed: expected SHA-256 ${expectedReplacementSha256}, found ${replacementSha256}`);
+  }
+  if (block.content === replacement) {
+    return { status: 'unchanged', file, owner, sha256: actualSha256, replacementSha256, content: original };
   }
   if (expectedSha256 && expectedSha256 !== actualSha256) {
     throw new Error(`input changed: expected SHA-256 ${expectedSha256}, found ${actualSha256}`);
@@ -44,9 +53,10 @@ export function migrateOwnedBlock(options) {
 
   const updated = original.slice(0, block.start) + replacement + original.slice(block.end);
   if (!options.apply) {
-    return { status: 'preview', file, owner, sha256: actualSha256, content: updated, before: block.content, after: replacement };
+    return { status: 'preview', file, owner, sha256: actualSha256, replacementSha256, content: updated, before: block.content, after: replacement };
   }
 
+  assertSafeMutationAvailable();
   if (!options.journal) throw new Error('--journal is required with --apply so this migration can be rolled back');
   const journal = resolve(options.journal);
   if (samePath(file, journal)) throw new Error('the journal path must not be the target file');
@@ -95,6 +105,7 @@ export function rollbackOwnedBlock(options) {
     return { status: 'preview', file: record.file, owner: record.owner, content: restored, before: block.content, after: record.beforeBlock };
   }
 
+  assertSafeMutationAvailable();
   const latest = readUtf8File(record.file);
   const latestBlock = locateBlock(latest, record.owner);
   if (hash(latestBlock.content) !== record.afterBlockSha256) {
@@ -102,6 +113,10 @@ export function rollbackOwnedBlock(options) {
   }
   atomicReplace(record.file, latest.slice(0, latestBlock.start) + record.beforeBlock + latest.slice(latestBlock.end));
   return { status: 'rolled-back', file: record.file, owner: record.owner };
+}
+
+function assertSafeMutationAvailable() {
+  throw new Error('apply is unavailable: concurrent-write and file metadata preservation cannot be guaranteed; use preview only');
 }
 
 /** @param {string} owner */

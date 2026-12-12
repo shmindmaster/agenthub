@@ -5,9 +5,11 @@ const MIGRATE_HELP = `agenthub migrate — explicitly replace one AgentHub-owned
 
 Usage:
   agenthub migrate --file <path> --owner <id> --replacement-file <path> [--expected-sha256 <hash>]
-  agenthub migrate --file <path> --owner <id> --replacement-file <path> --expected-sha256 <hash> --journal <path> --apply
+  agenthub migrate --file <path> --owner <id> --replacement-file <path> --expected-sha256 <hash> --expected-replacement-sha256 <hash> --journal <path> --apply
 
-The default is a read-only preview. Apply requires an exact input-file SHA-256,
+The default is a read-only preview. Apply is currently unavailable while safe
+concurrent writes and file metadata preservation are unresolved. Apply requires
+exact input-file and normalized replacement SHA-256 digests from the preview,
 a unique <!-- agenthub:owned:<id> --> marker pair, and a new journal path.
 Only the content inside that marked block is changed; all other text is kept.
 Files with missing or ambiguous ownership markers are left unchanged.
@@ -18,7 +20,8 @@ const ROLLBACK_HELP = `agenthub rollback — preview or restore one journaled Ag
 Usage:
   agenthub rollback --journal <path> [--apply]
 
-Rollback is a read-only preview unless --apply is explicit. It restores only
+Rollback is currently read-only: --apply is unavailable while safe concurrent
+writes and file metadata preservation are unresolved. It restores only
 when the owned block still matches the migrated version; later edits to that
 block are reported as conflicts. Unrelated edits outside the block are kept.
 `;
@@ -46,15 +49,17 @@ export function runMigrationCommand(command, argv) {
         owner: options.owner,
         replacementFile: options['replacement-file'],
         expectedSha256: options['expected-sha256'],
+        expectedReplacementSha256: options['expected-replacement-sha256'],
         journal: options.journal,
         apply: options.apply,
       });
       if (result.status === 'preview') {
         process.stdout.write(`Preview: replace the '${result.owner}' block in ${result.file}\n`);
         process.stdout.write(`Input SHA-256: ${result.sha256}\n`);
+        process.stdout.write(`Replacement SHA-256: ${result.replacementSha256}\n`);
         process.stdout.write(`--- owned block before\n${prefixLines(result.before, '-')}`);
         process.stdout.write(`+++ owned block after\n${prefixLines(result.after, '+')}`);
-        process.stdout.write(`No files changed. Apply with --expected-sha256 ${result.sha256} --journal <new-path> --apply.\n`);
+        process.stdout.write('No files changed. Apply is currently unavailable; retain the preview digests for a future supported migration.\n');
       } else if (result.status === 'applied') {
         process.stdout.write(`Applied owned-block migration to ${result.file}\nJournal: ${result.journal}\nSHA-256: ${result.sha256}\n`);
       } else {
@@ -91,7 +96,7 @@ function parseOptions(argv, command) {
   const options = {};
   const flags = new Set(['apply']);
   const allowed = command === 'migrate'
-    ? new Set(['file', 'owner', 'replacement-file', 'expected-sha256', 'journal', 'apply'])
+    ? new Set(['file', 'owner', 'replacement-file', 'expected-sha256', 'expected-replacement-sha256', 'journal', 'apply'])
     : new Set(['journal', 'apply']);
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];

@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- `agenthub migrate` and `agenthub rollback` preview or apply edits to one explicitly marked AgentHub-owned instruction block. Apply requires the expected input SHA-256; unknown ownership is preserved, repeat runs are idempotent, and rollback detects edits to the migrated block.
+- `agenthub migrate` and `agenthub rollback` preview edits to one explicitly marked AgentHub-owned instruction block. Apply is temporarily disabled until concurrent-edit and file-metadata safety can be guaranteed. Migration previews include input and normalized-replacement SHA-256 digests.
 
 ### Changed
 
