@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
@@ -125,6 +125,29 @@ test('rollback reports a conflict rather than overwriting a changed owned block'
   writeFileSync(f.file, edited);
   assert.throws(() => rollbackOwnedBlock({ journal: f.journal, apply: true }), /rollback conflict/);
   assert.equal(readFileSync(f.file, 'utf8'), edited);
+});
+
+test('migration CLI rejects valued flags, unknown options, duplicates, and mixed help without writing', (t) => {
+  const f = fixture(t);
+  const cli = join(process.cwd(), 'scripts', 'agenthub-cli.mjs');
+  const base = [
+    cli, 'migrate', '--file', f.file, '--owner', owner, '--replacement-file', f.replacementFile,
+    '--expected-sha256', sha256(original), '--journal', f.journal,
+  ];
+  const cases = [
+    { args: [...base, '--apply=false'], message: /--apply does not accept a value/ },
+    { args: [...base, '--bogus'], message: /unknown option '--bogus' for migrate/ },
+    { args: [...base, '--apply', '--apply'], message: /--apply may be specified only once/ },
+    { args: [cli, 'rollback', '--journal', f.journal, '--file', f.file], message: /unknown option '--file' for rollback/ },
+    { args: [cli, 'migrate', '--help', '--apply'], message: /--help must be used alone/ },
+  ];
+  for (const { args, message } of cases) {
+    const result = spawnSync(process.execPath, args, { encoding: 'utf8' });
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr, message);
+    assert.equal(readFileSync(f.file, 'utf8'), original);
+    assert.equal(existsSync(f.journal), false, 'invalid options must not create a journal');
+  }
 });
 
 test('the published Node CLI previews, applies and rolls back a fixture migration', (t) => {

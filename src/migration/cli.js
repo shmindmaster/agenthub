@@ -34,7 +34,7 @@ export function runMigrationCommand(command, argv) {
     return 0;
   }
   try {
-    const options = parseOptions(argv);
+    const options = parseOptions(argv, command);
     if (options.help) {
       process.stdout.write(help);
       return 0;
@@ -82,27 +82,36 @@ export function runMigrationCommand(command, argv) {
   }
 }
 
-/** @param {string[]} argv */
-function parseOptions(argv) {
+/**
+ * @param {string[]} argv
+ * @param {'migrate' | 'rollback'} command
+ */
+function parseOptions(argv, command) {
   /** @type {Record<string, string | boolean>} */
   const options = {};
   const flags = new Set(['apply']);
+  const allowed = command === 'migrate'
+    ? new Set(['file', 'owner', 'replacement-file', 'expected-sha256', 'journal', 'apply'])
+    : new Set(['journal', 'apply']);
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--help' || arg === '-h') {
+      if (argv.length !== 1) throw new Error('--help must be used alone');
       options.help = true;
       continue;
     }
     if (!arg.startsWith('--')) throw new Error(`unexpected argument: ${arg}`);
     const split = arg.indexOf('=');
     const key = (split < 0 ? arg.slice(2) : arg.slice(2, split)).toLowerCase();
+    if (!allowed.has(key)) throw new Error(`unknown option '--${key}' for ${command}`);
+    if (Object.hasOwn(options, key)) throw new Error(`--${key} may be specified only once`);
     if (flags.has(key)) {
+      if (split >= 0) throw new Error(`--${key} does not accept a value`);
       options[key] = true;
       continue;
     }
     const value = split < 0 ? argv[++i] : arg.slice(split + 1);
     if (!value || value.startsWith('--')) throw new Error(`--${key} needs a value`);
-    if (options[key] !== undefined) throw new Error(`--${key} may be specified only once`);
     options[key] = value;
   }
   return options;
