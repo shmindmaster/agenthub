@@ -17,7 +17,7 @@ Applies to current and future portfolio products. Use the product's `AGENTS.md`,
 - [Audit and remediation](#9-audit-and-remediation)
 - [Governing principle](#10-governing-principle)
 - [Hosting and provider evolution](#11-hosting-and-provider-evolution)
-- [GitHub repository portfolio ceiling](#12-github-repository-portfolio-ceiling)
+- [Repository ownership and organization](#12-repository-ownership-and-organization)
 
 ## 1. Production-grade products
 
@@ -114,13 +114,10 @@ Optimise for: production readiness, exceptional UX, durable data, secure archite
 - Extract embedded document text locally first. Evaluate Textract on scanned pages that need OCR and verify any required form or table extraction. Preserve source bytes, page coordinates, provenance and reviewer corrections. Keep calculations, authorization and other deterministic decisions in application code.
 - Keep an existing provider when it supplies required behavior or when the replacement is still being evaluated. Apply product-specific rules for sensitive data. Remove fallback paths and provider resources through the authorized cutover process.
 
-## 12. GitHub repository portfolio ceiling
+## 12. Repository ownership and organization
 
-- Keep **no more than 20** GitHub repositories owned by `shmindmaster`, counting public, private, archived and forked repositories. Twenty is a ceiling; retain fewer when justified.
-- Keep standalone repositories for meaningful software with continuing product, operational, reusable engineering or maintained open-source value.
-- Remove standalone non-code collections, completed one-time work, redundant projects and low-value experiments after preserving what matters (mirrors/bundles + consolidation into a suitable existing repository).
-- Prefer short, lowercase, recognizable names. Prefer consolidation into a suitable existing repository. Do not combine unrelated products or move private code into a public repository.
-- Archiving does not reduce the count. Do not hide repositories, change visibility or transfer them merely to disguise noncompliance.
-- Create no new repositories while the account is over the limit. Thereafter, check the count and the need for a standalone repository before every creation.
-- The authoritative machine-readable roster is `registry/repo-standard.json`. Historical roster entries must not recreate retired repositories.
+- Give distinct products and maintained solutions a dedicated repository when that reflects their ownership, release cycle, or users.
+- Consolidate related code when it reduces maintenance and supports the product. Preserve unique work and verify recovery before retiring a repository.
+- Prefer short, recognizable names and keep product and data boundaries intact.
+- The machine-readable roster in `registry/repo-standard.json` identifies repositories covered by the fleet standards. Check an entry's current status before changing it or restoring an old checkout.
 
