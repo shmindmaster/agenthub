@@ -1,0 +1,7 @@
+*{box-sizing:border-box}body{margin:0;color:#112f32;background:#f4f4ed;font:18px/1.5 system-ui}
+main{max-width:780px;margin:5vh auto;padding:24px}header,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between;font-size:15px;letter-spacing:.08em;padding-bottom:20px;border-bottom:1px solid #acbbb8}
+h1{font:clamp(44px,9vw,76px) Georgia;margin:56px 0 0}article{margin:28px 0;padding:34px;background:white;border-left:5px solid #0f6658}
+h2{margin:8px 0}small,a{color:#126157}button,input{padding:12px 20px;border:1px solid #265854;border-radius:6px;background:white;font:inherit;color:inherit}
+button{cursor:pointer}button[aria-pressed=true],form button{background:#124e46;color:white}
+input{display:block;width:100%;margin:8px 0 12px}button:focus-visible,a:focus-visible{outline:3px solid #bc5105;outline-offset:4px}

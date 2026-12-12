@@ -31,6 +31,15 @@ Every applicable product supports real customer organisations and isolated demo 
 
 ## 2. Web, mobile, API and workers
 
+### Hosted application baseline
+
+Apply this baseline to new hosted apps and to every existing app at release review. Use the [lean application example](../../examples/lean-app/README.md) as a starting point. Keep static websites static. Prefer React, Vite and TypeScript delivered through CloudFront from private S3. For server work start with one streaming Lambda API, existing identity, and on-demand DynamoDB. For relational workloads retain SQL or evaluate managed Amplify and PostgreSQL. Preserve a working service until its replacement passes parity, recovery, security and cost checks. Document exceptions and their owners.
+
+Keep Bedrock calls behind the API with task aliases, exact account-scoped model evidence, input and output types, region, limits, dated pricing, usage accounting and explicit fallback policy. Select one retrieval provider per corpus with permission checks and citations. Enable asynchronous workers, speech, live voice, agents, media or memory only for a required workflow. Reuse domain rules across channels. Budget before accepting work, bound tool calls and sessions, propagate cancellation and verify cleanup.
+
+For every release record commit, active route, owner, intended state, recovery point and rollback procedure. Test authenticated and denied paths, billing limits, real enabled model capabilities and source links. Use isolated synthetic fixtures for browser recordings. Verify deployed behavior before publishing evidence. Keep dormant compute off until explicitly reactivated.
+
+
 - **Web:** every product with a user interface has a responsive web app with strong UX, accessibility and performance.
 - **Mobile:** build Android and iOS apps only where real workflows need them (native device features, offline use, notifications, field work). Prefer a cross-platform stack when it gives the best trade-off. A care product used by practitioners and caregivers in the field is an example that needs them. Do not build a mobile app for portfolio consistency; use responsive web or a PWA where that serves users.
 - **Backend APIs:** business logic, authentication, authorisation, persistence and integrations live in backend services. Web and mobile share domain logic and APIs instead of duplicating them.
