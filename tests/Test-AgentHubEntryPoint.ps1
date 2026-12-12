@@ -482,7 +482,7 @@ function Test-ParallelUpdateCommands {
             if ($result.ExitCode -ne 0 -or $markers.Count -ne 1 -or $markers[0].Name -ne 'Sync-Plugins.ps1.invoked') {
                 return @{ Passed = $false; Detail = "$hostName command did not invoke only the plugin writer: $($result.Output)" }
             }
-            $recorded = Get-Content -LiteralPath $markers[0].FullName -Raw
+            $recorded = Get-Content -LiteralPath $markers[0].FullName -Raw -Encoding UTF8
             $expected = "HostId=$hostName PluginId=parallel@parallel-agent-skills"
             if (-not $recorded.Contains($expected) -or
                 ($hostName -eq 'autoclaw' -and -not $recorded.Contains('AutoClawAccount=fixture@example.invalid'))) {
