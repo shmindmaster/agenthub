@@ -8,7 +8,7 @@ From the AgentHub checkout, audit the native marketplace or deploy it with ZCode
 
 ```powershell
 pwsh -NoProfile -File scripts/AgentHub.ps1 plugins -HostId zcode -IncludePrivateOverlay -Json
-pwsh -NoProfile -File scripts/AgentHub.ps1 plugins -HostId zcode -IncludePrivateOverlay -Apply
+pwsh -NoProfile -File scripts/AgentHub.ps1 plugins -HostId zcode -IncludePrivateOverlay -Apply -LegacyManagedSync
 node scripts/agenthub-cli.mjs doctor --host zcode --native
 ```
 

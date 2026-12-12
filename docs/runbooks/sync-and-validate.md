@@ -1,9 +1,10 @@
 # Runbook: Legacy Sync, Validation, and Fleet Sweeps
 
 These are explicit repository utilities, not prerequisites for native agent
-setup, diagnosis, or updates. `sync -Apply` can write managed instructions and
-MCP settings and enforce retirements in the legacy registry; inspect the
-targeted manifests before applying. Prefer the read-only doctor and
+setup, diagnosis, or updates. `sync -Apply` and `plugins -Apply` are
+non-writing unless paired with `-LegacyManagedSync`. That opt-in can write
+managed instructions and MCP settings, enforce registry retirements, and
+install or remove managed plugins. Prefer the read-only doctor and
 ownership-scoped migration for routine diagnosis or narrow changes.
 
 ## Validate the registry
@@ -25,18 +26,21 @@ pwsh -NoProfile -File .\scripts\AgentHub.ps1 plugins   # installed plugin versio
 ## Explicitly apply legacy managed state
 
 ```powershell
-pwsh -NoProfile -File .\scripts\AgentHub.ps1 sync -Apply      # validates first, then deploys everything below
-pwsh -NoProfile -File .\scripts\AgentHub.ps1 plugins -Apply   # plugins; needs clean published main with green CI
+pwsh -NoProfile -File .\scripts\AgentHub.ps1 sync -Apply -LegacyManagedSync
+pwsh -NoProfile -File .\scripts\AgentHub.ps1 plugins -Apply -LegacyManagedSync
 ```
 
-`AgentHub.ps1 sync -Apply` refuses to run if validation fails, then runs, in
-order, `Sync-Instructions.ps1` (the compiled global policy into every host's
-instruction file), `Sync-Subagents.ps1`, `Sync-Capabilities.ps1` and
-`Sync-AgentHub.ps1` (host MCP config and Cursor marketplaces), and fails if any
-step fails. `Sync-AgentHub.ps1 -Apply -Validate` on its own is only that last
-step: it does not deploy instructions, so a policy change reaches no host
-through it (2026-12-02). Deployments write only to documented host user-level
-config locations; they never carry credentials.
+`AgentHub.ps1 sync -Apply` and `plugins -Apply` report a skipped apply (exit
+2) and invoke zero writer scripts unless `-LegacyManagedSync` is also present.
+`AgentHub.ps1 sync -Apply -LegacyManagedSync` refuses to run if validation
+fails, then runs, in order, `Sync-Instructions.ps1` (the compiled global
+policy into every host's instruction file), `Sync-Subagents.ps1`,
+`Sync-Capabilities.ps1` and `Sync-AgentHub.ps1` (host MCP config and Cursor
+marketplaces), and fails if any step fails.
+`Sync-AgentHub.ps1 -Apply -Validate` on its own is only that last step: it
+does not deploy instructions, so a policy change reaches no host through it
+(2026-12-02). Deployments write only to documented host user-level config
+locations; they never carry credentials.
 
 ### Startup context
 

@@ -7,7 +7,8 @@ page records scope and known gaps instead of dates. Nothing here is a promise.
 ## Deliberately not planned
 
 - **Touching your configuration without being asked.** `doctor` only reads,
-  `sync` is an audit, and only `sync --apply` writes.
+  `sync` is an audit, and `sync -Apply` is non-writing unless the user also
+  selects `-LegacyManagedSync`.
 - **Credentials in the registry.** Entries reference environment variables or
   OAuth; values are never committed. See [SECURITY.md](./SECURITY.md).
 - **A plugin format a host does not document.** That host gets loose skills and

@@ -66,6 +66,19 @@ test('the published package exposes migration help without PowerShell', () => {
   }
 });
 
+test('help requires an explicit legacy flag for sync writers', () => {
+  const r = runCli(packageShapedCopy(), ['--help'], emptyPath());
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /sync --apply\s+Skipped with exit 2; does not write host state/);
+  assert.match(r.stdout, /sync --apply --legacy-managed-sync/);
+});
+
+test('the legacy flag requires sync --apply', () => {
+  const r = runCli(packageShapedCopy(), ['sync', '--legacy-managed-sync'], emptyPath());
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /requires 'sync --apply'/);
+});
+
 for (const command of ['sync', 'sync --apply', 'validate', 'init', 'drift', 'inventory']) {
   test(`'agenthub ${command}' from the npm package exits 1 at once with a clone hint`, () => {
     const root = packageShapedCopy();
@@ -257,6 +270,16 @@ test('in a clone without pwsh, sync exits 127 at once with an install hint', () 
   assert.match(r.stderr, /Install PowerShell 7\+/);
 });
 
+const pwshProbe = spawnSync(process.platform === 'win32' ? 'pwsh.exe' : 'pwsh', ['-NoProfile', '-Command', 'exit 0'], {
+  stdio: 'ignore',
+  timeout: 5000,
+});
+test('a cloned sync --apply does not write without the explicit legacy flag', { skip: pwshProbe.error ? 'requires PowerShell 7+' : false }, () => {
+  const result = runCli(repoRoot, ['sync', '--apply'], process.env);
+  assert.equal(result.status, 2, result.stderr);
+  assert.match(result.stdout, /SKIPPED: 'sync -Apply' is non-writing by default/);
+});
+
 test('in a clone with an empty PATH, sync exits 127 at once with an install hint', () => {
   const root = packageShapedCopy();
   writeFileSync(join(root, 'scripts', 'AgentHub.ps1'), '# stub engine\n');
@@ -278,4 +301,17 @@ test('the engine is launched non-interactively, so a prompt cannot wait on stdin
   const r = runCli(root, ['sync'], { PATH: `${bin}:/usr/bin:/bin` });
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /^ARGS: -NonInteractive -NoProfile -File .*AgentHub\.ps1 sync$/m);
+
+  const defaultApply = runCli(root, ['sync', '--apply'], { PATH: `${bin}:/usr/bin:/bin` });
+  assert.equal(defaultApply.status, 0, defaultApply.stderr);
+  assert.match(defaultApply.stdout, /AgentHub\.ps1 sync -Apply/);
+  assert.doesNotMatch(defaultApply.stdout, /-LegacyManagedSync/);
+
+  const legacyApply = runCli(root, ['sync', '--apply', '--legacy-managed-sync'], { PATH: `${bin}:/usr/bin:/bin` });
+  assert.equal(legacyApply.status, 0, legacyApply.stderr);
+  assert.match(legacyApply.stdout, /AgentHub\.ps1 sync -Apply -LegacyManagedSync/);
+
+  const missingApply = runCli(root, ['sync', '--legacy-managed-sync'], { PATH: `${bin}:/usr/bin:/bin` });
+  assert.equal(missingApply.status, 2);
+  assert.match(missingApply.stderr, /requires 'sync --apply'/);
 });

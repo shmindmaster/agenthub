@@ -132,7 +132,7 @@ agenthub migrate --help
 agenthub rollback --help
 ```
 
-The repository still contains legacy PowerShell deployment utilities for existing users. They are not run by normal doctor, install, init or update paths. `sync --apply` can deploy AgentHub instructions, skills and MCP entries, and can prune entries under legacy suppression policy; `plugins -Apply` explicitly installs, updates or removes AgentHub-managed registrations. Review their proposed effects before using them. See [docs/sync.md](docs/sync.md).
+The repository still contains legacy PowerShell deployment utilities for existing users. Normal `sync -Apply` and `plugins -Apply` are non-writing and invoke no writers unless paired with `-LegacyManagedSync`. That explicit opt-in can deploy AgentHub instructions, skills, MCP entries, and plugin registrations, and can prune entries under legacy suppression policy. Review the scope before using it. See [docs/sync.md](docs/sync.md).
 
 ## How it compares
 

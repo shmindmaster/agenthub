@@ -2825,7 +2825,7 @@ foreach ($hw in @($driftReport.hookWarnings)) {
 # (2026-12-02). The orchestrator passes -QuietOverlayResolution; a direct run
 # does not, so only a direct run is told where the rest of the deploy lives.
 if (-not $QuietOverlayResolution) {
-    Write-Host "Note: this step syncs host MCP config and Cursor marketplaces only. The full deploy is 'scripts/AgentHub.ps1 sync -Apply' (validate, then instructions, subagents, capabilities and this step), then 'scripts/AgentHub.ps1 plugins -Apply' for plugins." -ForegroundColor Yellow
+    Write-Host "Note: this step syncs host MCP config and Cursor marketplaces only. The full legacy deploy is 'scripts/AgentHub.ps1 sync -Apply -LegacyManagedSync' (validate, then instructions, subagents, capabilities and this step), then 'scripts/AgentHub.ps1 plugins -Apply -LegacyManagedSync' for plugins." -ForegroundColor Yellow
 }
 
 if ($validationErrors.Count -gt 0 -or $script:marketplaceFailures.Count -gt 0) { exit 1 }

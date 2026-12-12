@@ -24,7 +24,8 @@ npm run sync          # read-only legacy drift audit
 ```
 
 `init` creates only local AgentHub overlay/profile files; it does not write any
-agent configuration. `sync --apply` and `plugins -Apply` are explicit legacy
+agent configuration. `sync -Apply` and `plugins -Apply` are non-writing by
+default. Add `-LegacyManagedSync` only to deliberately run the legacy
 deployment operations and may write host configuration. Read
 [Legacy deployment utilities](../sync.md) before using them.
 

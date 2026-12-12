@@ -57,10 +57,10 @@ pwsh -NoProfile -File .\scripts\Validate-AgentHub.ps1                # registry 
 pwsh -NoProfile -File .\tests\Run-AllTests.ps1                       # full test suite
 pwsh -NoProfile -File .\scripts\Check-RepoStandard.ps1 -All          # fleet standard check
 pwsh -NoProfile -File .\scripts\AgentHub.ps1 sync                    # legacy drift audit only
-# Explicit legacy deployment; may write managed instructions/MCP and enforce registry retirements:
-pwsh -NoProfile -File .\scripts\AgentHub.ps1 sync -Apply
-# Explicit plugin install/update:
-pwsh -NoProfile -File .\scripts\AgentHub.ps1 plugins -Apply
+# Apply alone is intentionally non-writing. Add the explicit legacy opt-in
+# only after reviewing docs/sync.md; it may write managed host state:
+pwsh -NoProfile -File .\scripts\AgentHub.ps1 sync -Apply -LegacyManagedSync
+pwsh -NoProfile -File .\scripts\AgentHub.ps1 plugins -Apply -LegacyManagedSync
 ```
 
 ## Tracker

@@ -73,7 +73,7 @@ function New-StubDelegatedScript {
     )
     $lines = New-Object System.Collections.Generic.List[string]
     $lines.Add('[CmdletBinding()]')
-    $lines.Add('param([switch]$Audit,[switch]$Apply,[switch]$Prune,[switch]$QuietOverlayResolution,[string]$RepositoryRoot,[string]$RegistryRoot,[string]$UserProfile)')
+    $lines.Add('param([switch]$Audit,[switch]$Apply,[switch]$LegacyManagedSync,[switch]$Prune,[switch]$QuietOverlayResolution,[switch]$Json,[string]$HostId,[string]$PluginId,[string]$AutoClawAccount,[switch]$IncludePrivateOverlay,[string]$RepositoryRoot,[string]$RegistryRoot,[string]$UserProfile)')
     $lines.Add("Write-Host 'STUB EXECUTED: $(Split-Path -Leaf $Path)'")
     if ($MarkerPath) {
         # Only a real deploy (-Apply) is a write worth catching here -- an
@@ -92,7 +92,7 @@ function New-StubDelegatedScript {
 }
 
 # Builds a synthetic repository root with scripts/<name> for each of the
-# four real delegated script names, each a controllable stub, so
+# four sync steps and the plugin writer, each a controllable stub, so
 # AgentHub.ps1's dispatch/aggregation can be exercised without depending on
 # the real Sync-*/Validate-AgentHub.ps1 scripts' own preconditions (a real
 # registry, a real host installed, etc).
@@ -107,7 +107,7 @@ function New-StubRepositoryRoot {
     $scriptsDir = Join-Path $root 'scripts'
     New-Item -ItemType Directory -Path $scriptsDir -Force | Out-Null
 
-    $names = @('Sync-Instructions.ps1', 'Sync-Subagents.ps1', 'Sync-Capabilities.ps1', 'Sync-AgentHub.ps1')
+    $names = @('Sync-Instructions.ps1', 'Sync-Subagents.ps1', 'Sync-Capabilities.ps1', 'Sync-AgentHub.ps1', 'Sync-Plugins.ps1')
     foreach ($name in $names) {
         $code = if ($ExitCodes.ContainsKey($name)) { [int]$ExitCodes[$name] } else { 0 }
         $marker = if ($MarkerDir) { Join-Path $MarkerDir "$name.invoked" } else { $null }
@@ -330,15 +330,95 @@ function Test-ApplyRefusedWhenValidateFails {
     $stubRoot = New-StubRepositoryRoot -MarkerDir $markerDir -IncludeValidate -ValidateExitCode 1
     $userProfile = Join-Path $env:AGENTHUB_TEST_SCRATCH ("agenthub-apply-refused-profile-" + [guid]::NewGuid())
     try {
-        $result = Invoke-AgentHub -ExtraArgs @('sync', '-Apply', '-RepositoryRoot', $stubRoot, '-UserProfile', $userProfile)
+        $result = Invoke-AgentHub -ExtraArgs @('sync', '-Apply', '-LegacyManagedSync', '-RepositoryRoot', $stubRoot, '-UserProfile', $userProfile)
         if ($result.ExitCode -eq 0) {
-            return @{ Passed = $false; Detail = "exit code was 0 for 'sync -Apply' despite a failing 'validate'. Output: $($result.Output)" }
+            return @{ Passed = $false; Detail = "exit code was 0 for 'sync -Apply -LegacyManagedSync' despite a failing 'validate'. Output: $($result.Output)" }
         }
         if (Test-Path -LiteralPath $markerDir) {
             $found = @(Get-ChildItem -LiteralPath $markerDir -File -ErrorAction SilentlyContinue)
             if ($found.Count -gt 0) {
-                return @{ Passed = $false; Detail = "'sync -Apply' invoked a delegated Sync-* stub despite the validate gate failing: $($found.Name -join ', ')" }
+                return @{ Passed = $false; Detail = "'sync -Apply -LegacyManagedSync' invoked a delegated Sync-* stub despite the validate gate failing: $($found.Name -join ', ')" }
             }
+        }
+        return @{ Passed = $true; Detail = $null }
+    } finally {
+        Remove-Item -LiteralPath $stubRoot -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $markerDir -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $userProfile -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Test-ApplyWithoutLegacySelectionPreservesNativeSettings {
+    $markerDir = Join-Path $env:AGENTHUB_TEST_SCRATCH ("agenthub-default-apply-markers-" + [guid]::NewGuid())
+    $stubRoot = New-StubRepositoryRoot -MarkerDir $markerDir -IncludeValidate
+    $userProfile = Join-Path $env:AGENTHUB_TEST_SCRATCH ("agenthub-default-apply-profile-" + [guid]::NewGuid())
+    $nativeFiles = @{
+        '.claude\settings.json' = '{"model":"native-claude-model","mcpServers":{"vendor-native":{"command":"vendor-tool"}},"futureNativeKey":{"preserve":true}}'
+        '.claude\CLAUDE.md' = "# User-owned instructions`nKeep vendor workflows enabled."
+        '.codex\config.toml' = "model = `"native-codex-model`"`n[future_native_key]`npreserve = true`n"
+        '.config\opencode\opencode.json' = '{"model":"native-opencode-model","provider":{"id":"native-provider"},"vendorIntegration":{"enabled":true},"unknownKey":{"keep":"value"}}'
+    }
+    try {
+        foreach ($relative in $nativeFiles.Keys) {
+            $path = Join-Path $userProfile $relative
+            [void][IO.Directory]::CreateDirectory((Split-Path -Parent $path))
+            [IO.File]::WriteAllText($path, $nativeFiles[$relative], [Text.UTF8Encoding]::new($false))
+        }
+        $before = Get-DirectorySnapshot $userProfile
+
+        $sync = Invoke-AgentHub -ExtraArgs @('sync', '-Apply', '-RepositoryRoot', $stubRoot, '-UserProfile', $userProfile)
+        if ($sync.ExitCode -ne 2 -or $sync.Output -notmatch 'LegacyManagedSync') {
+            return @{ Passed = $false; Detail = "default sync apply did not clearly skip legacy writers. Output: $($sync.Output)" }
+        }
+        if ($sync.Output -match 'Validate-AgentHub\.ps1|STUB EXECUTED') {
+            return @{ Passed = $false; Detail = "default sync apply invoked validation or a writer. Output: $($sync.Output)" }
+        }
+        $plugins = Invoke-AgentHub -ExtraArgs @('plugins', '-Apply', '-Json', '-RepositoryRoot', $stubRoot, '-UserProfile', $userProfile)
+        if ($plugins.ExitCode -ne 2) {
+            return @{ Passed = $false; Detail = "default plugin apply exited $($plugins.ExitCode). Output: $($plugins.Output)" }
+        }
+        $pluginReport = $plugins.Output | ConvertFrom-Json
+        if ($pluginReport.mode -ne 'skipped' -or $pluginReport.changes.Count -ne 0) {
+            return @{ Passed = $false; Detail = "default plugin apply did not report a no-write skip. Output: $($plugins.Output)" }
+        }
+
+        $after = Get-DirectorySnapshot $userProfile
+        if (Compare-Object $before $after) {
+            return @{ Passed = $false; Detail = "default apply changed native model/integration/instruction fixture files. Diff: $(Compare-Object $before $after | Out-String)" }
+        }
+        if (Test-Path -LiteralPath $markerDir) {
+            $found = @(Get-ChildItem -LiteralPath $markerDir -File -ErrorAction SilentlyContinue)
+            if ($found.Count) {
+                return @{ Passed = $false; Detail = "default apply invoked $($found.Count) legacy writer(s): $($found.Name -join ', ')" }
+            }
+        }
+        return @{ Passed = $true; Detail = $null }
+    } finally {
+        Remove-Item -LiteralPath $stubRoot -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $markerDir -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $userProfile -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Test-LegacySelectionInvokesWriters {
+    $markerDir = Join-Path $env:AGENTHUB_TEST_SCRATCH ("agenthub-legacy-opt-in-markers-" + [guid]::NewGuid())
+    $stubRoot = New-StubRepositoryRoot -MarkerDir $markerDir -IncludeValidate
+    $userProfile = Join-Path $env:AGENTHUB_TEST_SCRATCH ("agenthub-legacy-opt-in-profile-" + [guid]::NewGuid())
+    try {
+        $sync = Invoke-AgentHub -ExtraArgs @('sync', '-Apply', '-LegacyManagedSync', '-RepositoryRoot', $stubRoot, '-UserProfile', $userProfile)
+        if ($sync.ExitCode -ne 0) {
+            return @{ Passed = $false; Detail = "explicit legacy sync exited $($sync.ExitCode). Output: $($sync.Output)" }
+        }
+        $syncWriters = @(Get-ChildItem -LiteralPath $markerDir -Filter 'Sync-*.ps1.invoked' -File -ErrorAction SilentlyContinue)
+        if ($syncWriters.Count -ne 4) {
+            return @{ Passed = $false; Detail = "explicit legacy sync invoked $($syncWriters.Count) sync writers, expected 4." }
+        }
+        $plugins = Invoke-AgentHub -ExtraArgs @('plugins', '-Apply', '-LegacyManagedSync', '-RepositoryRoot', $stubRoot, '-UserProfile', $userProfile)
+        if ($plugins.ExitCode -ne 0) {
+            return @{ Passed = $false; Detail = "explicit legacy plugin apply exited $($plugins.ExitCode). Output: $($plugins.Output)" }
+        }
+        if (-not (Test-Path -LiteralPath (Join-Path $markerDir 'Sync-Plugins.ps1.invoked'))) {
+            return @{ Passed = $false; Detail = 'explicit legacy plugin apply did not invoke the plugin writer.' }
         }
         return @{ Passed = $true; Detail = $null }
     } finally {
@@ -370,7 +450,13 @@ $r6 = Test-ZeroExecutedStepsFailsLoudly
 Report 'zero executed delegated steps fails loudly rather than reporting success' $r6.Passed $r6.Detail
 
 $r7 = Test-ApplyRefusedWhenValidateFails
-Report "'sync -Apply' refuses to run any delegated script when 'validate' would fail" $r7.Passed $r7.Detail
+Report "'sync -Apply -LegacyManagedSync' refuses to run any delegated script when 'validate' would fail" $r7.Passed $r7.Detail
+
+$r8 = Test-ApplyWithoutLegacySelectionPreservesNativeSettings
+Report "default sync/plugins apply preserves native model defaults, integrations, unknown keys, and instructions without invoking writers" $r8.Passed $r8.Detail
+
+$r9 = Test-LegacySelectionInvokesWriters
+Report "explicit -LegacyManagedSync invokes the selected legacy writers" $r9.Passed $r9.Detail
 
 if ($failures.Count -gt 0) {
     Write-Host "RESULT: $($failures.Count) failed, $($reported - $failures.Count) passed" -ForegroundColor Red

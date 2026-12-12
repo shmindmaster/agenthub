@@ -34,7 +34,9 @@ Commands:
   init                 Create local overlay + profile from examples (no host writes)
   validate             Run registry validation
   sync                 Read-only drift audit (default)
-  sync --apply         Explicit legacy deployment after validation
+  sync --apply         Skipped with exit 2; does not write host state
+  sync --apply --legacy-managed-sync
+                       Explicit legacy deployment after validation
   drift                Same as sync without --apply
   inventory            List registered hosts / capabilities
 
@@ -43,7 +45,9 @@ model defaults, integration suppression or AgentHub browser/worktree gates.
 Legacy deployment utilities remain opt-in and may write host configuration.
 
 Options:
-  --apply              Only for sync
+  --apply              Only for sync; alone it is non-writing
+  --legacy-managed-sync
+                       Required with --apply to opt into legacy writers
   -v, --version        Show the installed package version
   -h, --help           Show this help
 
@@ -153,9 +157,14 @@ async function main() {
   const command = argv[0];
   const rest = argv.slice(1);
   const apply = rest.includes("--apply");
+  const legacyManagedSync = rest.includes("--legacy-managed-sync");
 
   if (!ENGINE_COMMANDS.has(command)) {
     console.error(`Unknown command '${command}'. Run 'agenthub --help' for the list.`);
+    process.exit(2);
+  }
+  if (legacyManagedSync && (command !== "sync" || !apply)) {
+    console.error("--legacy-managed-sync requires 'sync --apply'.");
     process.exit(2);
   }
 
@@ -170,9 +179,10 @@ async function main() {
   if (apply && (command === "sync" || command === "drift")) {
     psArgs.push("-Apply");
   }
+  if (legacyManagedSync) psArgs.push("-LegacyManagedSync");
   // Forward unknown flags that look like PowerShell switches for future use
   for (const arg of rest) {
-    if (arg === "--apply") continue;
+    if (arg === "--apply" || arg === "--legacy-managed-sync") continue;
     if (arg.startsWith("-")) psArgs.push(arg);
   }
 

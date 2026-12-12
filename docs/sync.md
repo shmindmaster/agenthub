@@ -7,9 +7,10 @@ doctor, and update paths do not apply global instructions or model defaults,
 remove vendor integrations, or require AgentHub browser/worktree gates.
 
 The repository retains PowerShell sync and plugin commands for existing users.
-They are separate, explicit legacy utilities—not prerequisites for using an
-agent or running doctor. Review the target scope before invoking an apply
-command. No deployment occurs without `-Apply` / `--apply`.
+They are separate legacy utilities—not prerequisites for using an agent or
+running doctor. `-Apply` alone is deliberately non-writing. Legacy writers run
+only when both `-Apply` and `-LegacyManagedSync` are provided. Review the target
+scope before opting in.
 
 ## Read-only audit
 
@@ -24,15 +25,15 @@ not alter a host configuration.
 ## Explicit legacy apply
 
 ```powershell
-pwsh -NoProfile -File .\scripts\AgentHub.ps1 sync -Apply
-pwsh -NoProfile -File .\scripts\AgentHub.ps1 plugins -Apply
+pwsh -NoProfile -File .\scripts\AgentHub.ps1 sync -Apply -LegacyManagedSync
+pwsh -NoProfile -File .\scripts\AgentHub.ps1 plugins -Apply -LegacyManagedSync
 ```
 
-`sync -Apply` validates first, then can write AgentHub-managed instructions
+`sync -Apply -LegacyManagedSync` validates first, then can write AgentHub-managed instructions
 (including the compiled global policy), subagents, capabilities, MCP settings,
 and Cursor marketplace registrations. Its legacy registry also contains
 retirements and suppressions, so applying it can remove direct MCP entries
-listed by that policy. `plugins -Apply` can install, update, or remove
+listed by that policy. `plugins -Apply -LegacyManagedSync` can install, update, or remove
 AgentHub-managed plugin registrations/packages. These are broad legacy
 deployment tools, not ownership-scoped migrations; they can alter settings
 that a host user may consider vendor-owned. Inspect the active manifests and
@@ -41,7 +42,10 @@ suppress native integrations, or set native model defaults. For a narrow,
 reversible edit, use the Node `migrate` command below.
 
 The scripts use the manifests in `registry/` and their applicable private
-overlay. They run only when explicitly invoked. `init` scaffolds local
+overlay. Ordinary `sync -Apply` and `plugins -Apply` return a skipped status
+(exit 2) and invoke zero writer scripts; only the additional opt-in selects
+the legacy behavior. `Set-AgentStandard.py --apply` is a separate legacy
+utility and is not activated by these commands. `init` scaffolds local
 AgentHub files and does not write host configuration. Public-only doctor and
 migration usage does not require the private repository.
 
