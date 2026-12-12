@@ -25,9 +25,9 @@ Commands:
                        Run 'agenthub doctor --help' for options.
   audit                Same as doctor.
   mcp                  Serve doctor as a read-only MCP tool over stdio.
-  migrate              Preview or explicitly change one marked AgentHub-owned
+  migrate              Preview changes to one marked AgentHub-owned
                        instruction block. Read 'agenthub migrate --help'.
-  rollback             Preview or explicitly restore a journaled owned block.
+  rollback             Preview restoration of a journaled owned block.
                        Read 'agenthub rollback --help'.
 
   Legacy repository utilities (clone + PowerShell 7+):

@@ -127,9 +127,11 @@ To audit the agent configs in a repository and get GitHub code scanning alerts, 
 
 Migration is separate from diagnosis and previews changes only for uniquely marked `agenthub:owned:<id>` blocks. Applying or rolling back changes is temporarily disabled: the current replacement mechanism cannot guarantee preservation of concurrent edits and file metadata. Existing journals can still be previewed; unknown or ambiguous ownership is left untouched.
 
+From a repository clone:
+
 ```bash
-agenthub migrate --help
-agenthub rollback --help
+node scripts/agenthub-cli.mjs migrate --help
+node scripts/agenthub-cli.mjs rollback --help
 ```
 
 The repository still contains legacy PowerShell deployment utilities for existing users. Normal `sync -Apply` and `plugins -Apply` are non-writing and invoke no writers unless paired with `-LegacyManagedSync`. That explicit opt-in can deploy AgentHub instructions, skills, MCP entries, and plugin registrations, and can prune entries under legacy suppression policy. Review the scope before using it. See [docs/sync.md](docs/sync.md).

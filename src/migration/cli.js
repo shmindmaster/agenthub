@@ -1,7 +1,7 @@
 // @ts-check
 import { migrateOwnedBlock, rollbackOwnedBlock } from './owned-block.js';
 
-const MIGRATE_HELP = `agenthub migrate — explicitly replace one AgentHub-owned instruction block
+const MIGRATE_HELP = `agenthub migrate — preview replacement of one AgentHub-owned instruction block
 
 Usage:
   agenthub migrate --file <path> --owner <id> --replacement-file <path> [--expected-sha256 <hash>]
@@ -15,7 +15,7 @@ but are not a concurrency guarantee. Files with missing or ambiguous ownership
 markers are rejected.
 `;
 
-const ROLLBACK_HELP = `agenthub rollback — preview or restore one journaled AgentHub-owned block
+const ROLLBACK_HELP = `agenthub rollback — preview restoration of one journaled AgentHub-owned block
 
 Usage:
   agenthub rollback --journal <path> [--apply]

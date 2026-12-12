@@ -31,9 +31,11 @@ deployment operations and may write host configuration. Read
 
 ## Ownership-scoped migration
 
+From the clone above, run:
+
 ```bash
-agenthub migrate --help
-agenthub rollback --help
+node scripts/agenthub-cli.mjs migrate --help
+node scripts/agenthub-cli.mjs rollback --help
 ```
 
 Migration is currently preview-only. A preview requires a uniquely marked

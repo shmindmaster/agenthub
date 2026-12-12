@@ -113,8 +113,8 @@ use preview only; a separately coordinated maintenance window is an operational
 precondition, not a guarantee this utility can verify.
 
 ```bash
-agenthub migrate --help
-agenthub rollback --help
+node scripts/agenthub-cli.mjs migrate --help
+node scripts/agenthub-cli.mjs rollback --help
 ```
 
 When writes are supported, a journal will contain only the original and

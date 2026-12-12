@@ -63,6 +63,8 @@ test('the published package exposes migration help without PowerShell', () => {
     const r = runCli(root, [command, '--help'], emptyPath());
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, new RegExp(`agenthub ${command}`));
+    assert.match(r.stdout, /preview/i);
+    assert.match(r.stdout, /(?:unavailable|read-only)/i);
   }
 });
 
@@ -71,6 +73,9 @@ test('help requires an explicit legacy flag for sync writers', () => {
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /sync --apply\s+Skipped with exit 2; does not write host state/);
   assert.match(r.stdout, /sync --apply --legacy-managed-sync/);
+  assert.match(r.stdout, /migrate\s+Preview changes/);
+  assert.match(r.stdout, /rollback\s+Preview restoration/);
+  assert.doesNotMatch(r.stdout, /explicitly (?:change|restore)/);
 });
 
 test('the legacy flag requires sync --apply', () => {
