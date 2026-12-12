@@ -36,15 +36,16 @@ agenthub migrate --help
 agenthub rollback --help
 ```
 
-Migration requires a uniquely marked AgentHub-owned block and an expected
-input hash for every apply. Unknown or ambiguous state is preserved. It does
-not install or uninstall native plugins.
+Migration is currently preview-only. A preview requires a uniquely marked
+AgentHub-owned block; apply and rollback writes remain disabled until a
+supported path can protect against concurrent writers and preserve file
+metadata. It does not install or uninstall native plugins.
 
 ## Public vs private
 
-The doctor and ownership-scoped migration work from the public npm package
-alone. Optional private packages use `overlays/personal/` and are not required
-for native host setup.
+The doctor and ownership-scoped migration preview work from the public npm
+package alone. Optional private packages use `overlays/personal/` and are not
+required for native host setup.
 
 Turn the overlay off for a public-only graph:
 

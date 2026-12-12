@@ -4,8 +4,9 @@ These are explicit repository utilities, not prerequisites for native agent
 setup, diagnosis, or updates. `sync -Apply` and `plugins -Apply` are
 non-writing unless paired with `-LegacyManagedSync`. That opt-in can write
 managed instructions and MCP settings, enforce registry retirements, and
-install or remove managed plugins. Prefer the read-only doctor and
-ownership-scoped migration for routine diagnosis or narrow changes.
+install or remove managed plugins. Prefer the read-only doctor for diagnosis
+and ownership-scoped migration preview for planning narrow changes; migration
+apply and rollback are currently disabled.
 
 ## Validate the registry
 

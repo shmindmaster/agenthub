@@ -59,7 +59,7 @@ published plugin sources, and the target application to be closed.
 
 ## Ownership-scoped migration
 
-`agenthub migrate` changes only the content between one matching pair of
+`agenthub migrate` previews replacement of content between one matching pair of
 explicit owner markers:
 
 ```markdown
@@ -68,21 +68,50 @@ AgentHub-managed text
 <!-- /agenthub:owned:my-policy -->
 ```
 
-Preview first. Apply and rollback writes are temporarily disabled because the
-current filesystem replacement cannot guarantee preservation of concurrent
-edits or file metadata. Preview displays digests for the input file and the
-normalized replacement. Files with missing or ambiguous markers are not changed.
-Existing journals can be previewed, including conflict detection.
+Apply and rollback writes are intentionally disabled. The portable Node
+filesystem API has no compare-and-replace operation that binds the content
+validation to the replacement. Even where same-directory rename is atomic, it
+prevents partial replacement visibility but does not stop a non-cooperating
+writer from changing the target between the final check and rename. Advisory
+locks do not constrain writers that ignore them.
+
+Replacement also changes the filesystem object. Copying basic mode bits to a
+temporary file does not preserve all ACLs, ownership, extended attributes, or
+platform metadata. Windows `ReplaceFileW` can merge several attributes and
+ACLs, but does not condition replacement on an expected content digest; POSIX
+`rename` atomically replaces a name but is likewise unconditional. See the
+[Node filesystem API](https://nodejs.org/api/fs.html),
+[Linux rename semantics](https://man7.org/linux/man-pages/man2/renameat2.2.html),
+and [Windows ReplaceFileW](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-replacefilew).
+Windows byte-range locks also do not cover writes through mapped file views
+([LockFileEx](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-lockfileex));
+Linux removed mandatory file locking, so advisory locks cannot supply a portable
+non-cooperating-writer guarantee
+([kernel file-locking documentation](https://www.kernel.org/doc/html/latest/filesystems/locks.html)).
+
+Preview displays digests for the input file and normalized replacement. Those
+digests detect changes observed before apply starts; they are not a lock or a
+concurrency guarantee. Files with missing or ambiguous markers are rejected.
+Existing journals can be previewed, including conflict detection. No journal
+is written while apply is disabled.
+
+Re-enabling writes requires a supported OS-native path with documented
+non-cooperating-writer exclusion and metadata preservation for each supported
+platform and filesystem, plus race tests. A user confirmation, re-read, hash
+check, or advisory lock alone is not that guarantee. Until such a path exists,
+use preview only; a separately coordinated maintenance window is an operational
+precondition, not a guarantee this utility can verify.
 
 ```bash
 agenthub migrate --help
 agenthub rollback --help
 ```
 
-The journal contains only the original and migrated owned-block content and
-its hashes. Store it locally with appropriate access controls. This basic
-utility does not infer ownership of unmarked state and does not replace a
-native plugin install/uninstall command.
+When writes are supported, a journal will contain only the original and
+migrated owned-block content and its hashes. Store existing journals locally
+with appropriate access controls. This basic utility does not infer ownership
+of unmarked state and does not replace a native plugin install/uninstall
+command.
 
 ## Validation and tests
 

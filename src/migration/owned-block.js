@@ -1,21 +1,11 @@
 // @ts-check
-import { createHash, randomUUID } from 'node:crypto';
-import {
-  closeSync,
-  existsSync,
-  fsyncSync,
-  lstatSync,
-  openSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { basename, dirname, resolve } from 'node:path';
+import { createHash } from 'node:crypto';
+import { lstatSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 /**
- * Replace only the content inside an explicitly owned instruction block.
- * Files without one unambiguous owner marker are deliberately not migrated.
+ * Preview replacement of an explicitly owned instruction block. Writes remain
+ * disabled until safe concurrent-write and metadata guarantees are available.
  *
  * @param {{ file: string, owner: string, replacementFile: string, expectedSha256?: string, expectedReplacementSha256?: string, apply?: boolean, journal?: string }} options
  */
@@ -56,35 +46,15 @@ export function migrateOwnedBlock(options) {
     return { status: 'preview', file, owner, sha256: actualSha256, replacementSha256, content: updated, before: block.content, after: replacement };
   }
 
-  assertSafeMutationAvailable();
   if (!options.journal) throw new Error('--journal is required with --apply so this migration can be rolled back');
   const journal = resolve(options.journal);
   if (samePath(file, journal)) throw new Error('the journal path must not be the target file');
-  const record = {
-    version: 1,
-    file,
-    owner,
-    beforeBlock: block.content,
-    afterBlock: replacement,
-    beforeBlockSha256: hash(block.content),
-    afterBlockSha256: hash(replacement),
-  };
-  writeJournal(journal, record);
-
-  // Recheck immediately before the atomic replacement to avoid overwriting a
-  // native/user update that arrived after the first hash check.
-  const latest = readUtf8File(file);
-  const latestBlock = locateBlock(latest, owner);
-  if (hash(latest) !== actualSha256 || latestBlock.content !== block.content) {
-    throw new Error('input changed during migration; target was left unchanged (journal retained)');
-  }
-  atomicReplace(file, updated);
-  return { status: 'applied', file, owner, sha256: hash(updated), journal };
+  assertSafeMutationAvailable();
 }
 
 /**
- * Restore the prior owned block only while the current owned block still
- * matches the migration receipt. Other edits outside the block are preserved.
+ * Preview rollback of an owned block from a journal. Writes remain disabled
+ * until safe concurrent-write and metadata guarantees are available.
  * @param {{ journal: string, apply?: boolean }} options
  */
 export function rollbackOwnedBlock(options) {
@@ -106,17 +76,11 @@ export function rollbackOwnedBlock(options) {
   }
 
   assertSafeMutationAvailable();
-  const latest = readUtf8File(record.file);
-  const latestBlock = locateBlock(latest, record.owner);
-  if (hash(latestBlock.content) !== record.afterBlockSha256) {
-    throw new Error(`rollback conflict: the '${record.owner}' block changed during rollback; target was left unchanged`);
-  }
-  atomicReplace(record.file, latest.slice(0, latestBlock.start) + record.beforeBlock + latest.slice(latestBlock.end));
-  return { status: 'rolled-back', file: record.file, owner: record.owner };
 }
 
+/** @returns {never} */
 function assertSafeMutationAvailable() {
-  throw new Error('apply is unavailable: concurrent-write and file metadata preservation cannot be guaranteed; use preview only');
+  throw new Error('apply is unavailable: portable Node filesystem APIs cannot prevent non-cooperating concurrent writes or guarantee preservation of ACLs and file metadata; use preview only');
 }
 
 /** @param {string} owner */
@@ -173,25 +137,6 @@ function readUtf8File(file) {
   return text;
 }
 
-/** @param {string} file @param {object} record */
-function writeJournal(file, record) {
-  if (existsSync(file)) throw new Error(`journal already exists: ${file}`);
-  const payload = `${JSON.stringify(record, null, 2)}\n`;
-  let descriptor;
-  let created = false;
-  try {
-    descriptor = openSync(file, 'wx', 0o600);
-    created = true;
-    writeFileSync(descriptor, payload, 'utf8');
-    fsyncSync(descriptor);
-  } catch (error) {
-    if (descriptor !== undefined) closeSync(descriptor);
-    if (created) rmSync(file, { force: true });
-    throw error;
-  }
-  closeSync(descriptor);
-}
-
 /** @param {string} file */
 function readJournal(file) {
   const record = JSON.parse(readUtf8File(file));
@@ -208,25 +153,6 @@ function readJournal(file) {
   }
   validateOwner(record.owner);
   return record;
-}
-
-/** @param {string} file @param {string} content */
-function atomicReplace(file, content) {
-  const stats = lstatSync(file);
-  const temp = resolve(dirname(file), `.${basename(file)}.${randomUUID()}.agenthub-tmp`);
-  let descriptor;
-  try {
-    descriptor = openSync(temp, 'wx', stats.mode);
-    writeFileSync(descriptor, content, 'utf8');
-    fsyncSync(descriptor);
-    closeSync(descriptor);
-    descriptor = undefined;
-    renameSync(temp, file);
-  } catch (error) {
-    if (descriptor !== undefined) closeSync(descriptor);
-    rmSync(temp, { force: true });
-    throw error;
-  }
 }
 
 /** @param {string} value */

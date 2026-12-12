@@ -7,12 +7,12 @@ Usage:
   agenthub migrate --file <path> --owner <id> --replacement-file <path> [--expected-sha256 <hash>]
   agenthub migrate --file <path> --owner <id> --replacement-file <path> --expected-sha256 <hash> --expected-replacement-sha256 <hash> --journal <path> --apply
 
-The default is a read-only preview. Apply is currently unavailable while safe
-concurrent writes and file metadata preservation are unresolved. Apply requires
-exact input-file and normalized replacement SHA-256 digests from the preview,
-a unique <!-- agenthub:owned:<id> --> marker pair, and a new journal path.
-Only the content inside that marked block is changed; all other text is kept.
-Files with missing or ambiguous ownership markers are left unchanged.
+The default is a read-only preview. Apply is unavailable because portable Node
+filesystem APIs cannot prevent non-cooperating concurrent writes or guarantee
+preservation of ACLs and file metadata. Hash checks and rename-based replacement
+cannot close that race. Preview digests bind the input and normalized replacement,
+but are not a concurrency guarantee. Files with missing or ambiguous ownership
+markers are rejected.
 `;
 
 const ROLLBACK_HELP = `agenthub rollback — preview or restore one journaled AgentHub-owned block
@@ -20,10 +20,10 @@ const ROLLBACK_HELP = `agenthub rollback — preview or restore one journaled Ag
 Usage:
   agenthub rollback --journal <path> [--apply]
 
-Rollback is currently read-only: --apply is unavailable while safe concurrent
-writes and file metadata preservation are unresolved. It restores only
-when the owned block still matches the migrated version; later edits to that
-block are reported as conflicts. Unrelated edits outside the block are kept.
+Rollback is currently read-only for the same concurrency and metadata reasons.
+It previews restoration only when the owned block matches the journal; later
+edits to that block are reported as conflicts. Unrelated edits outside the block
+are kept in the preview.
 `;
 
 /**
@@ -59,7 +59,7 @@ export function runMigrationCommand(command, argv) {
         process.stdout.write(`Replacement SHA-256: ${result.replacementSha256}\n`);
         process.stdout.write(`--- owned block before\n${prefixLines(result.before, '-')}`);
         process.stdout.write(`+++ owned block after\n${prefixLines(result.after, '+')}`);
-        process.stdout.write('No files changed. Apply is currently unavailable; retain the preview digests for a future supported migration.\n');
+        process.stdout.write('No files changed. Apply remains unavailable until a supported OS-native path can enforce writer exclusion and preserve file metadata.\n');
       } else if (result.status === 'applied') {
         process.stdout.write(`Applied owned-block migration to ${result.file}\nJournal: ${result.journal}\nSHA-256: ${result.sha256}\n`);
       } else {

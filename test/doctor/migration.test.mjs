@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
@@ -56,6 +56,8 @@ test('migration preview is read-only and refuses unknown ownership', (t) => {
 
 test('apply requires matching hashes and refuses unsafe mutation', (t) => {
   const f = fixture(t);
+  const before = statSync(f.file);
+  const entriesBefore = readdirSync(f.dir).sort();
   assert.throws(() => migrateOwnedBlock({
     file: f.file,
     owner,
@@ -77,7 +79,31 @@ test('apply requires matching hashes and refuses unsafe mutation', (t) => {
     journal: f.journal,
   }), /apply is unavailable/);
   assert.equal(readFileSync(f.file, 'utf8'), original);
+  assert.equal(statSync(f.file).mode, before.mode);
+  assert.deepEqual(readdirSync(f.dir).sort(), entriesBefore);
   assert.equal(existsSync(f.journal), false);
+});
+
+test('apply rejects a changed preview input without replacing the newer file', (t) => {
+  const f = fixture(t);
+  const preview = migrateOwnedBlock({ file: f.file, owner, replacementFile: f.replacementFile });
+  const newer = original.replace('keep this user-owned line', 'concurrent native edit');
+  writeFileSync(f.file, newer);
+  const modeBeforeApply = statSync(f.file).mode;
+
+  assert.throws(() => migrateOwnedBlock({
+    file: f.file,
+    owner,
+    replacementFile: f.replacementFile,
+    apply: true,
+    expectedSha256: preview.sha256,
+    expectedReplacementSha256: preview.replacementSha256,
+    journal: f.journal,
+  }), /input changed/);
+  assert.equal(readFileSync(f.file, 'utf8'), newer);
+  assert.equal(statSync(f.file).mode, modeBeforeApply);
+  assert.equal(existsSync(f.journal), false);
+  assert.deepEqual(readdirSync(f.dir).sort(), ['instructions.md', 'replacement.md']);
 });
 
 function existingJournal(f) {
