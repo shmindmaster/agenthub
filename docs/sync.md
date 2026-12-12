@@ -68,6 +68,13 @@ AgentHub-managed text
 <!-- /agenthub:owned:my-policy -->
 ```
 
+Doctor's structured output reports unambiguous, non-overlapping marker pairs as `ownedBlocks`
+on the instruction file. This is block-level evidence only: it does not mark
+the whole file as managed or establish an owner for surrounding content.
+Owner identifiers that resemble credentials are redacted in reports.
+Duplicate, unmatched, nested, or crossed markers do not establish an
+ambiguous block's ownership.
+
 Apply and rollback writes are intentionally disabled. The portable Node
 filesystem API has no compare-and-replace operation that binds the content
 validation to the replacement. Even where same-directory rename is atomic, it

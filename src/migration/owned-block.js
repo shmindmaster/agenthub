@@ -102,29 +102,35 @@ function normalizeReplacement(text, owner, original) {
 
 /** @param {string} text @param {string} owner */
 function locateBlock(text, owner) {
-  const openText = marker(owner, false);
-  const closeText = marker(owner, true);
-  const openPattern = new RegExp(`^[\\t ]*${escapeRegExp(openText)}[\\t ]*\\r?\\n`, 'gm');
-  const closePattern = new RegExp(`^[\\t ]*${escapeRegExp(closeText)}[\\t ]*(?:\\r?\\n|$)`, 'gm');
-  const opens = [...text.matchAll(openPattern)];
-  const closes = [...text.matchAll(closePattern)];
-  if (opens.length !== 1 || closes.length !== 1 || opens[0].index === undefined || closes[0].index === undefined) {
+  const markers = findOwnedMarkers(text).filter((entry) => entry.owner === owner);
+  const opens = markers.filter((entry) => !entry.closing);
+  const closes = markers.filter((entry) => entry.closing);
+  if (opens.length !== 1 || closes.length !== 1) {
     throw new Error(`expected exactly one ownership marker pair for '${owner}'; unknown state was left unchanged`);
   }
-  const start = opens[0].index + opens[0][0].length;
-  const end = closes[0].index;
+  const start = opens[0].end;
+  const end = closes[0].start;
   if (end < start) throw new Error(`ownership markers for '${owner}' are out of order; target was left unchanged`);
   return { start, end, content: text.slice(start, end) };
+}
+
+/**
+ * Find marker lines using the same owner and newline syntax as migration.
+ * @param {string} text
+ * @returns {{ owner: string, closing: boolean, start: number, end: number }[]}
+ */
+export function findOwnedMarkers(text) {
+  const pattern = /^[\t ]*<!-- (\/?)agenthub:owned:([a-zA-Z0-9._-]+) -->[\t ]*(\r?\n|$)/gm;
+  return [...text.matchAll(pattern)]
+    .filter((match) => match[1] === '/' || match[3] !== '')
+    .map((match) => ({
+      owner: match[2], closing: match[1] === '/', start: match.index, end: match.index + match[0].length,
+    }));
 }
 
 /** @param {string} owner @param {boolean} closing */
 function marker(owner, closing) {
   return closing ? `<!-- /agenthub:owned:${owner} -->` : `<!-- agenthub:owned:${owner} -->`;
-}
-
-/** @param {string} value */
-function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /** @param {string} file */

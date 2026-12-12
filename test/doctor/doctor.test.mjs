@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { bindPath, buildHostCatalog, createPathContext } from '../../src/doctor/hosts.js';
+import { readInstructionFile, withInstructionOwnership } from '../../src/doctor/files.js';
 import { isReference, normalizeServer, readMcpSource, unpinnedPackage } from '../../src/doctor/mcp.js';
 import { probeOne, runDoctor, withArticle } from '../../src/doctor/doctor.js';
 import { renderText } from '../../src/doctor/render.js';
@@ -418,6 +419,56 @@ test('instructions: size, AgentHub marker, and divergence between hosts', async 
   assert.doesNotMatch(drift[0].fix, /make these files match|canonical policy/i);
 });
 
+test('instructions: owned marker pairs provide separate block evidence, not file ownership', async () => {
+  const h = newHome();
+  const text = '# User instructions\r\nuser before\r\n\t<!-- agenthub:owned:my.policy_1 --> \r\nowned text\r\n <!-- /agenthub:owned:my.policy_1 -->\r\nuser between\r\n<!-- agenthub:owned:other -->\r\nother text\r\n<!-- /agenthub:owned:other -->';
+  h.write('.claude/CLAUDE.md', text);
+  const report = await runDoctor({ home: h.home, env: h.env(), registry: false });
+  const file = report.hosts.find((host) => host.id === 'claude').instructions.files[0];
+  assert.equal(file.managed, false);
+  assert.deepEqual(file.ownership, { owner: null, evidence: 'unknown' });
+  assert.deepEqual(file.ownedBlocks, [
+    { owner: 'my.policy_1', evidence: 'owned-marker' },
+    { owner: 'other', evidence: 'owned-marker' },
+  ]);
+  assert.deepEqual(withInstructionOwnership(file, 'registry-owner').ownership, {
+    owner: 'registry-owner', evidence: 'registry',
+  });
+  assert.equal(readFileSync(file.path, 'utf8'), text);
+});
+
+test('instructions: invalid or ambiguous markers do not establish owned blocks', () => {
+  const h = newHome();
+  const open = (id) => `<!-- agenthub:owned:${id} -->`;
+  const close = (id) => `<!-- /agenthub:owned:${id} -->`;
+  const cases = [
+    [open('a'), close('b')],
+    [close('a'), open('a')],
+    [open('a'), open('a'), close('a')],
+    [open('a'), close('a'), open('a'), close('a')],
+    [open('a'), close('a'), close('a')],
+    [open('a'), open('b'), close('b'), close('a')],
+    [open('a'), open('b'), close('a'), close('b')],
+    [open('a'), open('b'), close('a')],
+    ['<!-- agenthub:owned:bad owner -->', '<!-- /agenthub:owned:bad owner -->'],
+    [`prefix ${open('a')}`, close('a')],
+    [open('a'), `${close('a')} suffix`],
+    [open('a')],
+  ];
+  for (const lines of cases) {
+    const path = h.write('.claude/CLAUDE.md', lines.join('\n'));
+    assert.deepEqual(readInstructionFile(path).ownedBlocks, [], lines.join(' | '));
+  }
+  const path = h.write('.claude/CLAUDE.md', [
+    open('a'), close('a'), open('a'), close('a'), open('good'), close('good'),
+  ].join('\n'));
+  assert.deepEqual(readInstructionFile(path).ownedBlocks, [{ owner: 'good', evidence: 'owned-marker' }]);
+  const secretPath = h.write('.claude/CLAUDE.md', [open(fake.github), close(fake.github)].join('\n'));
+  const secretBlocks = readInstructionFile(secretPath).ownedBlocks;
+  assert.equal(secretBlocks.length, 1);
+  assert.notEqual(secretBlocks[0].owner, fake.github);
+});
+
 // ---------------------------------------------------------------------------
 // Guarantees: read-only, offline, registry comparison, probing on request
 // ---------------------------------------------------------------------------
@@ -448,7 +499,7 @@ test('doctor writes nothing and makes no network request by default', async () =
 test('compares with an AgentHub registry when one is given', async () => {
   const h = newHome();
   h.write('.claude.json', { mcpServers: { github: { url: 'https://api.example.test/mcp', headers: { Authorization: 'Bearer ${T}' } }, mine: { url: 'https://mine.example.test/mcp' } } });
-  h.write('.claude/CLAUDE.md', '# Claude\n\nhand written\n');
+  h.write('.claude/CLAUDE.md', '# Claude\n\nhand written\n<!-- agenthub:owned:note -->\nowned\n<!-- /agenthub:owned:note -->\n');
   const registry = mkdtempSync(join(tmpdir(), 'agenthub-registry-'));
   homes.push({ cleanup: () => rmSync(registry, { recursive: true, force: true }) });
   mkdirSync(join(registry, 'registry'));
@@ -477,6 +528,9 @@ test('compares with an AgentHub registry when one is given', async () => {
   const unmanaged = find(report, 'REGISTRY_UNMANAGED_INSTRUCTIONS');
   assert.equal(unmanaged.length, 1);
   assert.match(unmanaged[0].message, /owner is unknown/);
+  assert.match(unmanaged[0].message, /file-level managed marker/);
+  assert.deepEqual(report.hosts.find((host) => host.id === 'claude').instructions.files[0].ownedBlocks,
+    [{ owner: 'note', evidence: 'owned-marker' }]);
   assert.doesNotMatch(unmanaged[0].fix, /sync --apply/);
 
   const mcpPath = join(registry, 'registry', 'mcps.json');

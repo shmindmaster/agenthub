@@ -3,7 +3,7 @@
 // a clone hint. Each case runs with stdin closed under a hard timeout.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { after, test } from 'node:test';
@@ -270,14 +270,62 @@ test('in a clone without pwsh, sync exits 127 at once with an install hint', () 
   assert.match(r.stderr, /Install PowerShell 7\+/);
 });
 
-const pwshProbe = spawnSync(process.platform === 'win32' ? 'pwsh.exe' : 'pwsh', ['-NoProfile', '-Command', 'exit 0'], {
-  stdio: 'ignore',
+const pwshProbe = spawnSync(process.platform === 'win32' ? 'pwsh.exe' : 'pwsh', ['-NoProfile', '-Command', '(Get-Process -Id $PID).Path'], {
+  encoding: 'utf8',
+  windowsHide: true,
   timeout: 5000,
 });
-test('a cloned sync --apply does not write without the explicit legacy flag', { skip: pwshProbe.error ? 'requires PowerShell 7+' : false }, () => {
-  const result = runCli(repoRoot, ['sync', '--apply'], process.env);
+test('a cloned sync --apply does not write without the explicit legacy flag', { skip: pwshProbe.error || pwshProbe.status !== 0 ? 'requires PowerShell 7+' : false }, () => {
+  const root = packageShapedCopy();
+  const lib = join(root, 'scripts', 'lib');
+  mkdirSync(lib);
+  for (const file of ['PathBinding.ps1', 'SyncOrchestrator.ps1', 'HostCatalog.ps1']) {
+    cpSync(join(repoRoot, 'scripts', 'lib', file), join(lib, file));
+  }
+  const engine = join(root, 'scripts', 'AgentHub.ps1');
+  cpSync(join(repoRoot, 'scripts', 'AgentHub.ps1'), engine);
+
+  // No validator or writer scripts exist in this clone, even if the gate fails.
+  assert.deepEqual(readdirSync(join(root, 'scripts')).sort(), ['AgentHub.ps1', 'agenthub-cli.mjs', 'lib'].sort());
+  const home = join(root, 'fixture-home');
+  const config = join(root, 'fixture-config');
+  const data = join(root, 'fixture-data');
+  const temp = join(root, 'fixture-temp');
+  const overlay = join(root, 'fixture-overlay');
+  for (const dir of [home, config, data, temp, overlay]) mkdirSync(dir);
+  const env = {
+    PATH: dirname(pwshProbe.stdout.trim()),
+    SystemRoot: process.env.SystemRoot ?? '',
+    HOME: home,
+    USERPROFILE: home,
+    APPDATA: config,
+    LOCALAPPDATA: data,
+    XDG_CONFIG_HOME: config,
+    XDG_DATA_HOME: data,
+    XDG_CACHE_HOME: join(data, 'cache'),
+    TMP: temp,
+    TEMP: temp,
+    TMPDIR: temp,
+    AGENTHUB_OVERLAY: overlay,
+  };
+  const result = runCli(root, ['sync', '--apply'], env);
+  assert.equal(result.error, undefined, `did not exit within ${TIMEOUT_MS} ms`);
   assert.equal(result.status, 2, result.stderr);
   assert.match(result.stdout, /SKIPPED: 'sync -Apply' is non-writing by default/);
+
+  const legacy = runCli(root, ['sync', '--apply', '--legacy-managed-sync'], env);
+  assert.equal(legacy.status, 1, legacy.stderr);
+  assert.match(legacy.stdout, /delegated script not found:.*Validate-AgentHub\.ps1/);
+
+  // Simulate a broken gate in the disposable copy to prove the assertion detects it.
+  const original = readFileSync(engine, 'utf8');
+  const broken = original.replace('if (-not $LegacyManagedSync) {', 'if ($false) {');
+  assert.notEqual(broken, original);
+  writeFileSync(engine, broken);
+  const regression = runCli(root, ['sync', '--apply'], env);
+  assert.equal(regression.status, 1, regression.stderr);
+  assert.match(regression.stdout, /delegated script not found:.*Validate-AgentHub\.ps1/);
+  assert.doesNotMatch(regression.stdout, /SKIPPED: 'sync -Apply' is non-writing by default/);
 });
 
 test('in a clone with an empty PATH, sync exits 127 at once with an install hint', () => {

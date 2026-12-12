@@ -162,6 +162,19 @@ test('replacement digest binds the exact normalized block for the target newline
   assert.match(preview.content, /new optional note\r\n/);
 });
 
+test('migration accepts exact marker lines with adjacent, empty blocks and rejects duplicates', (t) => {
+  const f = fixture(t);
+  const marked = '\t<!-- agenthub:owned:policy.v1_2 --> \r\n<!-- /agenthub:owned:policy.v1_2 -->';
+  writeFileSync(f.file, marked);
+  const preview = migrateOwnedBlock({ file: f.file, owner: 'policy.v1_2', replacementFile: f.replacementFile });
+  assert.equal(preview.before, '');
+  assert.equal(preview.content, marked.replace('\r\n', '\r\nnew optional note\r\n'));
+  writeFileSync(f.file, `${marked}\n${marked}`);
+  assert.throws(() => migrateOwnedBlock({
+    file: f.file, owner: 'policy.v1_2', replacementFile: f.replacementFile,
+  }), /expected exactly one ownership marker pair/);
+});
+
 test('migration CLI rejects valued flags, unknown options, duplicates, and mixed help without writing', (t) => {
   const f = fixture(t);
   const cli = join(process.cwd(), 'scripts', 'agenthub-cli.mjs');

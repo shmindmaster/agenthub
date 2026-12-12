@@ -4,6 +4,8 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { findOwnedMarkers } from '../migration/owned-block.js';
+import { scrubString } from './scrub.js';
 
 export const MANAGED_MARKER = '<!-- agenthub:managed -->';
 
@@ -95,6 +97,7 @@ export function parseFrontmatter(text) {
  * @property {number} bytes
  * @property {number} estimatedTokens  bytes / 4, the usual rough rate for English Markdown.
  * @property {boolean} managed         Carries the AgentHub managed marker.
+ * @property {{ owner: string, evidence: 'owned-marker' }[]} ownedBlocks  Unambiguous block-level evidence only.
  * @property {string | null} bodyHash  Hash with the first heading and the marker removed, to compare hosts.
  */
 
@@ -108,7 +111,7 @@ export function readInstructionFile(path) {
     if (!statSync(path).isFile()) throw new Error('not a file');
     text = readFileSync(path, 'utf8');
   } catch {
-    return { path, exists: false, bytes: 0, estimatedTokens: 0, managed: false, bodyHash: null };
+    return { path, exists: false, bytes: 0, estimatedTokens: 0, managed: false, ownedBlocks: [], bodyHash: null };
   }
   const bytes = Buffer.byteLength(text, 'utf8');
   const body = text
@@ -122,8 +125,41 @@ export function readInstructionFile(path) {
     bytes,
     estimatedTokens: Math.round(bytes / 4),
     managed: text.includes(MANAGED_MARKER),
+    ownedBlocks: findUnambiguousOwnedBlocks(text),
     bodyHash: body ? hashText(body) : null,
   };
+}
+
+/** @param {string} text @returns {{ owner: string, evidence: 'owned-marker' }[]} */
+function findUnambiguousOwnedBlocks(text) {
+  const markers = findOwnedMarkers(text);
+  /** @type {Map<string, number[]>} */
+  const positions = new Map();
+  markers.forEach((marker, index) => {
+    const indexes = positions.get(marker.owner) ?? [];
+    indexes.push(index);
+    positions.set(marker.owner, indexes);
+  });
+  const boundaries = Array(markers.length + 1).fill(0);
+  for (const indexes of positions.values()) {
+    if (indexes.length > 1) {
+      boundaries[indexes[0] + 1]++;
+      boundaries[indexes[indexes.length - 1]]--;
+    }
+  }
+  /** @type {{ owner: string, evidence: 'owned-marker' }[]} */
+  const blocks = [];
+  let enclosing = 0;
+  for (let i = 0; i + 1 < markers.length; i++) {
+    enclosing += boundaries[i];
+    const open = markers[i];
+    const close = markers[i + 1];
+    if (!open.closing && close.closing && open.owner === close.owner &&
+        positions.get(open.owner)?.length === 2 && enclosing === 0) {
+      blocks.push({ owner: scrubString(open.owner).text, evidence: 'owned-marker' });
+    }
+  }
+  return blocks;
 }
 
 /**

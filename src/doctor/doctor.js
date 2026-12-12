@@ -664,7 +664,7 @@ function compareWithRegistry(hosts, registry, findings) {
           code: 'REGISTRY_UNMANAGED_INSTRUCTIONS',
           hosts: [host.id],
           subject: file.path,
-          message: `${host.name}'s instruction file has no AgentHub ownership marker. Its owner is unknown to AgentHub, so it is not treated as managed state.`,
+          message: `${host.name}'s instruction file has no AgentHub file-level managed marker. Its owner is unknown to AgentHub, so it is not treated as managed state; any identified owned blocks are reported separately in structured output.`,
           fix: `Nothing is broken. Confirm the file's owner before changing it; leave unmarked state in place unless its owner explicitly requests a scoped migration.`,
           path: file.path,
         });
