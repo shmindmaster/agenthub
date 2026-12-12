@@ -1,0 +1,223 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Private static app and same-origin streaming HTTP API
+Parameters:
+  AppId:
+    Type: String
+    AllowedPattern: '[a-z][a-z0-9-]{1,30}'
+  CodeBucket:
+    Type: String
+    MinLength: 3
+  CodeKey:
+    Type: String
+    MinLength: 1
+    Description: Immutable zip key, with index.handler at archive root
+  CodeVersion:
+    Type: String
+    Default: ''
+  JwtIssuer:
+    Type: String
+    AllowedPattern: 'https://[^\s?#]+'
+  JwtAudience:
+    Type: String
+    MinLength: 1
+  FastModel:
+    Type: String
+    Default: ''
+    AllowedPattern: '[a-zA-Z0-9.:_-]*'
+  ReasoningModel:
+    Type: String
+    Default: ''
+    AllowedPattern: '[a-zA-Z0-9.:_-]*'
+  ModelResourceArns:
+    Type: CommaDelimitedList
+    Default: ''
+    Description: Exact allowed Bedrock model and inference profile ARNs, including destination model ARNs for cross-region inference
+    AllowedPattern: '^$|^arn:aws[a-z-]*:bedrock:[a-z0-9-]+:([0-9]{12})?:(foundation-model|inference-profile|application-inference-profile)/[A-Za-z0-9._:-]+$'
+  MaxDailyUnits:
+    Type: Number
+    Default: 0
+    MinValue: 0
+Conditions:
+  PinVersion: !Not [!Equals [!Ref CodeVersion, '']]
+  AllowInference: !And
+    - !Not [!Equals [!Ref MaxDailyUnits, '0']]
+    - !Not [!Equals [!Join ['', !Ref ModelResourceArns], '']]
+    - !Not [!Equals [!Join ['', [!Ref FastModel, !Ref ReasoningModel]], '']]
+Resources:
+  Assets:
+    Type: AWS::S3::Bucket
+    Properties:
+      OwnershipControls:
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+  Data:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: pk, AttributeType: S}
+        - {AttributeName: sk, AttributeType: S}
+      KeySchema:
+        - {AttributeName: pk, KeyType: HASH}
+        - {AttributeName: sk, KeyType: RANGE}
+      TimeToLiveSpecification: {AttributeName: expires_at, Enabled: true}
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 7
+  ApiRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: AppOnly
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt Logs.Arn
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
+                Resource: !GetAtt Data.Arn
+              - !If
+                - AllowInference
+                - Effect: Allow
+                  Action: bedrock:InvokeModelWithResponseStream
+                  Resource: !Ref ModelResourceArns
+                - !Ref AWS::NoValue
+  Api:
+    Type: AWS::Lambda::Function
+    Properties:
+      Role: !GetAtt ApiRole.Arn
+      Handler: index.handler
+      Runtime: nodejs22.x
+      Timeout: 55
+      MemorySize: 512
+      LoggingConfig:
+        LogGroup: !Ref Logs
+      Code:
+        S3Bucket: !Ref CodeBucket
+        S3Key: !Ref CodeKey
+        S3ObjectVersion: !If [PinVersion, !Ref CodeVersion, !Ref AWS::NoValue]
+      Environment:
+        Variables:
+          APP_ID: !Ref AppId
+          TABLE_NAME: !Ref Data
+          JWT_ISSUER: !Ref JwtIssuer
+          JWT_AUDIENCE: !Ref JwtAudience
+          FAST_MODEL: !If [AllowInference, !Ref FastModel, '']
+          REASONING_MODEL: !If [AllowInference, !Ref ReasoningModel, '']
+          MAX_DAILY_UNITS: !If [AllowInference, !Ref MaxDailyUnits, '0']
+  ApiUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt Api.Arn
+      AuthType: AWS_IAM
+      InvokeMode: RESPONSE_STREAM
+  AssetControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub '${AppId}-assets-${AWS::Region}'
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+  ApiControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub '${AppId}-api-${AWS::Region}'
+        OriginAccessControlOriginType: lambda
+        SigningBehavior: always
+        SigningProtocol: sigv4
+  ApiHeaders:
+    Type: AWS::CloudFront::OriginRequestPolicy
+    Properties:
+      OriginRequestPolicyConfig:
+        Name: !Sub '${AppId}-headers-${AWS::Region}'
+        HeadersConfig:
+          HeaderBehavior: whitelist
+          Headers: [X-App-Authorization, X-Amz-Content-Sha256, Content-Type, Accept]
+        CookiesConfig: {CookieBehavior: none}
+        QueryStringsConfig: {QueryStringBehavior: all}
+  Site:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        DefaultRootObject: index.html
+        Origins:
+          - Id: assets
+            DomainName: !GetAtt Assets.RegionalDomainName
+            OriginAccessControlId: !GetAtt AssetControl.Id
+            S3OriginConfig: {OriginAccessIdentity: ''}
+          - Id: api
+            DomainName: !Select [2, !Split ['/', !GetAtt ApiUrl.FunctionUrl]]
+            OriginAccessControlId: !GetAtt ApiControl.Id
+            CustomOriginConfig:
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols: [TLSv1.2]
+              OriginReadTimeout: 60
+        DefaultCacheBehavior:
+          TargetOriginId: assets
+          ViewerProtocolPolicy: redirect-to-https
+          Compress: true
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+        CacheBehaviors:
+          - PathPattern: /api/*
+            TargetOriginId: api
+            ViewerProtocolPolicy: https-only
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+            OriginRequestPolicyId: !Ref ApiHeaders
+  AssetPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Assets
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: cloudfront.amazonaws.com}
+            Action: s3:GetObject
+            Resource: !Sub '${Assets.Arn}/*'
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Site}'
+  UrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Api
+      Action: lambda:InvokeFunctionUrl
+      FunctionUrlAuthType: AWS_IAM
+      Principal: cloudfront.amazonaws.com
+      SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Site}'
+  InvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Api
+      Action: lambda:InvokeFunction
+      InvokedViaFunctionUrl: true
+      Principal: cloudfront.amazonaws.com
+      SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Site}'
+Outputs:
+  SiteUrl:
+    Value: !Sub 'https://${Site.DomainName}'
+  AssetsBucket:
+    Value: !Ref Assets
+  DistributionId:
+    Value: !Ref Site
+  TableName:
+    Value: !Ref Data
