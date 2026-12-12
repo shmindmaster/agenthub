@@ -74,7 +74,7 @@ export function runMigrationCommand(command, argv) {
       process.stdout.write(`Preview: restore the '${result.owner}' block in ${result.file}\n`);
       process.stdout.write(`--- migrated block\n${prefixLines(result.before, '-')}`);
       process.stdout.write(`+++ original block\n${prefixLines(result.after, '+')}`);
-      process.stdout.write('No files changed. Re-run with --apply to roll back.\n');
+      process.stdout.write('No files changed. Rollback apply remains unavailable until concurrent edits and file metadata can be protected.\n');
     } else if (result.status === 'rolled-back') {
       process.stdout.write(`Rolled back the '${result.owner}' block in ${result.file}\n`);
     } else {

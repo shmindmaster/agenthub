@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { migrateOwnedBlock, rollbackOwnedBlock } from '../../src/migration/owned-block.js';
 
-const scratchRoot = join(process.cwd(), 'test');
 const owner = 'legacy-policy';
 const replacementSha256 = sha256('new optional note\n');
 const original = [
@@ -20,8 +20,7 @@ const original = [
 ].join('\n');
 
 function fixture(t) {
-  const dir = join(scratchRoot, `.scratch-migration-${randomUUID()}`);
-  mkdirSync(dir);
+  const dir = mkdtempSync(join(tmpdir(), 'agenthub-migration-'));
   const file = join(dir, 'instructions.md');
   const replacementFile = join(dir, 'replacement.md');
   const journal = join(dir, 'migration.json');
@@ -126,6 +125,17 @@ test('rollback previews existing journals but refuses unsafe mutation', (t) => {
   assert.match(preview.content, /later user edit/);
   assert.match(preview.content, /old AgentHub text/);
   assert.throws(() => rollbackOwnedBlock({ journal: f.journal, apply: true }), /apply is unavailable/);
+  assert.equal(readFileSync(f.file, 'utf8'), current);
+});
+
+test('rollback CLI preview reports that applying is unavailable', (t) => {
+  const f = fixture(t);
+  const current = existingJournal(f);
+  const cli = join(process.cwd(), 'scripts', 'agenthub-cli.mjs');
+  const result = spawnSync(process.execPath, [cli, 'rollback', '--journal', f.journal], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Rollback apply remains unavailable/);
+  assert.doesNotMatch(result.stdout, /Re-run with --apply/);
   assert.equal(readFileSync(f.file, 'utf8'), current);
 });
 
