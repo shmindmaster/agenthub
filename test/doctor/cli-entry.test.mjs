@@ -1,10 +1,9 @@
-// The npm package ships doctor only. Every PowerShell-engine command must
-// fail fast with a clone hint there, and in a clone without pwsh it must exit
-// with a clear error. Each case runs with stdin closed under a hard timeout,
-// so a hang fails the test instead of stalling it.
+// The npm package ships the doctor and owned-block migration, not the
+// PowerShell deployment engine. Repository-only commands must fail fast with
+// a clone hint. Each case runs with stdin closed under a hard timeout.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { after, test } from 'node:test';
@@ -33,6 +32,7 @@ function runCli(root, args, env) {
     env,
     stdio: ['ignore', 'pipe', 'pipe'],
     encoding: 'utf8',
+    windowsHide: true,
     timeout: TIMEOUT_MS,
   });
   return { ...result, ms: Date.now() - started };
@@ -50,11 +50,39 @@ test('the npm package does not ship the PowerShell engine', () => {
   assert.equal(pkg.name, '@shmindmaster/agenthub');
   assert.equal(pkg.bin.agenthub, './scripts/agenthub-cli.mjs');
   assert.equal(pkg.version, '0.5.1');
+  assert.ok(pkg.files.includes('src/migration/'));
   const server = JSON.parse(readFileSync(join(repoRoot, 'server.json'), 'utf8'));
   assert.equal(server.name, pkg.mcpName);
   assert.equal(server.version, pkg.version);
   assert.deepEqual([server.packages[0].identifier, server.packages[0].version], [pkg.name, pkg.version]);
   assert.ok(!pkg.files.some((f) => /AgentHub\.ps1|^scripts\/$/.test(f)));
+});
+
+test('the published package exposes migration help without PowerShell', () => {
+  const root = packageShapedCopy();
+  for (const command of ['migrate', 'rollback']) {
+    const r = runCli(root, [command, '--help'], emptyPath());
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, new RegExp(`agenthub ${command}`));
+    assert.match(r.stdout, /preview/i);
+    assert.match(r.stdout, /(?:unavailable|read-only)/i);
+  }
+});
+
+test('help requires an explicit legacy flag for sync writers', () => {
+  const r = runCli(packageShapedCopy(), ['--help'], emptyPath());
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /sync --apply\s+Skipped with exit 2; does not write host state/);
+  assert.match(r.stdout, /sync --apply --legacy-managed-sync/);
+  assert.match(r.stdout, /migrate\s+Preview changes/);
+  assert.match(r.stdout, /rollback\s+Preview restoration/);
+  assert.doesNotMatch(r.stdout, /explicitly (?:change|restore)/);
+});
+
+test('the legacy flag requires sync --apply', () => {
+  const r = runCli(packageShapedCopy(), ['sync', '--legacy-managed-sync'], emptyPath());
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /requires 'sync --apply'/);
 });
 
 for (const command of ['sync', 'sync --apply', 'validate', 'init', 'drift', 'inventory']) {
@@ -248,6 +276,64 @@ test('in a clone without pwsh, sync exits 127 at once with an install hint', () 
   assert.match(r.stderr, /Install PowerShell 7\+/);
 });
 
+const pwshProbe = spawnSync(process.platform === 'win32' ? 'pwsh.exe' : 'pwsh', ['-NoProfile', '-Command', '(Get-Process -Id $PID).Path'], {
+  encoding: 'utf8',
+  windowsHide: true,
+  timeout: 5000,
+});
+test('a cloned sync --apply does not write without the explicit legacy flag', { skip: pwshProbe.error || pwshProbe.status !== 0 ? 'requires PowerShell 7+' : false }, () => {
+  const root = packageShapedCopy();
+  const lib = join(root, 'scripts', 'lib');
+  mkdirSync(lib);
+  for (const file of ['PathBinding.ps1', 'SyncOrchestrator.ps1', 'HostCatalog.ps1']) {
+    cpSync(join(repoRoot, 'scripts', 'lib', file), join(lib, file));
+  }
+  const engine = join(root, 'scripts', 'AgentHub.ps1');
+  cpSync(join(repoRoot, 'scripts', 'AgentHub.ps1'), engine);
+
+  // No validator or writer scripts exist in this clone, even if the gate fails.
+  assert.deepEqual(readdirSync(join(root, 'scripts')).sort(), ['AgentHub.ps1', 'agenthub-cli.mjs', 'lib'].sort());
+  const home = join(root, 'fixture-home');
+  const config = join(root, 'fixture-config');
+  const data = join(root, 'fixture-data');
+  const temp = join(root, 'fixture-temp');
+  const overlay = join(root, 'fixture-overlay');
+  for (const dir of [home, config, data, temp, overlay]) mkdirSync(dir);
+  const env = {
+    PATH: dirname(pwshProbe.stdout.trim()),
+    SystemRoot: process.env.SystemRoot ?? '',
+    HOME: home,
+    USERPROFILE: home,
+    APPDATA: config,
+    LOCALAPPDATA: data,
+    XDG_CONFIG_HOME: config,
+    XDG_DATA_HOME: data,
+    XDG_CACHE_HOME: join(data, 'cache'),
+    TMP: temp,
+    TEMP: temp,
+    TMPDIR: temp,
+    AGENTHUB_OVERLAY: overlay,
+  };
+  const result = runCli(root, ['sync', '--apply'], env);
+  assert.equal(result.error, undefined, `did not exit within ${TIMEOUT_MS} ms`);
+  assert.equal(result.status, 2, result.stderr);
+  assert.match(result.stdout, /SKIPPED: 'sync -Apply' is non-writing by default/);
+
+  const legacy = runCli(root, ['sync', '--apply', '--legacy-managed-sync'], env);
+  assert.equal(legacy.status, 1, legacy.stderr);
+  assert.match(legacy.stdout, /delegated script not found:.*Validate-AgentHub\.ps1/);
+
+  // Simulate a broken gate in the disposable copy to prove the assertion detects it.
+  const original = readFileSync(engine, 'utf8');
+  const broken = original.replace('if (-not $LegacyManagedSync) {', 'if ($false) {');
+  assert.notEqual(broken, original);
+  writeFileSync(engine, broken);
+  const regression = runCli(root, ['sync', '--apply'], env);
+  assert.equal(regression.status, 1, regression.stderr);
+  assert.match(regression.stdout, /delegated script not found:.*Validate-AgentHub\.ps1/);
+  assert.doesNotMatch(regression.stdout, /SKIPPED: 'sync -Apply' is non-writing by default/);
+});
+
 test('in a clone with an empty PATH, sync exits 127 at once with an install hint', () => {
   const root = packageShapedCopy();
   writeFileSync(join(root, 'scripts', 'AgentHub.ps1'), '# stub engine\n');
@@ -269,4 +355,17 @@ test('the engine is launched non-interactively, so a prompt cannot wait on stdin
   const r = runCli(root, ['sync'], { PATH: `${bin}:/usr/bin:/bin` });
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /^ARGS: -NonInteractive -NoProfile -File .*AgentHub\.ps1 sync$/m);
+
+  const defaultApply = runCli(root, ['sync', '--apply'], { PATH: `${bin}:/usr/bin:/bin` });
+  assert.equal(defaultApply.status, 0, defaultApply.stderr);
+  assert.match(defaultApply.stdout, /AgentHub\.ps1 sync -Apply/);
+  assert.doesNotMatch(defaultApply.stdout, /-LegacyManagedSync/);
+
+  const legacyApply = runCli(root, ['sync', '--apply', '--legacy-managed-sync'], { PATH: `${bin}:/usr/bin:/bin` });
+  assert.equal(legacyApply.status, 0, legacyApply.stderr);
+  assert.match(legacyApply.stdout, /AgentHub\.ps1 sync -Apply -LegacyManagedSync/);
+
+  const missingApply = runCli(root, ['sync', '--legacy-managed-sync'], { PATH: `${bin}:/usr/bin:/bin` });
+  assert.equal(missingApply.status, 2);
+  assert.match(missingApply.stderr, /requires 'sync --apply'/);
 });

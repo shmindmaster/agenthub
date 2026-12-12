@@ -4,6 +4,8 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { findUnambiguousOwnedBlocks } from '../migration/owned-block.js';
+import { scrubString } from './scrub.js';
 
 export const MANAGED_MARKER = '<!-- agenthub:managed -->';
 
@@ -95,6 +97,7 @@ export function parseFrontmatter(text) {
  * @property {number} bytes
  * @property {number} estimatedTokens  bytes / 4, the usual rough rate for English Markdown.
  * @property {boolean} managed         Carries the AgentHub managed marker.
+ * @property {{ owner: string, evidence: 'owned-marker' }[]} ownedBlocks  Unambiguous block-level evidence only.
  * @property {string | null} bodyHash  Hash with the first heading and the marker removed, to compare hosts.
  */
 
@@ -108,7 +111,7 @@ export function readInstructionFile(path) {
     if (!statSync(path).isFile()) throw new Error('not a file');
     text = readFileSync(path, 'utf8');
   } catch {
-    return { path, exists: false, bytes: 0, estimatedTokens: 0, managed: false, bodyHash: null };
+    return { path, exists: false, bytes: 0, estimatedTokens: 0, managed: false, ownedBlocks: [], bodyHash: null };
   }
   const bytes = Buffer.byteLength(text, 'utf8');
   const body = text
@@ -122,7 +125,21 @@ export function readInstructionFile(path) {
     bytes,
     estimatedTokens: Math.round(bytes / 4),
     managed: text.includes(MANAGED_MARKER),
+    ownedBlocks: findUnambiguousOwnedBlocks(text).map((block) => ({
+      owner: scrubString(block.owner).text, evidence: 'owned-marker',
+    })),
     bodyHash: body ? hashText(body) : null,
+  };
+}
+
+/**
+ * @param {InstructionFile} file
+ * @param {string | null} owner
+ */
+export function withInstructionOwnership(file, owner) {
+  return {
+    ...file,
+    ownership: { owner, evidence: owner ? 'registry' : file.managed ? 'managed-marker' : 'unknown' },
   };
 }
 

@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `agenthub migrate` and `agenthub rollback` preview edits to one explicitly marked AgentHub-owned instruction block. Apply is temporarily disabled until concurrent-edit and file-metadata safety can be guaranteed. Migration previews include input and normalized-replacement SHA-256 digests.
+
+### Changed
+
+- Doctor now reports instruction ownership evidence and treats cross-host instruction/MCP differences and registry omissions as informational. It no longer recommends globally matching instruction bodies or applying registry sync to resolve ordinary differences.
+- Onboarding now presents native host setup and the read-only doctor first. PowerShell sync/plugin deployment remains available as an explicit legacy opt-in.
+- `AgentHub.ps1 sync -Apply` and `plugins -Apply` now skip with exit code 2 and run no writer scripts. `-LegacyManagedSync` is required to deploy; the Node CLI exposes the equivalent `--legacy-managed-sync` option. Native model defaults, instructions, integration keys, and unknown settings are covered by synthetic preservation tests.
+
 ## [0.5.1] - 2026-12-10
 
 ### Changed

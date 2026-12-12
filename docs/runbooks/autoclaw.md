@@ -19,7 +19,7 @@ The existing AutoClaw account reported all seven public AgentHub plugins enabled
 
 ```powershell
 pwsh -NoProfile -File scripts/AgentHub.ps1 plugins -HostId autoclaw -Json
-pwsh -NoProfile -File scripts/AgentHub.ps1 plugins -HostId autoclaw -AutoClawAccount <account-email> -Apply
+pwsh -NoProfile -File scripts/AgentHub.ps1 plugins -HostId autoclaw -AutoClawAccount <account-email> -Apply -LegacyManagedSync
 ```
 
 Close AutoClaw before applying. The account must already be initialized on this Windows profile. The command compares the installed inventory with the public AgentHub catalog and the Parallel marketplace. Use `-PluginId` to select one plugin. Use `-IncludePrivateOverlay` with an explicit account only when that account is authorized for the private overlay. Apply requires validated, published AgentHub main and, if selected, the published private overlay main.

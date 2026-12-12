@@ -2,14 +2,19 @@
 
 ## Mission
 
-AgentHub is the **public** source of truth for cross-agent skill, plugin, MCP, and policy parity. It owns the fleet repository standard (`registry/repo-standard.json` + `scripts/Check-RepoStandard.ps1`).
+AgentHub is the **public** source for optional cross-agent diagnostics, reusable packages, and the fleet repository standard (`registry/repo-standard.json` + `scripts/Check-RepoStandard.ps1`). Native hosts own their accounts, models, permissions, integrations, and update lifecycles.
 
 Priorities, in order:
-1. Registry↔deployment parity with no undetected drift.
+1. Native-first ownership and read-only diagnosis.
 2. Security: never centralize credentials, customer data, or private evidence.
 3. Honest recorded state (`false` = checked-absent, `null` = not established).
 4. Deterministic validation over re-derivation by agents.
 5. Maintainability and simplicity.
+
+Normal install, init, update, and doctor operations must not apply global
+instructions, select model defaults, suppress vendor integrations, or require
+AgentHub browser/worktree gates. Legacy deployment commands remain explicit
+opt-ins.
 
 **Public-first:** only public packages under `packages/` are tracked. Private capability packages and registry rows live only in the private overlay. Resolve the overlay via `AGENTHUB_OVERLAY` (wins when set), else nested `overlays/personal/`, else a sibling clone named `agenthub-private` that contains `overlay.json`. There is no second control-plane repo. Do not recreate one. Repository knowledge comes from native source search and, where present, host-driven OpenWiki pages; no index service is required.
 
@@ -51,9 +56,11 @@ Priorities, in order:
 pwsh -NoProfile -File .\scripts\Validate-AgentHub.ps1                # registry validation
 pwsh -NoProfile -File .\tests\Run-AllTests.ps1                       # full test suite
 pwsh -NoProfile -File .\scripts\Check-RepoStandard.ps1 -All          # fleet standard check
-pwsh -NoProfile -File .\scripts\AgentHub.ps1 sync                    # drift audit (instructions, subagents, capabilities, MCP, Cursor pins)
-pwsh -NoProfile -File .\scripts\AgentHub.ps1 sync -Apply             # deploy managed state (validates first; includes the global policy)
-pwsh -NoProfile -File .\scripts\AgentHub.ps1 plugins -Apply          # deploy plugins (clean published main, green CI)
+pwsh -NoProfile -File .\scripts\AgentHub.ps1 sync                    # legacy drift audit only
+# Apply alone is intentionally non-writing. Add the explicit legacy opt-in
+# only after reviewing docs/sync.md; it may write managed host state:
+pwsh -NoProfile -File .\scripts\AgentHub.ps1 sync -Apply -LegacyManagedSync
+pwsh -NoProfile -File .\scripts\AgentHub.ps1 plugins -Apply -LegacyManagedSync
 ```
 
 ## Tracker

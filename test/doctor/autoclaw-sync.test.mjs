@@ -52,6 +52,22 @@ test('standalone ZCode reports its own host on marketplace readback', async () =
   assert.deepEqual(result.mappings.map(({ host, plugin }) => [host, plugin]), [['zcode', 'parallel@parallel-agent-skills']]);
 });
 
+test('qualified Parallel apply only refreshes its marketplace and selected plugin', async () => {
+  for (const host of ['autoclaw', 'zcode']) {
+    const { runtime, calls } = fixture();
+    const result = await syncAutoClawPlugins(runtime, [agenthub, parallel], base, {
+      host, plugin: 'parallel@parallel-agent-skills', apply: true,
+    });
+    assert.deepEqual(result.changes, [{ plugin: 'parallel@parallel-agent-skills', action: 'install' }]);
+    assert.deepEqual(result.mappings.map(({ host, plugin, status }) => [host, plugin, status]),
+      [[host, 'parallel@parallel-agent-skills', 'current']]);
+    assert.deepEqual(calls.filter((args) => ['update', 'install', 'disable'].includes(args[1]) || args[2] === 'update'), [
+      ['plugins', 'marketplace', 'update', 'parallel-agent-skills'],
+      ['plugins', 'install', 'parallel@parallel-agent-skills', '--scope', 'user'],
+    ]);
+  }
+});
+
 test('AutoClaw applies native updates and installs with on-demand enablement, then converges', async () => {
   const { runtime } = fixture();
   const result = await syncAutoClawPlugins(runtime, [agenthub, parallel], base, { apply: true });

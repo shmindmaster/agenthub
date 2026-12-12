@@ -11,7 +11,10 @@ try {
     $row = $report.mappings[0]
     if ($row.host -ne 'amp' -or $row.plugin -ne 'ah-browser-workflows' -or $row.status -ne 'missing' -or -not $row.expected) { throw 'Incorrect filtered row' }
     if (@(Get-ChildItem $testRoot.FullName -Force).Count) { throw 'Read-only audit created files' }
-    & pwsh -NoProfile -File $cli plugins -RepositoryRoot $root -UserProfile $testRoot.FullName -HostId amp -PluginId ah-browser-workflows -Apply *> $null
+    $defaultApply = & pwsh -NoProfile -File $cli plugins -RepositoryRoot $root -UserProfile $testRoot.FullName -HostId amp -PluginId ah-browser-workflows -Apply -Json | ConvertFrom-Json
+    if ($LASTEXITCODE -ne 2 -or $defaultApply.mode -ne 'skipped' -or $defaultApply.changes.Count -ne 0) { throw 'Default plugin apply did not return a no-write skipped report' }
+    if (@(Get-ChildItem $testRoot.FullName -Force).Count) { throw 'Default plugin apply created files' }
+    & pwsh -NoProfile -File $cli plugins -RepositoryRoot $root -UserProfile $testRoot.FullName -HostId amp -PluginId ah-browser-workflows -Apply -LegacyManagedSync *> $null
     if ($LASTEXITCODE -eq 0 -or @(Get-ChildItem $testRoot.FullName -Force).Count) { throw 'Apply accepted an unpublished checkout or alternate profile' }
     & pwsh -NoProfile -File $cli plugins -RepositoryRoot $root -UserProfile $testRoot.FullName -HostId invalid-host -Json *> $null
     if ($LASTEXITCODE -eq 0) { throw 'Unknown host filter reported success' }

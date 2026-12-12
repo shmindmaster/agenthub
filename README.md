@@ -2,9 +2,9 @@
 
 <a href="https://glama.ai/mcp/servers/shmindmaster/agenthub"><img width="380" height="200" src="https://glama.ai/mcp/servers/shmindmaster/agenthub/badge" alt="agenthub MCP server on Glama" /></a>
 
-**Keep Claude Code, Codex, Cursor and 20+ coding agents on one standard: the same rules, skills and MCP servers, with secrets kept out of their configs.**
+**Keep each agent native.** AgentHub gives you a read-only view of what coding agents load, plus explicit tools for migrating only state that is clearly AgentHub-owned.
 
-Every coding agent keeps its own instruction file, skills folder and MCP config, so they drift apart and a teammate on Cursor keeps following the rule you fixed in Claude Code last week. AgentHub reads what each agent actually loads and shows where they disagree and where a secret sits in plain text; its sync engine then writes one source of truth into each agent's own format, and never overwrites a file you wrote by hand.
+Use each product's own account, model picker, permissions, plugins, browser/computer tools, workspaces and updates. AgentHub's doctor reads local configuration without installing plugins, changing global instructions, selecting models, suppressing vendor integrations or requiring AgentHub runtimes.
 
 ```bash
 npx @shmindmaster/agenthub audit
@@ -16,9 +16,9 @@ The GIF shows the audit report: agents found, MCP servers, skills, and each HIGH
 
 ![AgentHub audit report across coding agents](docs/assets/doctor-demo.gif)
 
-Next: [Keep your agents in sync](docs/sync.md)
+Start here: [Native-first quickstart](docs/development/quickstart.md) · [Legacy sync utilities](docs/sync.md)
 
-Also in this repo: [ask-before-write](packages/security/ask-before-write), which holds an agent's writes for a person's approval, and [approval-capsule](packages/product/kits/execution-controls), which binds each approval to the exact action it covers.
+Optional community packages remain available, including [ask-before-write](packages/security/ask-before-write) and [approval-capsule](packages/product/kits/execution-controls). They are opt-ins, not dependencies of the doctor or default onboarding.
 
 If this saves you time, a star helps other developers find it.
 
@@ -123,13 +123,22 @@ Doctor inspects the home directory of the machine it runs on. In CI, point `--ho
 
 To audit the agent configs in a repository and get GitHub code scanning alerts, use `--project <dir> --format sarif` or the `shmindmaster/agenthub` action: see [docs/ci.md](docs/ci.md).
 
-## Going further: keep agents in sync
+## Explicit, ownership-scoped migration
 
-Doctor finds problems; it does not fix them. For that, AgentHub has a sync engine: you keep one source of truth for instructions, skills and MCP servers, and it writes them into each agent's own config format. It never overwrites a file you wrote by hand, and it audits before it writes anything. It runs from a clone and needs PowerShell 7. Setup and details are in [docs/sync.md](docs/sync.md).
+Migration is separate from diagnosis and previews changes only for uniquely marked `agenthub:owned:<id>` blocks. Applying or rolling back changes is temporarily disabled: the current replacement mechanism cannot guarantee preservation of concurrent edits and file metadata. Existing journals can still be previewed; unknown or ambiguous ownership is left untouched.
+
+From a repository clone:
+
+```bash
+node scripts/agenthub-cli.mjs migrate --help
+node scripts/agenthub-cli.mjs rollback --help
+```
+
+The repository still contains legacy PowerShell deployment utilities for existing users. Normal `sync -Apply` and `plugins -Apply` are non-writing and invoke no writers unless paired with `-LegacyManagedSync`. That explicit opt-in can deploy AgentHub instructions, skills, MCP entries, and plugin registrations, and can prune entries under legacy suppression policy. Review the scope before using it. See [docs/sync.md](docs/sync.md).
 
 ## How it compares
 
-As of December 2026. These tools mostly do different jobs and work well together: generate or install with them, then run `agenthub audit` to check the result. "Not claimed" means this README makes no claim; see each project's own documentation.
+As of December 2026. These tools mostly do different jobs and work well together: use native setup or install tooling, then run `agenthub audit` to inspect the result. "Not claimed" means this README makes no claim; see each project's own documentation.
 
 | | Audits what is loaded | Shows cross-agent disagreement | Writes config | Checks for secrets |
 | --- | --- | --- | --- | --- |
@@ -140,7 +149,7 @@ As of December 2026. These tools mostly do different jobs and work well together
 | Skill bundles (Superpowers and similar) | No | No | Yes (add skills and workflows) | No |
 | Vendor managed settings | Single vendor | No | Enforces policy for that vendor | Not claimed |
 
-AgentHub's sync engine writes config too; the table row describes doctor, the part this README leads with.
+The table row describes doctor only. Legacy sync utilities can write configuration, but run separately and only when explicitly invoked.
 
 ## Privacy
 

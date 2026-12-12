@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Single lifecycle entry point for AgentHub: inventory, validate, sync, drift, plugins.
+    Legacy repository utility entry point: inventory, validate, sync, drift, plugins.
 
 .DESCRIPTION
     Replaces the deleted scripts/agentctl.ps1 (git show
@@ -41,16 +41,24 @@
     reported as a delegated failure -- it is never patched over with inline
     replacement logic here.
 
+    These utilities are not required for native host setup, doctor, or
+    ordinary updates. `sync -Apply` and `plugins -Apply` are non-writing
+    unless `-LegacyManagedSync` is also supplied. That explicit opt-in runs
+    the legacy deployment and may write managed host configuration or enforce
+    registry retirements; review docs/sync.md before applying.
+
 .PARAMETER Command
     One of: init, inventory, validate, sync, drift, plugins.
 
 .PARAMETER Apply
-    Supported by 'sync' and 'plugins'. Without it, 'sync' audits (the default,
-    identical in effect to 'drift'). With it, 'sync' deploys -- but only
-    after 'validate' passes first; if validate fails, -Apply is refused
-    outright and zero delegated sync scripts are run. Deploying from a
-    registry validate itself rejects is exactly how bad state has reached
-    the live fleet before.
+    Supported by 'sync' and 'plugins'. On its own, -Apply does not write host
+    state. Pair it with -LegacyManagedSync to select the legacy deployment.
+
+.PARAMETER LegacyManagedSync
+    Required together with -Apply to invoke the legacy writers for 'sync' or
+    'plugins'. Without this explicit opt-in, -Apply reports that no host state
+    was changed, returns exit code 2, and invokes zero writer scripts. The
+    sync deployment still validates before writing.
 
 .PARAMETER RepositoryRoot
     Repository root. Self-derived from this script's own on-disk location
@@ -70,6 +78,7 @@ param(
     [Parameter(Position = 0)]
     [string]$Command,
     [switch]$Apply,
+    [switch]$LegacyManagedSync,
     [string]$RepositoryRoot,
     [string]$UserProfile,
     [string]$HostId,
@@ -118,6 +127,12 @@ if ($AutoClawAccount -and ($Command -ne 'plugins' -or $HostId -ne 'autoclaw')) {
 }
 if ($IncludePrivateOverlay -and ($Command -ne 'plugins' -or $HostId -notin @('autoclaw', 'zcode'))) {
     throw '-IncludePrivateOverlay requires plugins -HostId autoclaw or zcode.'
+}
+if ($LegacyManagedSync -and -not $Apply) {
+    throw '-LegacyManagedSync requires -Apply.'
+}
+if ($LegacyManagedSync -and $Command -notin @('sync', 'plugins')) {
+    throw '-LegacyManagedSync is only supported by sync or plugins.'
 }
 if ([string]::IsNullOrWhiteSpace($Command) -or $Command -notin $ValidCommands) {
     Write-Host "FAIL: unknown subcommand '$Command'. Valid subcommands: $($ValidCommands -join ', ')." -ForegroundColor Red
@@ -171,7 +186,8 @@ function Invoke-Init {
     Write-Host 'Next:'
     Write-Host '  pwsh -NoProfile -File .\scripts\AgentHub.ps1 validate'
     Write-Host '  pwsh -NoProfile -File .\scripts\AgentHub.ps1 sync'
-    Write-Host '  # then: pwsh -NoProfile -File .\scripts\AgentHub.ps1 sync -Apply'
+    Write-Host '  # optional legacy deploy only after reviewing docs\sync.md:'
+    Write-Host '  # pwsh -NoProfile -File .\scripts\AgentHub.ps1 sync -Apply -LegacyManagedSync'
     Write-Host 'Docs: docs/development/quickstart.md'
     return 0
 }
@@ -373,6 +389,20 @@ function Invoke-Inventory {
 # ---------------------------------------------------------------------------
 switch ($Command) {
     'plugins' {
+        if ($Apply -and -not $LegacyManagedSync) {
+            $skipped = [ordered]@{
+                mode = 'skipped'
+                release = $null
+                mappings = @()
+                conflicts = @()
+                changes = @()
+                cleanup = @()
+                reason = "No plugin writer was run. Pass -LegacyManagedSync with -Apply to opt into legacy managed plugin deployment."
+            }
+            if ($Json) { $skipped | ConvertTo-Json -Depth 4 }
+            else { Write-Host $skipped.reason }
+            exit 2
+        }
         $argsForPlugins = @('-RepositoryRoot', $RepositoryRoot, '-UserProfile', $UserProfile)
         if ($HostId) { $argsForPlugins += @('-HostId', $HostId) }
         if ($PluginId) { $argsForPlugins += @('-PluginId', $PluginId) }
@@ -406,12 +436,16 @@ switch ($Command) {
         # this explicitly (rather than silently ignoring -Apply) keeps the
         # promise in this script's own help text honest.
         if ($Apply) {
-            throw "'drift' is always read-only and does not accept -Apply. Use 'sync -Apply' to deploy."
+            throw "'drift' is always read-only and does not accept -Apply. Use 'sync -Apply -LegacyManagedSync' to opt into legacy deployment."
         }
         exit (Invoke-SyncAggregate)
     }
     'sync' {
         if ($Apply) {
+            if (-not $LegacyManagedSync) {
+                Write-Host "SKIPPED: 'sync -Apply' is non-writing by default. No validation or delegated writer ran; pass -LegacyManagedSync to opt into the legacy deployment."
+                exit 2
+            }
             # Requirement: -Apply must refuse to run if validate would fail.
             # Deploying from a registry validate itself rejects is exactly
             # how bad state has reached the live fleet before.

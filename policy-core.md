@@ -26,7 +26,7 @@ locations, not independent policy authorities.
 - Background work should not take the screen. A process that an agent, script, hook, MCP launcher, or worker starts in the background runs with no visible window and does not take keyboard focus: `windowsHide: true` / `CreateNoWindow`, `Start-Process -WindowStyle Hidden` from an already-hidden parent, or `conhost.exe --headless` when the parent has no console. A Task Scheduler action of `powershell.exe -WindowStyle Hidden` is not hidden: the console window opens and takes focus before the flag applies. Open a visible window deliberately, when the task needs one or the user asked for it.
 - Scheduled tasks are permitted, including native scheduled tasks, reminders and repeating jobs an authorized task asks for. What stays prohibited is unmanaged persistence: no logon or startup tasks, Run keys, startup-folder entries, or auto-start services for agent work. Start a local service from the capability that needs it; run updates deliberately. Deleting an existing agent or lab job is authorized. Windows, security, and vendor update mechanisms are out of scope and stay untouched. A job that needs elevation to remove is reported with an exact removal script; never launch UAC or bypass OS security to remove it.
 - Use isolated worktrees only when parallel write isolation or repository policy requires them.
-- The worktree root is `AGENTHUB_WORKTREE_ROOT`. Do not invent a second root. If that variable is unset, ask rather than writing a worktree somewhere else.
+- Use native host workspace/worktree support or the repository's normal Git workflow. AgentHub's optional helper is not a prerequisite.
 
 ## Evidence discipline
 

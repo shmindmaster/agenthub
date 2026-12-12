@@ -28,7 +28,8 @@ reproduction. [Open an issue](https://github.com/shmindmaster/agenthub/issues/ne
 before a substantial change so its scope can be discussed.
 
 For TypeScript checking, run `npm ci` and `npm run typecheck`. The published
-npm package contains doctor only; the sync engine requires a clone and
+npm package contains the doctor and ownership-scoped migration commands; the
+legacy deployment utilities require a clone and
 PowerShell 7. See [public quickstart](docs/development/quickstart.md) for that
 separate workflow.
 

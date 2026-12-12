@@ -1,60 +1,53 @@
 # Quickstart (public core)
 
-Get from clone to a useful drift audit in a few minutes. PowerShell 7+
-(`pwsh`) is required on Windows, macOS, and Linux, and `validate` needs
-[ripgrep](https://github.com/BurntSushi/ripgrep#installation) (`rg`) on PATH.
-
-## 1. Install the CLI wrapper (optional)
-
-From the repository root:
+Use your agent's native setup and vendor documentation first. AgentHub's doctor
+is optional, read-only, and independent of a repository clone:
 
 ```bash
-npm install -g .
-# or, without a global install:
-node ./scripts/agenthub-cli.mjs --help
+npx @shmindmaster/agenthub doctor
 ```
 
-The commands below use the repository's npm scripts, which run this clone's
-wrapper. The published npm package (`npx @shmindmaster/agenthub`) carries only
-`doctor`, not the sync engine.
+## Optional repository utilities
 
-## 2. Initialize a local overlay
+Only clone AgentHub if you want to inspect or validate its public packages,
+contribute, initialize a local overlay, or use its retained legacy deployment
+scripts. These utilities do not configure a host unless you explicitly apply
+them.
 
 ```bash
+git clone https://github.com/shmindmaster/agenthub
+cd agenthub
+npm install
 npm run init
-# equivalent:
-pwsh -NoProfile -File ./scripts/AgentHub.ps1 init
-```
-
-This copies:
-
-- `overlays/personal.example/` → `overlays/personal/` (if missing)
-- `agenthub.profile.example.json` → `agenthub.profile.json` (if missing)
-
-Leave `enabledCapabilityIds` empty unless you add private packages yourself.
-Public capabilities load without an overlay.
-
-## 3. Validate, then audit
-
-```bash
 npm run validate
-npm run sync
+npm run sync          # read-only legacy drift audit
 ```
 
-`sync` without `--apply` is read-only drift. When the audit looks right:
+`init` creates only local AgentHub overlay/profile files; it does not write any
+agent configuration. `sync -Apply` and `plugins -Apply` are non-writing by
+default. Add `-LegacyManagedSync` only to deliberately run the legacy
+deployment operations and may write host configuration. Read
+[Legacy deployment utilities](../sync.md) before using them.
+
+## Ownership-scoped migration
+
+From the clone above, run:
 
 ```bash
-npm run sync -- --apply
+node scripts/agenthub-cli.mjs migrate --help
+node scripts/agenthub-cli.mjs rollback --help
 ```
 
-## 4. Private vs public
+Migration is currently preview-only. A preview requires a uniquely marked
+AgentHub-owned block; apply and rollback writes remain disabled until a
+supported path can protect against concurrent writers and preserve file
+metadata. It does not install or uninstall native plugins.
 
-| Surface | Where it lives |
-| --- | --- |
-| Portable policy | `policy-core.md` |
-| Personal rules | `overlays/personal/policy-fragment.md` |
-| Private capability ids | `overlays/personal/overlay.json` |
-| Machine roots | `agenthub.profile.json` (gitignored) |
+## Public vs private
+
+The doctor and ownership-scoped migration preview work from the public npm
+package alone. Optional private packages use `overlays/personal/` and are not
+required for native host setup.
 
 Turn the overlay off for a public-only graph:
 
@@ -64,12 +57,12 @@ $env:AGENTHUB_OVERLAY = 'off'
 npm run validate
 ```
 
-## Starter path
+## Optional packages
 
-After init, prefer enabling only what you need. Good first public
-capabilities (already in the registry when present): `security`. Heavy studio
-packs can wait.
+Install an AgentHub workflow only when it solves a demonstrated gap. Native
+plugins, model selection, browser/computer tools, and workspaces stay with the
+host. Community approval-oriented packages are optional and are not loaded by
+the doctor or migration commands.
 
 See [setup.md](./setup.md) for machine requirements and
-[control-plane-modules.md](../architecture/control-plane-modules.md) for
-path binding and overlay rules.
+[Legacy deployment utilities](../sync.md) for the retained opt-in sync tools.
