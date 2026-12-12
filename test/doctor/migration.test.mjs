@@ -185,6 +185,54 @@ test('migration accepts exact marker lines with adjacent, empty blocks and rejec
   }), /expected exactly one ownership marker pair/);
 });
 
+test('BOM-prefixed files preserve bytes across multi-owner migration and rollback previews', (t) => {
+  const f = fixture(t);
+  for (const newline of ['\n', '\r\n']) {
+    const text = '\uFEFF' + [
+      '<!-- agenthub:owned:first -->', 'first content', '<!-- /agenthub:owned:first -->',
+      'user content', '<!-- agenthub:owned:second -->', 'second content', '<!-- /agenthub:owned:second -->', '',
+    ].join(newline);
+    writeFileSync(f.file, text);
+    const bytes = readFileSync(f.file);
+    for (const target of ['first', 'second']) {
+      writeFileSync(f.replacementFile, `${target} content${newline}`);
+      const unchanged = migrateOwnedBlock({ file: f.file, owner: target, replacementFile: f.replacementFile });
+      assert.equal(unchanged.status, 'unchanged');
+      assert.equal(unchanged.content, text);
+      assert.equal(unchanged.sha256, sha256(text));
+      writeFileSync(f.replacementFile, 'new content\n');
+      const preview = migrateOwnedBlock({ file: f.file, owner: target, replacementFile: f.replacementFile });
+      assert.equal(preview.content, text.replace(`${target} content${newline}`, `new content${newline}`));
+      assert.deepEqual(readFileSync(f.file), bytes);
+      const beforeBlock = `${target} content${newline}`;
+      const afterBlock = `new content${newline}`;
+      writeFileSync(f.journal, '\uFEFF' + JSON.stringify({
+        version: 1, file: f.file, owner: target, beforeBlock, afterBlock,
+        beforeBlockSha256: sha256(beforeBlock), afterBlockSha256: sha256(afterBlock),
+      }));
+      const alreadyRestored = rollbackOwnedBlock({ journal: f.journal });
+      assert.equal(alreadyRestored.status, 'unchanged');
+      assert.equal(alreadyRestored.content, text);
+      writeFileSync(f.file, preview.content);
+      const previewBytes = readFileSync(f.file);
+      assert.equal(rollbackOwnedBlock({ journal: f.journal }).content, text);
+      assert.deepEqual(readFileSync(f.file), previewBytes);
+      writeFileSync(f.file, text);
+      assert.deepEqual(readFileSync(f.file), bytes);
+    }
+  }
+});
+
+test('a BOM cannot hide an overlapping or replacement ownership marker', (t) => {
+  const f = fixture(t);
+  const text = '\uFEFF<!-- agenthub:owned:first -->\n<!-- agenthub:owned:second -->\ntext\n<!-- /agenthub:owned:second -->\n<!-- /agenthub:owned:first -->\n';
+  writeFileSync(f.file, text);
+  assert.throws(() => migrateOwnedBlock({ file: f.file, owner: 'second', replacementFile: f.replacementFile }), /ambiguous|overlap/);
+  writeFileSync(f.file, original);
+  writeFileSync(f.replacementFile, '\uFEFF<!-- agenthub:owned:foreign -->\ntext\n<!-- /agenthub:owned:foreign -->');
+  assert.throws(() => migrateOwnedBlock({ file: f.file, owner, replacementFile: f.replacementFile }), /ownership markers/);
+});
+
 test('migration and rollback reject nested and crossed blocks for either owner', (t) => {
   const f = fixture(t);
   const open = (id) => `<!-- agenthub:owned:${id} -->`;
@@ -317,6 +365,46 @@ test('migration CLI rejects valued flags, unknown options, duplicates, and mixed
     assert.equal(readFileSync(f.file, 'utf8'), original);
     assert.equal(existsSync(f.journal), false, 'invalid options must not create a journal');
   }
+});
+
+test('migration and rollback CLI sanitize file content and errors before terminal output', (t) => {
+  const f = fixture(t);
+  const cli = join(process.cwd(), 'scripts', 'agenthub-cli.mjs');
+  const dangerous = '\x1b[2J\x1b]0;title\x07\x00\x7f\u009b\u202e';
+  const before = `before${dangerous} text\n`;
+  const after = `after${dangerous} text\n`;
+  const source = original.replace('old AgentHub text\n', before);
+  writeFileSync(f.file, source);
+  writeFileSync(f.replacementFile, after);
+  const run = (args) => spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8', windowsHide: true });
+  const safeOutput = (result) => {
+    assert.doesNotMatch(result.stdout + result.stderr, /[\x00-\x09\x0b-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]/);
+  };
+  const preview = run(['migrate', '--file', f.file, '--owner', owner, '--replacement-file', f.replacementFile]);
+  assert.equal(preview.status, 0, preview.stderr);
+  safeOutput(preview);
+  assert.match(preview.stdout, /-before/);
+  assert.match(preview.stdout, /\+after/);
+  assert.equal(readFileSync(f.file, 'utf8'), source);
+  const current = original.replace('old AgentHub text\n', after);
+  writeFileSync(f.file, current);
+  writeFileSync(f.journal, JSON.stringify({
+    version: 1, file: f.file, owner, beforeBlock: before, afterBlock: after,
+    beforeBlockSha256: sha256(before), afterBlockSha256: sha256(after),
+  }));
+  const rollback = run(['rollback', '--journal', f.journal]);
+  assert.equal(rollback.status, 0, rollback.stderr);
+  safeOutput(rollback);
+  assert.match(rollback.stdout, /-after/);
+  assert.match(rollback.stdout, /\+before/);
+  assert.equal(readFileSync(f.file, 'utf8'), current);
+  const error = run(['migrate', `--invalid${dangerous.replace('\x00', '')}`]);
+  assert.equal(error.status, 2);
+  safeOutput(error);
+  writeFileSync(f.journal, `{"bad": "${dangerous}"}`);
+  const journalError = run(['rollback', '--journal', f.journal]);
+  assert.equal(journalError.status, 2);
+  safeOutput(journalError);
 });
 
 test('the published Node CLI previews and refuses unsafe apply', (t) => {

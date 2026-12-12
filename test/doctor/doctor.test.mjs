@@ -437,6 +437,27 @@ test('instructions: owned marker pairs provide separate block evidence, not file
   assert.equal(readFileSync(file.path, 'utf8'), text);
 });
 
+test('instructions: a leading UTF-8 BOM does not hide the first ownership marker', () => {
+  const h = newHome();
+  for (const newline of ['\n', '\r\n']) {
+    const path = h.write('.claude/CLAUDE.md', '\uFEFF' + [
+      '<!-- agenthub:owned:first -->', 'first content', '<!-- /agenthub:owned:first -->',
+      'user content', '<!-- agenthub:owned:second -->', 'second content', '<!-- /agenthub:owned:second -->',
+    ].join(newline));
+    const file = readInstructionFile(path);
+    assert.deepEqual(file.ownedBlocks, [
+      { owner: 'first', evidence: 'owned-marker' },
+      { owner: 'second', evidence: 'owned-marker' },
+    ]);
+    assert.equal(file.managed, false);
+    const nested = h.write('.claude/CLAUDE.md', '\uFEFF' + [
+      '<!-- agenthub:owned:first -->', '<!-- agenthub:owned:second -->',
+      '<!-- /agenthub:owned:second -->', '<!-- /agenthub:owned:first -->',
+    ].join(newline));
+    assert.deepEqual(readInstructionFile(nested).ownedBlocks, []);
+  }
+});
+
 test('instructions: invalid or ambiguous markers do not establish owned blocks', () => {
   const h = newHome();
   const open = (id) => `<!-- agenthub:owned:${id} -->`;

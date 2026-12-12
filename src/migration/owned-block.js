@@ -182,11 +182,13 @@ export function findUnambiguousOwnedBlocks(text) {
  * @returns {{ owner: string, closing: boolean, start: number, end: number }[]}
  */
 export function findOwnedMarkers(text) {
+  const offset = text.startsWith('\uFEFF') ? 1 : 0;
+  const markerText = text.slice(offset);
   const pattern = /^[\t ]*<!-- (\/?)agenthub:owned:([a-zA-Z0-9._-]+) -->[\t ]*(\r?\n|$)/gm;
-  return [...text.matchAll(pattern)]
+  return [...markerText.matchAll(pattern)]
     .filter((match) => match[1] === '/' || match[3] !== '')
     .map((match) => ({
-      owner: match[2], closing: match[1] === '/', start: match.index, end: match.index + match[0].length,
+      owner: match[2], closing: match[1] === '/', start: offset + match.index, end: offset + match.index + match[0].length,
     }));
 }
 
@@ -207,7 +209,7 @@ function readUtf8File(file) {
 
 /** @param {string} file */
 function readJournal(file) {
-  const record = JSON.parse(readUtf8File(file));
+  const record = JSON.parse(readUtf8File(file).replace(/^\uFEFF/, ''));
   if (
     record?.version !== 1 ||
     typeof record.file !== 'string' ||

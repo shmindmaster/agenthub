@@ -104,6 +104,9 @@ digests detect changes observed before apply starts; they are not a lock or a
 concurrency guarantee. Files with missing or ambiguous markers are rejected.
 Existing journals can be previewed, including conflict detection. No journal
 is written while apply is disabled.
+UTF-8 BOMs are preserved in target files. Terminal previews remove control
+characters from displayed content and paths; the displayed text is not a
+byte-for-byte representation of the input.
 
 Re-enabling writes requires a supported OS-native path with documented
 non-cooperating-writer exclusion and metadata preservation for each supported

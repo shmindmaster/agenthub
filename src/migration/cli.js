@@ -1,5 +1,6 @@
 // @ts-check
 import { migrateOwnedBlock, rollbackOwnedBlock } from './owned-block.js';
+import { stripControl } from '../doctor/scrub.js';
 
 const MIGRATE_HELP = `agenthub migrate — preview replacement of one AgentHub-owned instruction block
 
@@ -54,16 +55,16 @@ export function runMigrationCommand(command, argv) {
         apply: options.apply,
       });
       if (result.status === 'preview') {
-        process.stdout.write(`Preview: replace the '${result.owner}' block in ${result.file}\n`);
+        process.stdout.write(`Preview: replace the '${stripControl(result.owner)}' block in ${stripControl(result.file)}\n`);
         process.stdout.write(`Input SHA-256: ${result.sha256}\n`);
         process.stdout.write(`Replacement SHA-256: ${result.replacementSha256}\n`);
         process.stdout.write(`--- owned block before\n${prefixLines(result.before, '-')}`);
         process.stdout.write(`+++ owned block after\n${prefixLines(result.after, '+')}`);
         process.stdout.write('No files changed. Apply remains unavailable until a supported OS-native path can enforce writer exclusion and preserve file metadata.\n');
       } else if (result.status === 'applied') {
-        process.stdout.write(`Applied owned-block migration to ${result.file}\nJournal: ${result.journal}\nSHA-256: ${result.sha256}\n`);
+        process.stdout.write(`Applied owned-block migration to ${stripControl(result.file)}\nJournal: ${stripControl(result.journal)}\nSHA-256: ${result.sha256}\n`);
       } else {
-        process.stdout.write(`Unchanged: the '${result.owner}' block already matches; no write performed.\n`);
+        process.stdout.write(`Unchanged: the '${stripControl(result.owner)}' block already matches; no write performed.\n`);
       }
       return 0;
     }
@@ -71,18 +72,18 @@ export function runMigrationCommand(command, argv) {
     requireOptions(options, ['journal']);
     const result = rollbackOwnedBlock({ journal: options.journal, apply: options.apply });
     if (result.status === 'preview') {
-      process.stdout.write(`Preview: restore the '${result.owner}' block in ${result.file}\n`);
+      process.stdout.write(`Preview: restore the '${stripControl(result.owner)}' block in ${stripControl(result.file)}\n`);
       process.stdout.write(`--- migrated block\n${prefixLines(result.before, '-')}`);
       process.stdout.write(`+++ original block\n${prefixLines(result.after, '+')}`);
       process.stdout.write('No files changed. Rollback apply remains unavailable until concurrent edits and file metadata can be protected.\n');
     } else if (result.status === 'rolled-back') {
-      process.stdout.write(`Rolled back the '${result.owner}' block in ${result.file}\n`);
+      process.stdout.write(`Rolled back the '${stripControl(result.owner)}' block in ${stripControl(result.file)}\n`);
     } else {
-      process.stdout.write(`Unchanged: the '${result.owner}' block is already restored.\n`);
+      process.stdout.write(`Unchanged: the '${stripControl(result.owner)}' block is already restored.\n`);
     }
     return 0;
   } catch (error) {
-    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+    process.stderr.write(`${stripControl(error instanceof Error ? error.message : String(error))}\n`);
     return 2;
   }
 }
@@ -135,8 +136,7 @@ function requireOptions(options, keys) {
 /** @param {string} text @param {string} prefix */
 function prefixLines(text, prefix) {
   if (!text) return `${prefix}(empty)\n`;
-  return text.replace(/([^\n]*)(\n|$)/g, (match, line, ending) => {
-    if (!match) return '';
-    return `${prefix}${line}${ending}`;
-  });
+  const lines = text.split('\n');
+  if (lines[lines.length - 1] === '') lines.pop();
+  return lines.map((line) => `${prefix}${stripControl(line)}\n`).join('');
 }
