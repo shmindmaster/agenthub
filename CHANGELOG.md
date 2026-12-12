@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `agenthub migrate` and `agenthub rollback` preview or apply edits to one explicitly marked AgentHub-owned instruction block. Apply requires the expected input SHA-256; unknown ownership is preserved, repeat runs are idempotent, and rollback detects edits to the migrated block.
+
+### Changed
+
+- Doctor now reports instruction ownership evidence and treats cross-host instruction/MCP differences and registry omissions as informational. It no longer recommends globally matching instruction bodies or applying registry sync to resolve ordinary differences.
+- Onboarding now presents native host setup and the read-only doctor first. PowerShell sync/plugin deployment remains available as an explicit legacy opt-in.
+
 ## [0.5.1] - 2026-12-10
 
 ### Changed

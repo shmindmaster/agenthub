@@ -329,7 +329,13 @@ function inspectHost(host, ctx, env, findings, detectOnPath) {
     },
     instructions: {
       ownedBy: host.instructionsOwnedBy,
-      files: presentInstructions,
+      files: presentInstructions.map((file) => ({
+        ...file,
+        ownership: {
+          owner: host.instructionsOwnedBy,
+          evidence: host.instructionsOwnedBy ? 'registry' : file.managed ? 'managed-marker' : 'unknown',
+        },
+      })),
       expected: instructionFiles.filter((f) => !f.exists).map((f) => f.path),
       estimatedTokens: presentInstructions.reduce((n, f) => n + f.estimatedTokens, 0),
     },
@@ -494,12 +500,12 @@ function compareHosts(hosts, findings, scope = { instructions: true }) {
       return `${ids.join(', ')} -> ${label}${same ? (label.includes('://') ? ' (URL differs)' : ' (arguments differ)') : ''}`;
     });
     findings.push({
-      severity: 'warn',
+      severity: 'info',
       code: 'DRIFT_SERVER_DIFFERS',
       hosts: [...fingerprints.values()].flat(),
       subject: name,
       message: `MCP server '${name}' is configured differently across agents: ${groups.join('; ')}.`,
-      fix: `Edit the '${name}' entry so it matches in: ${driftPaths(hosts.filter((h) => h.mcp.servers.some((sv) => sv.name.toLowerCase() === name)), name)}.`,
+      fix: `Review the owner, scope, account, endpoint and intended behavior for each '${name}' definition. Preserve intentional host-specific settings; do not align them by name alone. Sources: ${driftPaths(hosts.filter((h) => h.mcp.servers.some((sv) => sv.name.toLowerCase() === name)), name)}.`,
     });
   }
 
@@ -523,11 +529,11 @@ function compareHosts(hosts, findings, scope = { instructions: true }) {
   const withInstructions = hosts.filter((h) => h.instructions.files.some((f) => f.bodyHash));
   /** @type {Map<string, Set<string>>} */
   const versions = new Map();
-  const seenPaths = new Set();
+  const seenPaths = new Map();
   for (const host of withInstructions) {
     const main = host.instructions.files[0];
     if (!main?.bodyHash || seenPaths.has(main.path)) continue;
-    seenPaths.add(main.path);
+    seenPaths.set(main.path, main.ownership);
     const set = versions.get(main.bodyHash) ?? new Set();
     set.add(host.id);
     versions.set(main.bodyHash, set);
@@ -537,9 +543,9 @@ function compareHosts(hosts, findings, scope = { instructions: true }) {
       severity: 'info',
       code: 'DRIFT_INSTRUCTIONS',
       hosts: [...versions.values()].flatMap((s) => [...s]),
-      subject: 'global instructions',
-      message: `Global instruction files exist in ${seenPaths.size} agents with ${versions.size} different bodies: ${[...versions.values()].map((s) => [...s].join(' = ')).join(' | ')}.`,
-      fix: `Choose one canonical policy and make these files match it: ${[...seenPaths].join(', ')}.`,
+      subject: 'instruction files',
+      message: `Instruction files have ${versions.size} different bodies across ${seenPaths.size} paths. Ownership evidence: ${[...seenPaths].map(([path, ownership]) => `${path} (${ownership?.owner ?? 'unknown owner'}; ${ownership?.evidence === 'managed-marker' ? 'AgentHub marker present' : ownership?.evidence === 'unknown' ? 'unknown provenance' : ownership?.evidence ?? 'unknown provenance'})`).join('; ')}. Different host instructions can be intentional.`,
+      fix: `Confirm the owner and intended scope of each file before changing anything. Leave intentional host-specific instructions as they are; do not make global files match by default.`,
     });
   }
 }
@@ -638,12 +644,12 @@ function compareWithRegistry(hosts, registry, findings) {
     const missing = expectedIds.filter((id) => !have.has(id));
     if (missing.length) {
       findings.push({
-        severity: 'warn',
+        severity: 'info',
         code: 'REGISTRY_MISSING',
         hosts: [host.id],
         subject: host.id,
-        message: `${host.name} is missing ${missing.length} MCP server(s) the registry deploys to it: ${missing.join(', ')}.`,
-        fix: `Run \`agenthub sync\` to preview the drift, then \`agenthub sync --apply\` to add ${missing.join(', ')} to ${host.mcp.sources.find((x) => x.exists)?.path ?? `${host.name}'s MCP config`}.`,
+        message: `The optional AgentHub registry lists ${missing.length} MCP server(s) not found in ${host.name}'s config: ${missing.join(', ')}.`,
+        fix: `Only add ${missing.join(', ')} if intended for this host and account. Use the host's supported native configuration or installation path; otherwise leave the difference in place.`,
       });
     }
     const extra = [...have].filter((id) => !known.has(id) && !direct?.has(id));
@@ -664,8 +670,8 @@ function compareWithRegistry(hosts, registry, findings) {
           code: 'REGISTRY_UNMANAGED_INSTRUCTIONS',
           hosts: [host.id],
           subject: file.path,
-          message: `${host.name}'s instruction file has no AgentHub marker, so sync reports it as unmanaged and leaves it alone.`,
-          fix: `Nothing is broken. To let sync manage ${file.path}, run \`agenthub sync --apply\` (it adds a marked block); otherwise keep editing the file by hand.`,
+          message: `${host.name}'s instruction file has no AgentHub ownership marker. Its owner is unknown to AgentHub, so it is not treated as managed state.`,
+          fix: `Nothing is broken. Confirm the file's owner before changing it; leave unmarked state in place unless its owner explicitly requests a scoped migration.`,
           path: file.path,
         });
       }

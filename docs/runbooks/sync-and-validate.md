@@ -1,4 +1,10 @@
-# Runbook: Sync, Validate, and Fleet Sweeps
+# Runbook: Legacy Sync, Validation, and Fleet Sweeps
+
+These are explicit repository utilities, not prerequisites for native agent
+setup, diagnosis, or updates. `sync -Apply` can write managed instructions and
+MCP settings and enforce retirements in the legacy registry; inspect the
+targeted manifests before applying. Prefer the read-only doctor and
+ownership-scoped migration for routine diagnosis or narrow changes.
 
 ## Validate the registry
 
@@ -16,7 +22,7 @@ pwsh -NoProfile -File .\scripts\AgentHub.ps1 sync      # instructions, subagents
 pwsh -NoProfile -File .\scripts\AgentHub.ps1 plugins   # installed plugin versions per host
 ```
 
-## Deploy managed state to hosts
+## Explicitly apply legacy managed state
 
 ```powershell
 pwsh -NoProfile -File .\scripts\AgentHub.ps1 sync -Apply      # validates first, then deploys everything below

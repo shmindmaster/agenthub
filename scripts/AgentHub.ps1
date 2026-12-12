@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Single lifecycle entry point for AgentHub: inventory, validate, sync, drift, plugins.
+    Legacy repository utility entry point: inventory, validate, sync, drift, plugins.
 
 .DESCRIPTION
     Replaces the deleted scripts/agentctl.ps1 (git show
@@ -41,6 +41,11 @@
     reported as a delegated failure -- it is never patched over with inline
     replacement logic here.
 
+    These utilities are not required for native host setup, doctor, or
+    ordinary updates. Applying sync/plugins is an explicit legacy deploy and
+    may write managed host configuration or enforce registry retirements;
+    review docs/sync.md before applying.
+
 .PARAMETER Command
     One of: init, inventory, validate, sync, drift, plugins.
 
@@ -48,9 +53,10 @@
     Supported by 'sync' and 'plugins'. Without it, 'sync' audits (the default,
     identical in effect to 'drift'). With it, 'sync' deploys -- but only
     after 'validate' passes first; if validate fails, -Apply is refused
-    outright and zero delegated sync scripts are run. Deploying from a
-    registry validate itself rejects is exactly how bad state has reached
-    the live fleet before.
+    outright and zero delegated sync scripts are run. This is a legacy opt-in
+    which can apply registry retirements; see docs/sync.md before applying.
+    'plugins -Apply' explicitly installs, updates, or removes registrations
+    according to its manifest. See docs/sync.md for legacy behavior.
 
 .PARAMETER RepositoryRoot
     Repository root. Self-derived from this script's own on-disk location
@@ -171,7 +177,8 @@ function Invoke-Init {
     Write-Host 'Next:'
     Write-Host '  pwsh -NoProfile -File .\scripts\AgentHub.ps1 validate'
     Write-Host '  pwsh -NoProfile -File .\scripts\AgentHub.ps1 sync'
-    Write-Host '  # then: pwsh -NoProfile -File .\scripts\AgentHub.ps1 sync -Apply'
+    Write-Host '  # optional legacy deploy only after reviewing docs\sync.md:'
+    Write-Host '  # pwsh -NoProfile -File .\scripts\AgentHub.ps1 sync -Apply'
     Write-Host 'Docs: docs/development/quickstart.md'
     return 0
 }

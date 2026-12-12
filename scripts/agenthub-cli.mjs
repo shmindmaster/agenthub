@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 /**
- * Thin cross-platform entry for AgentHub. `doctor` runs in Node
- * (src/doctor) and needs no PowerShell. Every other command resolves
- * pwsh/powershell and delegates to scripts/AgentHub.ps1;
- * lifecycle logic stays in PowerShell.
+ * Thin cross-platform entry for AgentHub. Doctor and explicit owned-block
+ * migration commands run in Node without PowerShell. Legacy lifecycle
+ * commands delegate to scripts/AgentHub.ps1 when run from a clone.
  */
 import { spawn } from "node:child_process";
 import { accessSync, constants, existsSync, readFileSync, statSync } from "node:fs";
@@ -14,7 +13,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(__dirname, "..");
 const agentHubPs1 = join(repoRoot, "scripts", "AgentHub.ps1");
 
-const HELP = `AgentHub — portable control plane for skills, plugins, MCP, and policy
+const HELP = `AgentHub — native-first diagnostics and optional tools
 
 Usage:
   agenthub <command> [options]
@@ -26,14 +25,22 @@ Commands:
                        Run 'agenthub doctor --help' for options.
   audit                Same as doctor.
   mcp                  Serve doctor as a read-only MCP tool over stdio.
+  migrate              Preview or explicitly change one marked AgentHub-owned
+                       instruction block. Read 'agenthub migrate --help'.
+  rollback             Preview or explicitly restore a journaled owned block.
+                       Read 'agenthub rollback --help'.
 
-  These need a clone of the repository and PowerShell 7+:
+  Legacy repository utilities (clone + PowerShell 7+):
   init                 Create local overlay + profile from examples (no host writes)
   validate             Run registry validation
   sync                 Read-only drift audit (default)
-  sync --apply         Deploy after validate passes
+  sync --apply         Explicit legacy deployment after validation
   drift                Same as sync without --apply
   inventory            List registered hosts / capabilities
+
+The normal install, update and doctor paths do not apply global instructions,
+model defaults, integration suppression or AgentHub browser/worktree gates.
+Legacy deployment utilities remain opt-in and may write host configuration.
 
 Options:
   --apply              Only for sync
@@ -43,7 +50,7 @@ Options:
 Docs: https://github.com/shmindmaster/agenthub#readme
 `;
 
-const CLONE_HINT = `This command runs the PowerShell sync engine, which ships with the repository, not the npm package:
+const CLONE_HINT = `This legacy command ships with the repository, not the npm package:
 
   git clone https://github.com/shmindmaster/agenthub
   cd agenthub
@@ -125,6 +132,11 @@ async function main() {
   if (argv[0] === "doctor" || argv[0] === "audit") {
     const { main: doctor } = await import("../src/doctor/cli.js");
     process.exitCode = await doctor(argv.slice(1), { command: argv[0] });
+    return;
+  }
+  if (argv[0] === "migrate" || argv[0] === "rollback") {
+    const { runMigrationCommand } = await import("../src/migration/cli.js");
+    process.exitCode = runMigrationCommand(argv[0], argv.slice(1));
     return;
   }
   if (argv.length === 1 && argv[0] === "mcp") {

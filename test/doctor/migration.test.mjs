@@ -1,0 +1,152 @@
+import assert from 'node:assert/strict';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import test from 'node:test';
+import { migrateOwnedBlock, rollbackOwnedBlock } from '../../src/migration/owned-block.js';
+
+const scratchRoot = join(process.cwd(), 'test');
+const owner = 'legacy-policy';
+const original = [
+  '# Native instructions',
+  'keep this user-owned line',
+  `<!-- agenthub:owned:${owner} -->`,
+  'old AgentHub text',
+  `<!-- /agenthub:owned:${owner} -->`,
+  'keep this vendor-owned line',
+  '',
+].join('\n');
+
+function fixture(t) {
+  const dir = join(scratchRoot, `.scratch-migration-${randomUUID()}`);
+  mkdirSync(dir);
+  const file = join(dir, 'instructions.md');
+  const replacementFile = join(dir, 'replacement.md');
+  const journal = join(dir, 'migration.json');
+  writeFileSync(file, original);
+  writeFileSync(replacementFile, 'new optional note\n');
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return { dir, file, replacementFile, journal };
+}
+
+function sha256(text) {
+  return createHash('sha256').update(text, 'utf8').digest('hex');
+}
+
+test('migration preview is read-only and refuses unknown ownership', (t) => {
+  const f = fixture(t);
+  const result = migrateOwnedBlock({ file: f.file, owner, replacementFile: f.replacementFile });
+  assert.equal(result.status, 'preview');
+  assert.equal(readFileSync(f.file, 'utf8'), original);
+  assert.match(result.content, /keep this user-owned line/);
+  assert.match(result.content, /keep this vendor-owned line/);
+  assert.throws(() => migrateOwnedBlock({
+    file: f.file,
+    owner: 'not-owned',
+    replacementFile: f.replacementFile,
+    apply: true,
+    expectedSha256: sha256(original),
+    journal: f.journal,
+  }), /ownership marker pair/);
+  assert.equal(readFileSync(f.file, 'utf8'), original);
+});
+
+test('apply requires the expected input hash, preserves unknown text, and is idempotent', (t) => {
+  const f = fixture(t);
+  assert.throws(() => migrateOwnedBlock({
+    file: f.file,
+    owner,
+    replacementFile: f.replacementFile,
+    apply: true,
+    expectedSha256: '0'.repeat(64),
+    journal: f.journal,
+  }), /input changed/);
+  assert.equal(readFileSync(f.file, 'utf8'), original);
+
+  const applied = migrateOwnedBlock({
+    file: f.file,
+    owner,
+    replacementFile: f.replacementFile,
+    apply: true,
+    expectedSha256: sha256(original),
+    journal: f.journal,
+  });
+  assert.equal(applied.status, 'applied');
+  const updated = readFileSync(f.file, 'utf8');
+  assert.match(updated, /keep this user-owned line/);
+  assert.match(updated, /keep this vendor-owned line/);
+  assert.match(updated, /new optional note/);
+  assert.doesNotMatch(updated, /old AgentHub text/);
+
+  const repeated = migrateOwnedBlock({
+    file: f.file,
+    owner,
+    replacementFile: f.replacementFile,
+    apply: true,
+    expectedSha256: sha256(original),
+    journal: f.journal,
+  });
+  assert.equal(repeated.status, 'unchanged');
+  assert.equal(readFileSync(f.file, 'utf8'), updated);
+});
+
+test('rollback restores only the owned block and retains later unrelated edits', (t) => {
+  const f = fixture(t);
+  migrateOwnedBlock({
+    file: f.file,
+    owner,
+    replacementFile: f.replacementFile,
+    apply: true,
+    expectedSha256: sha256(original),
+    journal: f.journal,
+  });
+  const afterApply = readFileSync(f.file, 'utf8').replace('keep this user-owned line', 'later user edit');
+  writeFileSync(f.file, afterApply);
+  assert.equal(rollbackOwnedBlock({ journal: f.journal }).status, 'preview');
+  assert.equal(rollbackOwnedBlock({ journal: f.journal, apply: true }).status, 'rolled-back');
+  const restored = readFileSync(f.file, 'utf8');
+  assert.match(restored, /later user edit/);
+  assert.match(restored, /old AgentHub text/);
+  assert.doesNotMatch(restored, /new optional note/);
+});
+
+test('rollback reports a conflict rather than overwriting a changed owned block', (t) => {
+  const f = fixture(t);
+  migrateOwnedBlock({
+    file: f.file,
+    owner,
+    replacementFile: f.replacementFile,
+    apply: true,
+    expectedSha256: sha256(original),
+    journal: f.journal,
+  });
+  const edited = readFileSync(f.file, 'utf8').replace('new optional note', 'native host edit');
+  writeFileSync(f.file, edited);
+  assert.throws(() => rollbackOwnedBlock({ journal: f.journal, apply: true }), /rollback conflict/);
+  assert.equal(readFileSync(f.file, 'utf8'), edited);
+});
+
+test('the published Node CLI previews, applies and rolls back a fixture migration', (t) => {
+  const f = fixture(t);
+  const cli = join(process.cwd(), 'scripts', 'agenthub-cli.mjs');
+  const preview = spawnSync(process.execPath, [
+    cli, 'migrate', '--file', f.file, '--owner', owner, '--replacement-file', f.replacementFile,
+  ], { encoding: 'utf8' });
+  assert.equal(preview.status, 0, preview.stderr);
+  assert.match(preview.stdout, /No files changed/);
+  assert.equal(readFileSync(f.file, 'utf8'), original);
+
+  const apply = spawnSync(process.execPath, [
+    cli, 'migrate', '--file', f.file, '--owner', owner, '--replacement-file', f.replacementFile,
+    '--expected-sha256', sha256(original), '--journal', f.journal, '--apply',
+  ], { encoding: 'utf8' });
+  assert.equal(apply.status, 0, apply.stderr);
+  assert.match(readFileSync(f.file, 'utf8'), /new optional note/);
+
+  const rollback = spawnSync(process.execPath, [
+    cli, 'rollback', '--journal', f.journal, '--apply',
+  ], { encoding: 'utf8' });
+  assert.equal(rollback.status, 0, rollback.stderr);
+  assert.equal(readFileSync(f.file, 'utf8'), original);
+});

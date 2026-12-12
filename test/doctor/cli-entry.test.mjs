@@ -1,7 +1,6 @@
-// The npm package ships doctor only. Every PowerShell-engine command must
-// fail fast with a clone hint there, and in a clone without pwsh it must exit
-// with a clear error. Each case runs with stdin closed under a hard timeout,
-// so a hang fails the test instead of stalling it.
+// The npm package ships the doctor and owned-block migration, not the
+// PowerShell deployment engine. Repository-only commands must fail fast with
+// a clone hint. Each case runs with stdin closed under a hard timeout.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -50,11 +49,21 @@ test('the npm package does not ship the PowerShell engine', () => {
   assert.equal(pkg.name, '@shmindmaster/agenthub');
   assert.equal(pkg.bin.agenthub, './scripts/agenthub-cli.mjs');
   assert.equal(pkg.version, '0.5.1');
+  assert.ok(pkg.files.includes('src/migration/'));
   const server = JSON.parse(readFileSync(join(repoRoot, 'server.json'), 'utf8'));
   assert.equal(server.name, pkg.mcpName);
   assert.equal(server.version, pkg.version);
   assert.deepEqual([server.packages[0].identifier, server.packages[0].version], [pkg.name, pkg.version]);
   assert.ok(!pkg.files.some((f) => /AgentHub\.ps1|^scripts\/$/.test(f)));
+});
+
+test('the published package exposes migration help without PowerShell', () => {
+  const root = packageShapedCopy();
+  for (const command of ['migrate', 'rollback']) {
+    const r = runCli(root, [command, '--help'], emptyPath());
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, new RegExp(`agenthub ${command}`));
+  }
 });
 
 for (const command of ['sync', 'sync --apply', 'validate', 'init', 'drift', 'inventory']) {

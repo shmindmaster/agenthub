@@ -45,8 +45,8 @@ stranger-safe first run. For this private fleet checkout, also use
 - [runbooks/desktop-integrations.md](./runbooks/desktop-integrations.md) — Windows inventory and app-owned connector verification for AutoClaw, Grok Bot, and Manus Studio.
 - [runbooks/zcode.md](./runbooks/zcode.md) — Standalone ZCode inventory, native marketplace deployment, MCP, and browser setup.
 
-- [runbooks/sync-and-validate.md](./runbooks/sync-and-validate.md) — drift
-  audit, deploy, validate, and fleet standard sweep procedures.
+- [runbooks/sync-and-validate.md](./runbooks/sync-and-validate.md) — validation
+  and explicitly invoked legacy sync/deploy procedures.
 - [runbooks/demo-profile.md](./runbooks/demo-profile.md) — throwaway profile
   for an on-camera audit -> apply -> audit, with home paths cropped to `~`.
 - [runbooks/stale-agent-sessions.md](./runbooks/stale-agent-sessions.md) —

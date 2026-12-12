@@ -371,6 +371,8 @@ test('reports a server defined differently across hosts, but treats an mcp-remot
   const differs = find(report, 'DRIFT_SERVER_DIFFERS');
   assert.deepEqual(differs.map((f) => f.subject), ['db']);
   assert.deepEqual(differs[0].hosts.sort(), ['claude', 'codex']);
+  assert.equal(differs[0].severity, 'info');
+  assert.match(differs[0].fix, /Preserve intentional host-specific settings/);
   const partial = find(report, 'DRIFT_SERVER_PARTIAL');
   assert.ok(partial.some((f) => f.subject === 'db' && f.hosts.includes('antigravity')));
 });
@@ -403,11 +405,17 @@ test('instructions: size, AgentHub marker, and divergence between hosts', async 
   const report = await runDoctor({ home: h.home, env: h.env(), registry: false });
   const claude = report.hosts.find((x) => x.id === 'claude');
   assert.equal(claude.instructions.files[0].managed, true);
+  assert.deepEqual(claude.instructions.files[0].ownership, { owner: null, evidence: 'managed-marker' });
   assert.ok(claude.instructions.estimatedTokens > 10000);
   assert.ok(find(report, 'INSTRUCTIONS_LARGE').some((f) => f.hosts.includes('claude')));
   const drift = find(report, 'DRIFT_INSTRUCTIONS');
   assert.equal(drift.length, 1);
   assert.match(drift[0].message, /2 different bodies/);
+  assert.match(drift[0].message, /different host instructions can be intentional/i);
+  assert.match(drift[0].message, /unknown owner; AgentHub marker present/);
+  assert.match(drift[0].message, /unknown owner; unknown provenance/);
+  assert.match(drift[0].fix, /Leave intentional host-specific instructions as they are/);
+  assert.doesNotMatch(drift[0].fix, /make these files match|canonical policy/i);
 });
 
 // ---------------------------------------------------------------------------
@@ -462,9 +470,14 @@ test('compares with an AgentHub registry when one is given', async () => {
   assert.equal(report.registry.mode, 'agenthub');
   const missing = find(report, 'REGISTRY_MISSING');
   assert.equal(missing.length, 1);
-  assert.match(missing[0].message, /: docs\.$/);
+  assert.equal(missing[0].severity, 'info');
+  assert.match(missing[0].message, /optional AgentHub registry lists 1 MCP server.*docs/);
+  assert.doesNotMatch(missing[0].fix, /sync --apply/);
   assert.match(find(report, 'REGISTRY_UNKNOWN')[0].message, /mine/);
-  assert.equal(find(report, 'REGISTRY_UNMANAGED_INSTRUCTIONS').length, 1);
+  const unmanaged = find(report, 'REGISTRY_UNMANAGED_INSTRUCTIONS');
+  assert.equal(unmanaged.length, 1);
+  assert.match(unmanaged[0].message, /owner is unknown/);
+  assert.doesNotMatch(unmanaged[0].fix, /sync --apply/);
 
   const mcpPath = join(registry, 'registry', 'mcps.json');
   h.write('.codex/config.toml', '[mcp_servers.github]\nurl = "https://api.example.test/mcp"\n');
@@ -477,7 +490,7 @@ test('compares with an AgentHub registry when one is given', async () => {
   writeFileSync(mcpPath, JSON.stringify(mcpRegistry));
   const policyReport = await runDoctor({ home: h.home, env: h.env(), registry });
   assert.deepEqual(find(policyReport, 'REGISTRY_MISSING').map(({ hosts, message }) => [hosts, message]), [
-    [['claude'], 'Claude Code is missing 1 MCP server(s) the registry deploys to it: docs.'],
+    [['claude'], "The optional AgentHub registry lists 1 MCP server(s) not found in Claude Code's config: docs."],
   ]);
 });
 
