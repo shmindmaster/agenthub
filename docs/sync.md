@@ -73,7 +73,10 @@ on the instruction file. This is block-level evidence only: it does not mark
 the whole file as managed or establish an owner for surrounding content.
 Owner identifiers that resemble credentials are redacted in reports.
 Duplicate, unmatched, nested, or crossed markers do not establish an
-ambiguous block's ownership.
+ambiguous block's ownership. An unmatched opener can enclose later blocks; an
+unmatched closer can enclose earlier blocks, so those blocks are not reported.
+Migration and rollback previews use the same validation, and replacement
+content cannot contain recognized ownership marker lines for any owner.
 
 Apply and rollback writes are intentionally disabled. The portable Node
 filesystem API has no compare-and-replace operation that binds the content

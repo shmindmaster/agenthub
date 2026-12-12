@@ -70,7 +70,9 @@ export function rollbackOwnedBlock(options) {
     throw new Error(`rollback conflict: the '${record.owner}' block changed after migration; target was left unchanged`);
   }
 
+  assertNoOwnedMarkerLines(record.beforeBlock);
   const restored = current.slice(0, block.start) + record.beforeBlock + current.slice(block.end);
+  locateBlock(restored, record.owner);
   if (!options.apply) {
     return { status: 'preview', file: record.file, owner: record.owner, content: restored, before: block.content, after: record.beforeBlock };
   }
@@ -97,7 +99,16 @@ function normalizeReplacement(text, owner, original) {
   const newline = original.includes('\r\n') ? '\r\n' : '\n';
   let replacement = text.replace(/\r\n?/g, '\n').replace(/\n/g, newline);
   if (replacement && !replacement.endsWith(newline)) replacement += newline;
+  assertNoOwnedMarkerLines(replacement);
   return replacement;
+}
+
+/** @param {string} text */
+function assertNoOwnedMarkerLines(text) {
+  const normalized = text.replace(/\r\n?/g, '\n');
+  if (findOwnedMarkers(normalized + '\n').length) {
+    throw new Error('replacement content must not include ownership markers');
+  }
 }
 
 /** @param {string} text @param {string} owner */
@@ -111,7 +122,58 @@ function locateBlock(text, owner) {
   const start = opens[0].end;
   const end = closes[0].start;
   if (end < start) throw new Error(`ownership markers for '${owner}' are out of order; target was left unchanged`);
+  if (!findUnambiguousOwnedBlocks(text).some((block) => block.owner === owner)) {
+    throw new Error(`ownership markers for '${owner}' are ambiguous or overlap other markers; target was left unchanged`);
+  }
   return { start, end, content: text.slice(start, end) };
+}
+
+/**
+ * Find non-overlapping pairs with exactly one open and close per owner.
+ * @param {string} text
+ * @returns {{ owner: string, start: number, end: number }[]}
+ */
+export function findUnambiguousOwnedBlocks(text) {
+  const markers = findOwnedMarkers(text);
+  /** @type {Map<string, number[]>} */
+  const positions = new Map();
+  markers.forEach((entry, index) => {
+    const indexes = positions.get(entry.owner) ?? [];
+    indexes.push(index);
+    positions.set(entry.owner, indexes);
+  });
+  const boundaries = Array(markers.length + 1).fill(0);
+  // An unmatched opener may enclose any later pair; an unmatched closer any earlier pair.
+  let firstUnmatchedOpen = Infinity;
+  let lastUnmatchedClose = -1;
+  for (const indexes of positions.values()) {
+    if (indexes.length > 1) {
+      boundaries[indexes[0] + 1]++;
+      boundaries[indexes[indexes.length - 1]]--;
+    }
+    /** @type {number[]} */
+    const opens = [];
+    for (const index of indexes) {
+      if (!markers[index].closing) opens.push(index);
+      else if (opens.length) opens.pop();
+      else lastUnmatchedClose = Math.max(lastUnmatchedClose, index);
+    }
+    if (opens.length) firstUnmatchedOpen = Math.min(firstUnmatchedOpen, opens[0]);
+  }
+  /** @type {{ owner: string, start: number, end: number }[]} */
+  const blocks = [];
+  let enclosing = 0;
+  for (let i = 0; i + 1 < markers.length; i++) {
+    enclosing += boundaries[i];
+    const open = markers[i];
+    const close = markers[i + 1];
+    if (!open.closing && close.closing && open.owner === close.owner &&
+        positions.get(open.owner)?.length === 2 && enclosing === 0 &&
+        i < firstUnmatchedOpen && i + 1 > lastUnmatchedClose) {
+      blocks.push({ owner: open.owner, start: open.end, end: close.start });
+    }
+  }
+  return blocks;
 }
 
 /**

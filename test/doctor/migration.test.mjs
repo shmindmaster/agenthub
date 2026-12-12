@@ -175,6 +175,117 @@ test('migration accepts exact marker lines with adjacent, empty blocks and rejec
   }), /expected exactly one ownership marker pair/);
 });
 
+test('migration and rollback reject nested and crossed blocks for either owner', (t) => {
+  const f = fixture(t);
+  const open = (id) => `<!-- agenthub:owned:${id} -->`;
+  const close = (id) => `<!-- /agenthub:owned:${id} -->`;
+  for (const newline of ['\n', '\r\n']) {
+    for (const lines of [
+      [open('a'), open('b'), 'content', close('b'), close('a')],
+      [open('a'), open('b'), 'content', close('a'), close('b')],
+    ]) {
+      const current = lines.join(newline) + newline;
+      writeFileSync(f.file, current);
+      for (const target of ['a', 'b']) {
+        assert.throws(() => migrateOwnedBlock({
+          file: f.file, owner: target, replacementFile: f.replacementFile,
+        }), /ambiguous|overlap/);
+        const beforeBlock = `before${newline}`;
+        const afterBlock = `after${newline}`;
+        writeFileSync(f.journal, JSON.stringify({
+          version: 1, file: f.file, owner: target, beforeBlock, afterBlock,
+          beforeBlockSha256: sha256(beforeBlock), afterBlockSha256: sha256(afterBlock),
+        }));
+        assert.throws(() => rollbackOwnedBlock({ journal: f.journal }), /ambiguous|overlap/);
+        assert.equal(readFileSync(f.file, 'utf8'), current);
+      }
+    }
+  }
+});
+
+test('migration and rollback reject pairs potentially enclosed by unmatched markers', (t) => {
+  const f = fixture(t);
+  const open = (id) => `<!-- agenthub:owned:${id} -->`;
+  const close = (id) => `<!-- /agenthub:owned:${id} -->`;
+  for (const newline of ['\n', '\r\n']) {
+    const block = (id) => [open(id), 'after', close(id)];
+    for (const lines of [
+      [...block('safe'), open('a'), ...block('b')],
+      [...block('b'), close('a'), ...block('safe')],
+    ]) {
+      const current = lines.join(newline) + newline;
+      writeFileSync(f.file, current);
+      for (const target of ['b', 'safe']) {
+        const beforeBlock = `before${newline}`;
+        const afterBlock = `after${newline}`;
+        writeFileSync(f.journal, JSON.stringify({
+          version: 1, file: f.file, owner: target, beforeBlock, afterBlock,
+          beforeBlockSha256: sha256(beforeBlock), afterBlockSha256: sha256(afterBlock),
+        }));
+        const migrate = () => migrateOwnedBlock({ file: f.file, owner: target, replacementFile: f.replacementFile });
+        const rollback = () => rollbackOwnedBlock({ journal: f.journal });
+        if (target === 'b') {
+          assert.throws(migrate, /ambiguous|overlap/);
+          assert.throws(rollback, /ambiguous|overlap/);
+        } else {
+          assert.equal(migrate().status, 'preview');
+          assert.equal(rollback().status, 'preview');
+        }
+        assert.equal(readFileSync(f.file, 'utf8'), current);
+      }
+    }
+  }
+});
+
+test('replacement and rollback refuse marker lines for any owner after newline normalization', (t) => {
+  const f = fixture(t);
+  for (const newline of ['\n', '\r\n']) {
+    writeFileSync(f.file, original.replace(/\n/g, newline));
+    for (const replacement of [
+      `<!-- agenthub:owned:foreign -->${newline}foreign${newline}<!-- /agenthub:owned:foreign -->`,
+      '<!-- agenthub:owned:foreign -->',
+      '\t<!-- /agenthub:owned:foreign --> ',
+      '<!-- agenthub:owned:foreign -->\rforeign',
+    ]) {
+      writeFileSync(f.replacementFile, replacement);
+      assert.throws(() => migrateOwnedBlock({
+        file: f.file, owner, replacementFile: f.replacementFile,
+      }), /replacement content must not include ownership markers/);
+    }
+  }
+  const current = existingJournal(f);
+  const beforeBlock = '<!-- agenthub:owned:foreign -->\nforeign\n<!-- /agenthub:owned:foreign -->\n';
+  const afterBlock = 'new optional note\n';
+  writeFileSync(f.journal, JSON.stringify({
+    version: 1, file: f.file, owner, beforeBlock, afterBlock,
+    beforeBlockSha256: sha256(beforeBlock), afterBlockSha256: sha256(afterBlock),
+  }));
+  assert.throws(() => rollbackOwnedBlock({ journal: f.journal }), /replacement content must not include ownership markers/);
+  assert.equal(readFileSync(f.file, 'utf8'), current);
+});
+
+test('migration and rollback preserve disjoint owned blocks and user content', (t) => {
+  const f = fixture(t);
+  for (const newline of ['\n', '\r\n']) {
+    const other = ['<!-- agenthub:owned:other -->', 'other content', '<!-- /agenthub:owned:other -->'].join(newline);
+    const current = `${other}${newline}user text${newline}${original.replace(/\n/g, newline)}`;
+    writeFileSync(f.file, current);
+    const preview = migrateOwnedBlock({ file: f.file, owner, replacementFile: f.replacementFile });
+    assert.ok(preview.content.startsWith(`${other}${newline}user text${newline}`));
+    assert.equal(readFileSync(f.file, 'utf8'), current);
+    const beforeBlock = `old AgentHub text${newline}`;
+    const afterBlock = `new optional note${newline}`;
+    writeFileSync(f.file, preview.content);
+    writeFileSync(f.journal, JSON.stringify({
+      version: 1, file: f.file, owner, beforeBlock, afterBlock,
+      beforeBlockSha256: sha256(beforeBlock), afterBlockSha256: sha256(afterBlock),
+    }));
+    assert.equal(rollbackOwnedBlock({ journal: f.journal }).content, current);
+    assert.throws(() => rollbackOwnedBlock({ journal: f.journal, apply: true }), /apply is unavailable/);
+    assert.equal(readFileSync(f.file, 'utf8'), preview.content);
+  }
+});
+
 test('migration CLI rejects valued flags, unknown options, duplicates, and mixed help without writing', (t) => {
   const f = fixture(t);
   const cli = join(process.cwd(), 'scripts', 'agenthub-cli.mjs');

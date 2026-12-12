@@ -4,7 +4,7 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { findOwnedMarkers } from '../migration/owned-block.js';
+import { findUnambiguousOwnedBlocks } from '../migration/owned-block.js';
 import { scrubString } from './scrub.js';
 
 export const MANAGED_MARKER = '<!-- agenthub:managed -->';
@@ -125,41 +125,11 @@ export function readInstructionFile(path) {
     bytes,
     estimatedTokens: Math.round(bytes / 4),
     managed: text.includes(MANAGED_MARKER),
-    ownedBlocks: findUnambiguousOwnedBlocks(text),
+    ownedBlocks: findUnambiguousOwnedBlocks(text).map((block) => ({
+      owner: scrubString(block.owner).text, evidence: 'owned-marker',
+    })),
     bodyHash: body ? hashText(body) : null,
   };
-}
-
-/** @param {string} text @returns {{ owner: string, evidence: 'owned-marker' }[]} */
-function findUnambiguousOwnedBlocks(text) {
-  const markers = findOwnedMarkers(text);
-  /** @type {Map<string, number[]>} */
-  const positions = new Map();
-  markers.forEach((marker, index) => {
-    const indexes = positions.get(marker.owner) ?? [];
-    indexes.push(index);
-    positions.set(marker.owner, indexes);
-  });
-  const boundaries = Array(markers.length + 1).fill(0);
-  for (const indexes of positions.values()) {
-    if (indexes.length > 1) {
-      boundaries[indexes[0] + 1]++;
-      boundaries[indexes[indexes.length - 1]]--;
-    }
-  }
-  /** @type {{ owner: string, evidence: 'owned-marker' }[]} */
-  const blocks = [];
-  let enclosing = 0;
-  for (let i = 0; i + 1 < markers.length; i++) {
-    enclosing += boundaries[i];
-    const open = markers[i];
-    const close = markers[i + 1];
-    if (!open.closing && close.closing && open.owner === close.owner &&
-        positions.get(open.owner)?.length === 2 && enclosing === 0) {
-      blocks.push({ owner: scrubString(open.owner).text, evidence: 'owned-marker' });
-    }
-  }
-  return blocks;
 }
 
 /**

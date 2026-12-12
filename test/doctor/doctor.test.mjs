@@ -469,6 +469,47 @@ test('instructions: invalid or ambiguous markers do not establish owned blocks',
   assert.notEqual(secretBlocks[0].owner, fake.github);
 });
 
+test('instructions: only disjoint pairs remain owned around nested or crossed pairs', () => {
+  const h = newHome();
+  const open = (id) => `<!-- agenthub:owned:${id} -->`;
+  const close = (id) => `<!-- /agenthub:owned:${id} -->`;
+  for (const newline of ['\n', '\r\n']) {
+    for (const ambiguous of [
+      [open('a'), open('b'), close('b'), close('a')],
+      [open('a'), open('b'), close('a'), close('b')],
+    ]) {
+      const path = h.write('.claude/CLAUDE.md', [
+        'user text', open('before'), close('before'), ...ambiguous, open('after'), close('after'),
+      ].join(newline));
+      const file = readInstructionFile(path);
+      assert.deepEqual(file.ownedBlocks, [
+        { owner: 'before', evidence: 'owned-marker' },
+        { owner: 'after', evidence: 'owned-marker' },
+      ]);
+      assert.equal(file.managed, false);
+    }
+  }
+});
+
+test('instructions: unmatched markers can enclose only blocks in their possible direction', () => {
+  const h = newHome();
+  const open = (id) => `<!-- agenthub:owned:${id} -->`;
+  const close = (id) => `<!-- /agenthub:owned:${id} -->`;
+  for (const newline of ['\n', '\r\n']) {
+    for (const [lines, expected] of [
+      [[open('safe'), close('safe'), open('a'), open('b'), close('b')], ['safe']],
+      [[open('b'), close('b'), close('a'), open('safe'), close('safe')], ['safe']],
+      [[open('a'), open('a'), close('a'), open('b'), close('b')], []],
+      [[open('b'), close('b'), close('a'), open('a'), close('a')], []],
+      [[open('a'), close('a'), open('b'), close('b')], ['a', 'b']],
+    ]) {
+      const path = h.write('.claude/CLAUDE.md', lines.join(newline));
+      assert.deepEqual(readInstructionFile(path).ownedBlocks,
+        expected.map((owner) => ({ owner, evidence: 'owned-marker' })));
+    }
+  }
+});
+
 // ---------------------------------------------------------------------------
 // Guarantees: read-only, offline, registry comparison, probing on request
 // ---------------------------------------------------------------------------
