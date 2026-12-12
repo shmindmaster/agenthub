@@ -132,7 +132,7 @@ test('rollback CLI preview reports that applying is unavailable', (t) => {
   const f = fixture(t);
   const current = existingJournal(f);
   const cli = join(process.cwd(), 'scripts', 'agenthub-cli.mjs');
-  const result = spawnSync(process.execPath, [cli, 'rollback', '--journal', f.journal], { encoding: 'utf8' });
+  const result = spawnSync(process.execPath, [cli, 'rollback', '--journal', f.journal], { encoding: 'utf8', windowsHide: true });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Rollback apply remains unavailable/);
   assert.doesNotMatch(result.stdout, /Re-run with --apply/);
@@ -311,7 +311,7 @@ test('migration CLI rejects valued flags, unknown options, duplicates, and mixed
     { args: [cli, 'migrate', '--help', '--apply'], message: /--help must be used alone/ },
   ];
   for (const { args, message } of cases) {
-    const result = spawnSync(process.execPath, args, { encoding: 'utf8' });
+    const result = spawnSync(process.execPath, args, { encoding: 'utf8', windowsHide: true });
     assert.equal(result.status, 2, result.stderr);
     assert.match(result.stderr, message);
     assert.equal(readFileSync(f.file, 'utf8'), original);
@@ -324,7 +324,7 @@ test('the published Node CLI previews and refuses unsafe apply', (t) => {
   const cli = join(process.cwd(), 'scripts', 'agenthub-cli.mjs');
   const preview = spawnSync(process.execPath, [
     cli, 'migrate', '--file', f.file, '--owner', owner, '--replacement-file', f.replacementFile,
-  ], { encoding: 'utf8' });
+  ], { encoding: 'utf8', windowsHide: true });
   assert.equal(preview.status, 0, preview.stderr);
   assert.match(preview.stdout, /No files changed/);
   assert.equal(readFileSync(f.file, 'utf8'), original);
@@ -333,7 +333,7 @@ test('the published Node CLI previews and refuses unsafe apply', (t) => {
     cli, 'migrate', '--file', f.file, '--owner', owner, '--replacement-file', f.replacementFile,
     '--expected-sha256', sha256(original), '--expected-replacement-sha256', replacementSha256,
     '--journal', f.journal, '--apply',
-  ], { encoding: 'utf8' });
+  ], { encoding: 'utf8', windowsHide: true });
   assert.equal(apply.status, 2, apply.stderr);
   assert.match(apply.stderr, /apply is unavailable/);
   assert.equal(readFileSync(f.file, 'utf8'), original);

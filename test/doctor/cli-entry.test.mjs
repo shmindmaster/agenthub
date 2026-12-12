@@ -32,6 +32,7 @@ function runCli(root, args, env) {
     env,
     stdio: ['ignore', 'pipe', 'pipe'],
     encoding: 'utf8',
+    windowsHide: true,
     timeout: TIMEOUT_MS,
   });
   return { ...result, ms: Date.now() - started };
