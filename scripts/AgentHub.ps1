@@ -334,9 +334,10 @@ function Invoke-Inventory {
                 # Only real filesystem paths (absolute drive-letter or UNC)
                 # are probed. nativePaths also carries prose/format metadata
                 # (instructionHeader, instructionFormat,
-                # instructionsDestinationKind) that is never a path this
-                # can Test-Path -- classify by shape, not by a hardcoded
-                # field-name list that would silently miss a future field.
+                # instructionsDestinationKind, instructionBodyTemplate) that
+                # is never a path this can Test-Path -- classify by shape,
+                # not by a hardcoded field-name list that would silently
+                # miss a future field.
                 $isPosixAbsolute = $value.StartsWith('/') -and -not $value.StartsWith('//')
                 if ($value -notmatch '^[A-Za-z]:\\' -and $value -notmatch '^\\\\' -and -not $isPosixAbsolute) { continue }
                 $pathFieldFound = $true
