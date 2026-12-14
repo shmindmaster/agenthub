@@ -12,6 +12,9 @@
       "executable": "{userHome}/AppData/Local/Programs/ZCode/ZCode.exe",
       "nativePaths": {
         "config": "{userHome}/.zcode/cli/config.json",
+        "instructions": "{userHome}/.zcode/AGENTS.md",
+        "instructionHeader": "# Z.ai ZCode Global Instructions",
+        "instructionFormat": "markdown",
         "skillsDir": "{userHome}/.zcode/skills",
         "sharedSkillsDir": "{userHome}/.agents/skills"
       },

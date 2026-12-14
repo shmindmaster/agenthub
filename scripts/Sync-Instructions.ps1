@@ -13,9 +13,8 @@
     declare instructionsDestinationKind = 'directory' -- a directory a file
     must be written inside). By default renders <header> + blank +
     <!-- agenthub:managed --> + blank + <canonical body>. A host whose real
-    deployed layout differs (currently only Hermes: an identity preamble
-    before the policy, and the managed marker at the end of the file
-    instead of after the header) instead declares
+    deployed layout differs (currently vscode-insiders: applyTo front matter
+    before the header) instead declares
     nativePaths.instructionBodyTemplate in the registry -- a template
     containing a {{globalPolicy}} placeholder that fully owns the layout,
     including marker placement, so there is no per-host code branch for
@@ -153,7 +152,7 @@ if ($PolicyBody -match '\{\{[^}]+\}\}') {
 function Write-Utf8NoBomLf {
     param([string]$Path, [string]$Content)
     # Every deployed instruction file (confirmed by reading the real
-    # ~/.claude/CLAUDE.md and ~/.../hermes/SOUL.md bytes) uses plain LF line
+    # ~/.claude/CLAUDE.md bytes) uses plain LF line
     # endings and no BOM -- match that exactly rather than defaulting to
     # Windows CRLF, which would make every render byte-mismatch the deployed
     # files on line endings alone.
@@ -174,8 +173,8 @@ function Write-Utf8NoBomLf {
 $CursorRulesFileName = 'agenthub-global-policy.mdc'
 
 # The token a host's registry-declared instructionBodyTemplate uses to mark
-# where the canonical policy body is substituted in. See Hermes below for
-# why this exists.
+# where the canonical policy body is substituted in, for a host whose layout
+# the generic contract cannot express.
 $GlobalPolicyPlaceholder = '{{globalPolicy}}'
 
 function Get-RenderedInstructionContent {
@@ -185,9 +184,9 @@ function Get-RenderedInstructionContent {
         [string]$BodyTemplate
     )
     if (-not [string]::IsNullOrWhiteSpace($BodyTemplate)) {
-        # A host with an instructionBodyTemplate (currently only Hermes) has
-        # a real deployed layout that is NOT the generic header/marker/
-        # body contract -- it can carry a preamble BEFORE the policy and/or
+        # A host with an instructionBodyTemplate (currently vscode-insiders)
+        # has a real deployed layout that is NOT the generic header/marker/
+        # body contract -- it can carry a preamble BEFORE the header and/or
         # place the managed marker somewhere other than right after the
         # header. The template fully owns that layout, including marker
         # placement, so there is no per-host special case in this function:
@@ -309,8 +308,8 @@ function Resolve-HostTarget {
     }
 
     # A host whose real deployed layout is not the generic header/marker/
-    # body contract (currently only Hermes: identity preamble before the
-    # policy, managed marker at the end of the file) declares
+    # body contract (currently vscode-insiders: applyTo front matter before
+    # the header) declares
     # nativePaths.instructionBodyTemplate. This is read generically here --
     # nothing in this function or the renderer checks $hostId against a
     # literal host name; marker placement and any preamble live entirely in

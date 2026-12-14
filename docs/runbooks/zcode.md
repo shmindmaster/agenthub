@@ -4,6 +4,8 @@ Standalone ZCode is a retained fleet agent. On the verified Windows host, ZCode 
 
 ## Configure and verify
 
+`Sync-Instructions.ps1` manages ZCode's global policy at `~/.zcode/AGENTS.md`, as it does for the other hosts. It reports an existing file without the `<!-- agenthub:managed -->` marker as `unmanaged` and leaves it alone; move such a file aside once so the managed one can be written.
+
 From the AgentHub checkout, audit the native marketplace or deploy it with ZCode closed:
 
 ```powershell

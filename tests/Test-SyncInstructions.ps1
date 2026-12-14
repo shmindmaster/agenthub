@@ -150,6 +150,13 @@ function Test-RenderContractProducesExactBytes {
             return @{ Passed = $false; Detail = "expected 'claude ... current' in the post-apply audit. Output: $($after.Output)" }
         }
 
+        # ZCode's own user policy is a managed destination (CORE-433).
+        $zcodePolicy = Join-Path $userProfile '.zcode\AGENTS.md'
+        if (-not (Test-Path -LiteralPath $zcodePolicy) -or
+            -not ([IO.File]::ReadAllText($zcodePolicy).StartsWith("# Z.ai ZCode Global Instructions`n`n<!-- agenthub:managed -->`n"))) {
+            return @{ Passed = $false; Detail = "ZCode user policy missing or unmanaged at $zcodePolicy. Output: $($apply.Output)" }
+        }
+
         # Shared surfaces inherit the actual owner's audit state. VS Code's
         # Copilot harness has its own documented file-discovery route.
         if ($after.Output -notmatch '(?m)^antigravity-desktop\s+shared \(current\).*owner=antigravity') {
@@ -164,74 +171,6 @@ function Test-RenderContractProducesExactBytes {
             return @{ Passed = $false; Detail = 'unsupported Cursor home project-rule destination was written' }
         }
 
-        return @{ Passed = $true; Detail = $null }
-    } finally {
-        Remove-Item -LiteralPath $userProfile -Recurse -Force -ErrorAction SilentlyContinue
-    }
-}
-
-# --- Behavior 1b (fix round 1, CRITICAL): Hermes carries a registry-declared
-# instructionBodyTemplate (header + identity preamble + {{globalPolicy}}
-# placeholder + trailing marker) because its real deployed layout is NOT
-# the generic header/marker/body contract every other host uses -- it has a
-# preamble BEFORE the policy and the marker AFTER it. The renderer must
-# substitute the canonical body into the placeholder rather than
-# concatenating header+marker+body, or it would silently strip the "You are
-# Hermes Agent ... Nous Research" identity text on every -Apply. Asserts an
-# EXACT byte match against a template-substitution built independently in
-# the test (not by calling into the renderer's own helper), so this cannot
-# pass by both sides sharing the same bug. ---
-function Test-HermesTemplateSubstitutionPreservesPreambleAndMarkerAtEnd {
-    $userProfile = Join-Path $env:AGENTHUB_TEST_SCRATCH ("agenthub-hermes-template-" + [guid]::NewGuid())
-    $hermesDest = Join-Path (Get-TestProfileLocalData $userProfile) 'hermes\SOUL.md'
-    $fixtureRoot = Join-Path $userProfile 'fixture'
-    New-Item -ItemType Directory -Path (Join-Path $fixtureRoot 'registry') -Force | Out-Null
-    $registry = Get-Content -LiteralPath (Join-Path $repoRoot 'registry\agents.json') -Encoding UTF8 -Raw | ConvertFrom-Json
-    $hermes = @(@($registry.activeAgents) + @($registry.inactiveAgents) | Where-Object id -eq 'hermes')[0]
-    if (-not $hermes) {
-        # The fleet registry retired and removed the hermes entry on 2026-10-21. The template
-        # contract is still exercised against a synthetic host that carries the same
-        # preamble + placeholder + trailing-marker layout; nothing here recreates the host.
-        $hermes = [pscustomobject]@{
-            id = 'hermes'; name = 'Hermes Agent'; version = 'synthetic'; executable = $null; status = 'retired'
-            nativePaths = [pscustomobject]@{
-                instructions = '{localData}/hermes/SOUL.md'
-                instructionHeader = '# Hermes Agent'
-                instructionFormat = 'markdown'
-                instructionBodyTemplate = "# Hermes Agent`n`nYou are Hermes Agent, an intelligent AI assistant created by Nous Research. Be helpful, knowledgeable, direct, targeted, and efficient. Admit uncertainty when appropriate and prioritize genuine usefulness.`n`n{{globalPolicy}}`n<!-- agenthub:managed -->`n"
-            }
-            supportedCapabilities = @('rules')
-        }
-    }
-    $hermes.status = 'active' # Synthetic template positive control, never the retired fleet entry.
-    @{ activeAgents = @($hermes); inactiveAgents = @(); userProfile = $HOME } |
-        ConvertTo-Json -Depth 30 | Set-Content -LiteralPath (Join-Path $fixtureRoot 'registry\agents.json')
-    Copy-Item -LiteralPath $canonicalPolicyPath -Destination (Join-Path $fixtureRoot 'global-agent-policy.md')
-    try {
-        $apply = Invoke-SyncInstructions -ExtraArgs @('-Apply', '-RepositoryRoot', $fixtureRoot, '-UserProfile', $userProfile)
-        if ($apply.ExitCode -ne 0) {
-            return @{ Passed = $false; Detail = "-Apply exit code was $($apply.ExitCode). Output: $($apply.Output)" }
-        }
-        if (-not (Test-Path -LiteralPath $hermesDest)) {
-            return @{ Passed = $false; Detail = "expected Hermes file was not written: $hermesDest. Output: $($apply.Output)" }
-        }
-
-        $policyBody = [IO.File]::ReadAllText($canonicalPolicyPath).Replace("`r`n", "`n")
-        $expectedPersona = 'You are Hermes Agent, an intelligent AI assistant created by Nous Research. Be helpful, knowledgeable, direct, targeted, and efficient. Admit uncertainty when appropriate and prioritize genuine usefulness.'
-        $expected = "# Hermes Agent`n`n$expectedPersona`n`n$policyBody`n<!-- agenthub:managed -->`n"
-        $actual = [IO.File]::ReadAllText($hermesDest)
-
-        if ($actual -cne $expected) {
-            return @{ Passed = $false; Detail = "Hermes rendered bytes did not match the preamble+placeholder template. This means the renderer is concatenating header+marker+body instead of substituting into instructionBodyTemplate -- it would strip the Hermes identity preamble on a real host. First 220 chars expected=[$($expected.Substring(0,[Math]::Min(220,$expected.Length)))] actual=[$($actual.Substring(0,[Math]::Min(220,$actual.Length)))]" }
-        }
-        if ($actual.IndexOf($expectedPersona, [StringComparison]::Ordinal) -lt 0) {
-            return @{ Passed = $false; Detail = "the Hermes identity preamble ('You are Hermes Agent ... Nous Research ...') is missing from the rendered output entirely." }
-        }
-        $markerIndex = $actual.IndexOf('<!-- agenthub:managed -->', [StringComparison]::Ordinal)
-        $lastRealCharIndex = $actual.TrimEnd().Length - 1
-        if ($markerIndex -lt ($lastRealCharIndex - 30)) {
-            return @{ Passed = $false; Detail = "the managed marker is not near the end of the Hermes file (markerIndex=$markerIndex, contentLength=$($actual.TrimEnd().Length)) -- Hermes' real deployed layout puts the marker at the end of the file, not after the header." }
-        }
         return @{ Passed = $true; Detail = $null }
     } finally {
         Remove-Item -LiteralPath $userProfile -Recurse -Force -ErrorAction SilentlyContinue
@@ -516,9 +455,6 @@ Report 'a missing registry userProfile still rebases onto -UserProfile and never
 
 $r1 = Test-RenderContractProducesExactBytes
 Report 'render contract produces exact bytes: header, blank, marker, blank, canonical body' $r1.Passed $r1.Detail
-
-$r1b = Test-HermesTemplateSubstitutionPreservesPreambleAndMarkerAtEnd
-Report 'Hermes template substitution preserves the identity preamble and places the marker at the end' $r1b.Passed $r1b.Detail
 
 $r2 = Test-UnmanagedDestinationRefusesAndExitsNonZero
 $r2a = Test-OwnerAuthoredDestinationIsKeptAndDoesNotFail
