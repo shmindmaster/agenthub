@@ -1,7 +1,7 @@
 {
     "schemaVersion":  2,
     "recordedOn":  "2026-11-27",
-    "purpose":  "Machine-readable roster for the fleet repository standard (Check-RepoStandard.ps1). Owner portfolio ceiling: at most 20 GitHub repositories owned by shmindmaster (public+private+archived+forks). Keep standalone repos for meaningful continuing software only; consolidate or retire non-code/one-time/redundant work after preservation. Short lowercase names. Archiving does not reduce count. Do not create new repos while over the ceiling.",
+    "purpose":  "Machine-readable inventory of repositories covered by the fleet standards (Check-RepoStandard.ps1). Distinct maintained solutions can have dedicated repositories. Apply roster changes based on standards adoption and ownership.",
     "fleetRoot":  "~/repos",
     "excluded":  [],
     "requiredRootFiles":  [
