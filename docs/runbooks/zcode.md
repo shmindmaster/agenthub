@@ -52,3 +52,21 @@ AH Browser was removed from AgentHub on 2026-11-26 (Playwright and Chrome DevToo
 `~/.zcode/v2/provider_config.json`. Restart ZCode afterwards. To run the bundled CLI headless outside
 the app, set `ZCODE_BUILTIN_PROVIDER_CONFIG_FILE` to
 `<install>\resources\config\provider\zcode-builtin.json`.
+
+## Provider keys
+
+Windows user-scope environment variables are the only source for provider API keys.
+
+| Host | How the config gets the key |
+| --- | --- |
+| OpenCode, Kilo | `{env:NAME}` |
+| Factory Droid, OpenClaw | `${NAME}` |
+| Codex, Grok | `env_key = "NAME"` |
+| Hermes | `key_env: NAME` |
+| ZCode, Copilot, Cline | No reference support. `Sync-InferenceProviders.ps1` reads the user-scope variable and writes the value |
+
+After changing a key, restart the hosts that use a reference and run
+`scripts/Sync-InferenceProviders.ps1 -Apply -HostId zcode,copilot,cline` for the rest.
+The sync maps each ZCode and Copilot provider to a variable by its HTTPS endpoint and lists
+providers it cannot map in `unmappedKeys`. Do not paste keys into host configs or `.env` files.
+
