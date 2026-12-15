@@ -66,7 +66,7 @@ Windows user-scope environment variables are the only source for provider API ke
 | ZCode, Copilot, Cline | No reference support. `Sync-InferenceProviders.ps1` reads the user-scope variable and writes the value |
 
 After changing a key, restart the hosts that use a reference and run
-`scripts/Sync-InferenceProviders.ps1 -Apply -HostId zcode,copilot,cline` for the rest.
-The sync maps each ZCode and Copilot provider to a variable by its HTTPS endpoint and lists
+`scripts/Sync-InferenceProviders.ps1 -Apply -KeysOnly` for the rest; it changes stored keys and nothing else.
+It maps each provider to a variable by its HTTPS endpoint and lists
 providers it cannot map in `unmappedKeys`. Do not paste keys into host configs or `.env` files.
 

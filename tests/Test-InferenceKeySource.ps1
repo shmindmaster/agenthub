@@ -72,6 +72,17 @@ with tempfile.TemporaryDirectory() as tmp:
            result["refreshedKeys"] == ["go"] and '"new-go"' in c.read_text(encoding="utf-8"))
     report("copilot results carry no key values", "new-" not in json.dumps(result))
 
+with tempfile.TemporaryDirectory() as tmp:
+    home = Path(tmp)
+    c = home / ".cline" / "data" / "settings" / "providers.json"
+    s.write_json(c, {"providers": {"openai-compatible": {"settings": {"apiKey": "old", "baseUrl": "https://hub.example/v1", "model": "kept"}}}})
+    s.load_spec = lambda root: spec
+    rows = s.run_key_refresh(home, home, True, {"cline", "zcode"})
+    settings = s.load_json(c)["providers"]["openai-compatible"]["settings"]
+    report("keys-only rewrites the catalog endpoint key and nothing else",
+           settings == {"apiKey": "new-hub", "baseUrl": "https://hub.example/v1", "model": "kept"}
+           and [r["status"] for r in rows] == ["absent", "applied"])
+
 report("opencode gets a reference, never a file",
        s.build_opencode_provider(spec | {"hosts": {"opencode": {"headerTimeoutMs": 1}}})["settings"]["apiKey"]
        == "{env:AGENTHUB_INFERENCE_KEY}")
