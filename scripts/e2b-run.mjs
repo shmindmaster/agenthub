@@ -42,7 +42,7 @@ export function parseArgs(argv) {
   return options;
 }
 
-function loadSdk() {
+export function loadSdk() {
   let root = join(process.env.LOCALAPPDATA || tmpdir(), 'AgentHub');
   if (existsSync(root)) root = realpathSync(root);
   root = join(root, 'e2b', `sdk-${SDK}`);
