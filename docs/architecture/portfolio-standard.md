@@ -33,7 +33,7 @@ Every applicable product supports real customer organisations and isolated demo 
 
 ### Hosted application baseline
 
-Apply this baseline to new hosted apps and to every existing app at release review. Use the [lean application example](../../examples/lean-app/README.md) as a starting point. Keep static websites static. Prefer React, Vite and TypeScript delivered through CloudFront from private S3. For server work start with one streaming Lambda API, existing identity, and on-demand DynamoDB. For relational workloads retain SQL or evaluate managed Amplify and PostgreSQL. Preserve a working service until its replacement passes parity, recovery, security and cost checks. Document exceptions and their owners.
+Use AWS Amplify Gen 3 for active and retained portfolio web applications. Keep public static pages static. Start with one modular application and use managed PostgreSQL and the Data API where persistence is needed. Treat the [lean application example](../../examples/lean-app/README.md) as a reference for workload boundaries. Preserve working services until their replacements pass parity, recovery, security and cost checks.
 
 Keep Bedrock calls behind the API with task aliases, exact account-scoped model evidence, input and output types, region, limits, dated pricing, usage accounting and explicit fallback policy. Select one retrieval provider per corpus with permission checks and citations. Enable asynchronous workers, speech, live voice, agents, media or memory only for a required workflow. Reuse domain rules across channels. Budget before accepting work, bound tool calls and sessions, propagate cancellation and verify cleanup.
 
@@ -95,17 +95,18 @@ Optimise for: production readiness, exceptional UX, durable data, secure archite
 
 ### Hosting and delivery
 
-- Follow the operator's AWS-first hosting policy, approved comparison pilots and existing hosting exceptions. Use Cloudflare for DNS, eligible static delivery and suitable edge controls. Add edge execution or object storage when a measured workload warrants it. Railway is the secondary option where the operator permits it. Keep existing hosting through verified, authorized cutover.
-- Compare two nonproduction pilots before setting an experiment hosting default or increasing fixed capacity. Use ECS on an existing warm EC2 host for a container and worker workload. Use a Cloud Run service with zero minimum instances and Neon Postgres for an intermittent container API. Compare actual idle and active costs, cold API and database latency, queue behavior, host headroom, representative workflows and restore time. Evaluate finite jobs separately from continuously running workers.
+- Use native Amplify hosting and deployment for portfolio web surfaces. Keep hosting, sign-in and inference changes independently reversible. Existing hosting stays in service through verified, authorized cutover. Keep Cloudflare DNS and suitable edge controls where applicable.
+- Evaluate additional compute only for demonstrated workload needs. Measure idle and active costs, cold latency, queue behavior and restore time. Evaluate finite jobs separately from continuously running workers.
 - Give each app its own release, workload identity, private data, backup set and rollback path. Use durable encrypted mounts where ECS workloads need local persistence. Treat the shared host as one failure and security boundary. Use a dedicated runtime for workloads that need stronger isolation and preserve production's existing release and recovery controls.
 - Use E2B for temporary coding sandboxes, builds and tests whenever possible; if E2B cannot, Daytona or AWS (cheaper wins). No local Docker Desktop/WSL. Keep economical GitHub Actions checks, consider CodeBuild for AWS-local image builds, and promote the same image digest. Keep untrusted CI away from persistent product hosts and deployment credentials.
 - Preserve offline and local-first workflows and required payment, payer, source API, telephony and other product integrations. Evaluate replacements by the behavior they need to preserve. Keep retained data and the source recovery path available through deployed acceptance, restore and authorized retirement.
 
 ### Identity
 
-- Keep deployed Clerk sessions and current backend controls during hosting-only moves. For experimental apps, pilot Cognito Essentials with Google sign-in through a low-risk app's existing OIDC boundary. Then retire Clerk app by app once the replacement passes deployed acceptance and retirement is approved. Changes to production or sensitive apps follow their own release and acceptance process.
-- Use authorization code with PKCE and verified issuer and subject mapped to a stable internal user. Keep memberships, roles, tenancy, ownership and resource authorization in the application backend.
-- Verify genuine sessions on the deployed candidate, allowed and denied roles, tenant and resource boundaries, invitations and suspension where applicable, account linking, logout and expiry. Preserve required mobile and MFA behavior. Retain the previous provider through application-specific acceptance and approved retirement.
+- Every portfolio application that requires sign-in must use AWS Amplify Gen 3 managed Better Auth. This includes retained applications, experiments and their mobile clients. Public-only pages need no sign-in. Use Google or other supported sign-in methods through managed Better Auth as required.
+- Stop Cognito pilots, provisioning and cutovers. Existing Clerk, Cognito and other providers serve only continuity and rollback during migration. If required controls are unavailable, pause cutover and record the blocker. No alternate provider is authorized.
+- Bind verified identities to stable application users. Never link on email alone. Enforce membership, roles, tenant, ownership and resource permissions in the application and PostgreSQL grants and row-level security where applicable. Deny unlinked, suspended and revoked users.
+- Verify fresh sign-in and recovery, invitations, expiry, logout and revocation on the deployed candidate. Prove allowed and denied paths with separate synthetic users across the UI, API, records, files and exports. Preserve required mobile, MFA and compliance controls. Recheck the live route after authorized cutover and retire old providers only after the rollback window and approval.
 
 ### Models and document processing
 
