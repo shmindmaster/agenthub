@@ -275,16 +275,108 @@ def utc_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
 
-def resolve_inference_key(user_home: Path) -> str:
-    env_key = os.environ.get("AGENTHUB_INFERENCE_KEY", "").strip()
-    if env_key:
-        return env_key
-    secret_file = user_home / ".config" / "opencode" / "daytona" / "secrets" / "inference.key"
-    if secret_file.is_file():
-        val = secret_file.read_text(encoding="utf-8").strip()
-        if val:
-            return val
-    return ""
+def read_user_scope_env(name: str) -> str:
+    """The Windows user-scope value of an environment variable, or "" (also off Windows)."""
+    if sys.platform != "win32":
+        return ""
+    import winreg
+
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as handle:
+            return str(winreg.QueryValueEx(handle, name)[0]).strip()
+    except OSError:
+        return ""
+
+
+def read_key(name: str) -> str:
+    """A provider key: the user-scope variable first (a running process can hold a stale one)."""
+    return read_user_scope_env(name) or os.environ.get(name, "").strip()
+
+
+# Which variable holds the key for an endpoint, for hosts that can only store the value.
+# A host matches exactly or as a subdomain, so a lookalike domain never receives a key.
+ENDPOINT_KEY_ENV = (
+    ("api.anthropic.com", "", "ANTHROPIC_API_KEY"),
+    ("api.openai.com", "", "OPENAI_API_KEY"),
+    ("openrouter.ai", "", "OPENROUTER_API_KEY"),
+    ("opencode.ai", "/inference/go/", "OPENCODE_GO_API_KEY"),
+    ("token-plan.maas.qwencloudapi.com", "", "QWEN_TOKEN_PLAN_API_KEY"),
+    ("api.cline.bot", "", "CLINE_API_KEY"),
+    ("api.z.ai", "/api/coding/", "ZAI_CODING_PLAN_API_KEY"),
+    ("xiaomimimo.com", "", "MIMO_API_KEY"),
+)
+# ZCode's built-in provider templates store no base URL.
+TEMPLATE_KEY_ENV = {
+    "anthropic": "ANTHROPIC_API_KEY",
+    "openai": "OPENAI_API_KEY",
+    "openrouter": "OPENROUTER_API_KEY",
+}
+
+
+def key_env_for(base_url: str | None, template: str | None = None, own: tuple[str, str] | None = None) -> str | None:
+    """The variable for an endpoint. `own` is the catalog provider's (base URL, variable)."""
+    if base_url and own and base_url.rstrip("/") == own[0].rstrip("/"):
+        return own[1]
+    if not base_url:
+        return TEMPLATE_KEY_ENV.get(template or "")
+    parts = urlsplit(base_url)
+    host = (parts.hostname or "").lower()
+    if parts.scheme != "https":
+        return None
+    if host.startswith("bedrock-runtime.") and host.endswith(".amazonaws.com"):
+        return "AWS_BEARER_TOKEN_BEDROCK"
+    for domain, prefix, name in ENDPOINT_KEY_ENV:
+        if (host == domain or host.endswith(f".{domain}")) and (parts.path + "/").startswith(prefix or "/"):
+            return name
+    return None
+
+
+def own_endpoint(spec: dict[str, Any]) -> tuple[str, str]:
+    return spec["provider"]["baseUrl"], spec["provider"]["credentialEnv"]
+
+
+KeyEntry = tuple[str, str | None, str | None, dict[str, Any]]
+
+
+def zcode_key_entries(rules: list[Any]) -> list[KeyEntry]:
+    return [
+        (str(r.get("providerId")), (r["config"].get("api") or {}).get("baseUrl"), r.get("templateId"), r["config"]["access"])
+        for r in rules
+        if isinstance(r, dict) and ((r.get("config") or {}).get("access") or {}).get("type") == "api-key"
+    ]
+
+
+def copilot_key_entries(providers: list[Any]) -> list[KeyEntry]:
+    return [(str(p.get("name")), p.get("baseUrl"), None, p) for p in providers if isinstance(p, dict)]
+
+
+def cline_key_entries(providers: dict[str, Any]) -> list[KeyEntry]:
+    return [
+        (name, v["settings"].get("baseUrl"), None, v["settings"])
+        for name, v in providers.items()
+        if isinstance(v, dict) and isinstance(v.get("settings"), dict)
+    ]
+
+
+def refresh_stored_keys(entries: list[KeyEntry], own: tuple[str, str] | None = None) -> tuple[list[str], list[str]]:
+    """Set each entry's apiKey from its variable.
+
+    Takes (provider id, base URL, template, dict holding apiKey). Returns the ids that
+    changed and the ids left alone because no variable is known or set. Never prints values.
+    """
+    changed: list[str] = []
+    unmapped: list[str] = []
+    for provider_id, base_url, template, holder in entries:
+        if not holder.get("apiKey"):
+            continue
+        name = key_env_for(base_url, template, own)
+        value = read_key(name) if name else ""
+        if not value:
+            unmapped.append(provider_id)
+        elif holder["apiKey"] != value:
+            holder["apiKey"] = value
+            changed.append(provider_id)
+    return changed, unmapped
 
 
 def set_owner_only_acl(path: Path) -> None:
@@ -358,18 +450,8 @@ def model_by_id(spec: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return {m["id"]: m for m in spec["models"]}
 
 
-def build_opencode_provider(spec: dict[str, Any], user_home: Path | None = None) -> dict[str, Any]:
+def build_opencode_provider(spec: dict[str, Any]) -> dict[str, Any]:
     prov = spec["provider"]
-    secret_file = (
-        user_home / ".config" / "opencode" / "daytona" / "secrets" / "inference.key"
-        if user_home is not None
-        else None
-    )
-    api_key_ref = (
-        f"{{file:{secret_file.as_posix()}}}"
-        if secret_file is not None and secret_file.is_file()
-        else f"{{env:{prov['credentialEnv']}}}"
-    )
     models: dict[str, Any] = {}
     for m in spec["models"]:
         default_effort = m["reasoning"]["default"]
@@ -407,7 +489,7 @@ def build_opencode_provider(spec: dict[str, Any], user_home: Path | None = None)
         "package": "@opencode/ai/providers/openai-compatible",
         "env": [prov["credentialEnv"]],
         "settings": {
-            "apiKey": api_key_ref,
+            "apiKey": f"{{env:{prov['credentialEnv']}}}",
             "baseURL": prov["baseUrl"],
             "headerTimeout": spec["hosts"]["opencode"]["headerTimeoutMs"],
         },
@@ -423,7 +505,7 @@ def sync_opencode(spec: dict[str, Any], user_home: Path, _roaming: Path, _repo: 
     providers = data.setdefault("providers", {})
     legacy_ids = legacy_provider_ids(spec)
     has_legacy = any(k in providers for k in legacy_ids)
-    want = build_opencode_provider(spec, user_home=user_home)
+    want = build_opencode_provider(spec)
     have = providers.get(spec["provider"]["id"])
     if have == want and not has_legacy:
         return {"host": "opencode", "status": "current", "path": str(path)}
@@ -679,17 +761,19 @@ def sync_copilot(spec: dict[str, Any], user_home: Path, _roaming: Path, _repo: P
     have_prov = next((p for p in cur_provs if isinstance(p, dict) and p.get("name") == prov["id"]), None)
     have_models = [m for m in cur_models if isinstance(m, dict) and m.get("provider") == prov["id"]]
 
+    others = [p for p in cur_provs if isinstance(p, dict) and p.get("name") != prov["id"]]
+    refreshed, unmapped = refresh_stored_keys(copilot_key_entries(others), own_endpoint(spec)) if key else ([], [])
     prov_ok = (
         have_prov is not None
         and have_prov.get("type") == "openai"
         and have_prov.get("baseUrl") == prov["baseUrl"]
         and (not key or have_prov.get("apiKey") == key)
     )
-    if prov_ok and have_models == want_models:
-        return {"host": "copilot", "status": "current", "path": str(path)}
+    if prov_ok and have_models == want_models and not refreshed:
+        return {"host": "copilot", "status": "current", "path": str(path), "unmappedKeys": unmapped}
     state = "missing" if have_prov is None else "drift"
     if not apply:
-        return {"host": "copilot", "status": state, "path": str(path)}
+        return {"host": "copilot", "status": state, "path": str(path), "staleKeyProviders": refreshed, "unmappedKeys": unmapped}
     if not key:
         raise RuntimeError("AGENTHUB_INFERENCE_KEY is required to write copilot providers.json")
     new_provs = [p for p in cur_provs if not (isinstance(p, dict) and p.get("name") == prov["id"])]
@@ -701,7 +785,7 @@ def sync_copilot(spec: dict[str, Any], user_home: Path, _roaming: Path, _repo: P
     write_json(path, data)
     set_owner_only_acl(path)
     load_json(path)
-    return {"host": "copilot", "status": "applied", "previous": state, "path": str(path)}
+    return {"host": "copilot", "status": "applied", "previous": state, "path": str(path), "refreshedKeys": refreshed, "unmappedKeys": unmapped}
 
 
 def build_vscode_group(spec: dict[str, Any]) -> dict[str, Any]:
@@ -971,11 +1055,13 @@ def sync_zcode(spec: dict[str, Any], user_home: Path, _roaming: Path, _repo: Pat
     has_legacy = any(oid in legacy for oid in order) or any(
         isinstance(r, dict) and r.get("providerId") in legacy for r in rules
     )
-    if prov["id"] in order and norm_rule(have_rule) == norm_rule(want_rule) and models_ok and not has_legacy:
-        return {"host": "zcode", "status": "current", "path": str(path)}
+    others = [r for r in rules if isinstance(r, dict) and r.get("providerId") not in {prov["id"], *legacy}]
+    refreshed, unmapped = refresh_stored_keys(zcode_key_entries(others), own_endpoint(spec)) if key else ([], [])
+    if prov["id"] in order and norm_rule(have_rule) == norm_rule(want_rule) and models_ok and not has_legacy and not refreshed:
+        return {"host": "zcode", "status": "current", "path": str(path), "unmappedKeys": unmapped}
     state = "missing" if have_rule is None else "drift"
     if not apply:
-        return {"host": "zcode", "status": state, "path": str(path), "hasLegacy": has_legacy}
+        return {"host": "zcode", "status": state, "path": str(path), "hasLegacy": has_legacy, "staleKeyProviders": refreshed, "unmappedKeys": unmapped}
     if not key:
         raise RuntimeError("AGENTHUB_INFERENCE_KEY is required to write zcode provider_config.json")
     orig_zai = json.dumps(next((r for r in rules if isinstance(r, dict) and r.get("providerId") == "account:zai-start-plan"), None), sort_keys=True)
@@ -993,7 +1079,7 @@ def sync_zcode(spec: dict[str, Any], user_home: Path, _roaming: Path, _repo: Pat
         raise RuntimeError("zcode invariant violation: account:zai-start-plan modified")
     write_json(path, data)
     load_json(path)
-    return {"host": "zcode", "status": "applied", "previous": state, "path": str(path)}
+    return {"host": "zcode", "status": "applied", "previous": state, "path": str(path), "refreshedKeys": refreshed, "unmappedKeys": unmapped}
 
 
 def sync_amp(spec: dict[str, Any], user_home: Path, _roaming: Path, _repo: Path, apply: bool, key: str) -> dict[str, Any]:
@@ -1049,6 +1135,35 @@ ADAPTERS = {
 }
 
 
+# Hosts that can only store a key value: (config path under the profile, its key entries).
+STORED_KEY_HOSTS = {
+    "zcode": (".zcode/v2/provider_config.json",
+              lambda d: zcode_key_entries(d.get("config", {}).get("providerConfigRules", {}).get("providerRules") or [])),
+    "copilot": (".copilot/providers.json", lambda d: copilot_key_entries(d.get("providers") or [])),
+    "cline": (".cline/data/settings/providers.json", lambda d: cline_key_entries(d.get("providers") or {})),
+}
+
+
+def run_key_refresh(repo_root: Path, user_home: Path, apply: bool, host_filter: set[str] | None) -> list[dict[str, Any]]:
+    """Rewrite stored keys from their variables and change nothing else (no providers or models)."""
+    own = own_endpoint(load_spec(repo_root))
+    results: list[dict[str, Any]] = []
+    for host_id, (relative, entries) in STORED_KEY_HOSTS.items():
+        if host_filter and host_id not in host_filter:
+            continue
+        path = user_home / relative
+        if not path.is_file():
+            results.append({"host": host_id, "status": "absent", "path": str(path)})
+            continue
+        data = load_json(path)
+        changed, unmapped = refresh_stored_keys(entries(data), own)
+        if changed and apply:
+            write_json(path, data)
+        status = "current" if not changed else "applied" if apply else "drift"
+        results.append({"host": host_id, "status": status, "path": str(path), "staleKeyProviders": changed, "unmappedKeys": unmapped})
+    return results
+
+
 def run_sync(
     repo_root: Path,
     user_home: Path,
@@ -1072,7 +1187,8 @@ def run_sync(
             for host_id in spec["hosts"]
             if host_id in ADAPTERS and (not host_filter or host_id in host_filter)
         ]
-    key = resolve_inference_key(user_home) if apply or user_home.resolve() == Path.home().resolve() else ""
+    own_profile = user_home.resolve() == Path.home().resolve()
+    key = read_key(spec["provider"]["credentialEnv"]) if apply or own_profile else ""
     results: list[dict[str, Any]] = []
 
     tmp_backup_root = None
@@ -1120,6 +1236,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--audit-env", action="store_true", help="Report redacted env-scope inventory and funding policy")
     parser.add_argument("--host", action="append", default=[])
+    parser.add_argument("--keys-only", action="store_true", help="Only rewrite stored keys (ZCode, Copilot, Cline) from their variables")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
@@ -1147,7 +1264,10 @@ def main(argv: list[str] | None = None) -> int:
         Path(os.environ["APPDATA"]) if (args.user_profile == str(Path.home()) and "APPDATA" in os.environ) else user_home / "AppData" / "Roaming"
     )
     host_filter = {h.strip() for h in args.host if h.strip()} or None
-    results = run_sync(Path(args.repo_root), user_home, roaming, args.apply, host_filter)
+    if args.keys_only:
+        results = run_key_refresh(Path(args.repo_root), user_home, args.apply, host_filter)
+    else:
+        results = run_sync(Path(args.repo_root), user_home, roaming, args.apply, host_filter)
 
     if args.json:
         print(json.dumps(results, indent=2))

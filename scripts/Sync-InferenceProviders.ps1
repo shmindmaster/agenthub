@@ -8,6 +8,7 @@ param(
     [switch]$Audit,
     [switch]$Apply,
     [switch]$AuditEnv,
+    [switch]$KeysOnly,
     [string[]]$HostId,
     [string]$UserProfile,
     [string]$RoamingConfig,
@@ -28,6 +29,7 @@ if ($UserProfile) { $pyArgs += @('--user-profile', $UserProfile) }
 if ($RoamingConfig) { $pyArgs += @('--roaming-config', $RoamingConfig) }
 if ($Apply) { $pyArgs += '--apply' }
 if ($AuditEnv) { $pyArgs += '--audit-env' }
+if ($KeysOnly) { $pyArgs += '--keys-only' }
 foreach ($h in @($HostId)) {
     if (-not [string]::IsNullOrWhiteSpace($h)) { $pyArgs += @('--host', $h) }
 }
