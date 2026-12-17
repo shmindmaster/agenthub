@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, readFileSync, existsSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import {
   CuaGuard, classifyTool, normalizeTool, normalizeAllowlist, loadAllowlist, writeAllowed, buildActionArgv, boundTree,
   overlayViolations, diffTelemetry, handleRpc, serveStdio, READ_TOOLS, WRITE_TOOLS, PINNED_BACKEND,
+  OpenComputerUseBackend, PINNED_OCU_BACKEND, OCU_FORCED_ENV, OCU_ALLOWED_TOOLS, checkOcuCall, parseOcuTree, createFromEnv,
 } from './cua-guard.mjs';
 
 // ---- fakes ------------------------------------------------------------------------------------
@@ -397,4 +399,157 @@ test('MCP stdio server answers requests and refuses foreground tools end to end'
   assert.equal(byId[1].result.serverInfo.name, 'cua-guard');
   assert.equal(JSON.parse(byId[2].result.content[0].text).code, 'FOREGROUND_REQUIRED');
   assert.equal(JSON.parse(byId[3].result.content[0].text).status, 'OK');
+});
+
+// ---- Open Computer Use backend ----------------------------------------------------------------------------------------
+const OCU_TREE = [
+  'App=fixture (pid 4242)',
+  'Window: "Fixture", App: fixture.',
+  '\t0 window Fixture Frame: {x: 0, y: 0, width: 800, height: 600}',
+  '\t\t1 edit Name ID: nameBox Frame: {x: 10, y: 10, width: 200, height: 20}',
+  '\t\t2 button Save Secondary Actions: Invoke, ScrollIntoView Frame: {x: 10, y: 40, width: 80, height: 24}',
+  '\t\t3 checkbox Remember Secondary Actions: Toggle Frame: {x: 10, y: 70, width: 80, height: 24}',
+  '\t\t4 list Choices Secondary Actions: ScrollIntoView Frame: {x: 10, y: 100, width: 200, height: 80}',
+  '\t\t\t5 listitem Blue Secondary Actions: Select Frame: {x: 10, y: 100, width: 200, height: 20}',
+  '\t\t6 button Usage 4957K / 90%',
+  ' Secondary Actions: Invoke Frame: {x: 300, y: 10, width: 32, height: 32}',
+].join('\n');
+const ocuOk = (text) => ({ content: [{ type: 'text', text }], isError: false });
+function makeOcuClient(over = {}) {
+  const c = {
+    pid: 888, version: '1.1.7', calls: [], kills: 0, hang: false,
+    async start() {}, async kill() { c.kills++; },
+    async call(name, args) {
+      c.calls.push({ name, args });
+      if (c.hang) return new Promise(() => {});
+      if (name === 'list_apps') return ocuOk('fixture -- fixture.exe [running, pid=4242, window=Fixture]\nTaskbar -- explorer [running, pid=4420, window=Taskbar at 0,1392 5120x48]');
+      if (name === 'list_windows') return ocuOk(JSON.stringify({ windows: [{ window_id: HWND, title: 'Fixture', pid: PID, kind: 'window', class: 'FixtureWnd' }] }));
+      if (name === 'get_app_state') return args.include_ax === false
+        ? { content: [{ type: 'text', text: 'App=fixture' }, { type: 'image', mimeType: 'image/png', data: Buffer.from('PNG').toString('base64') }] }
+        : ocuOk(OCU_TREE);
+      return ocuOk('ok');
+    },
+    ...over,
+  };
+  return c;
+}
+function ocuBackend(over = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'cua-ocu-')); const exe = join(dir, 'open-computer-use.exe');
+  writeFileSync(exe, 'fake ocu'); const sha = createHash('sha256').update('fake ocu').digest('hex');
+  const client = makeOcuClient(); let n = 0;
+  const backend = new OpenComputerUseBackend({ exe, expectedSha256: sha, clientFactory: () => client, idFactory: () => `o${++n}`, ...over });
+  return { backend, client, dir };
+}
+const envOf = (r) => JSON.parse(r.stdout.trim());
+
+test('ocu: pin metadata and env force background-only input', () => {
+  assert.equal(PINNED_OCU_BACKEND.version, '1.1.7'); assert.match(PINNED_OCU_BACKEND.exeSha256, /^[0-9a-f]{64}$/);
+  for (const k of ['OPEN_COMPUTER_USE_ALLOW_GLOBAL_POINTER_FALLBACKS', 'OPEN_COMPUTER_USE_WINDOWS_ALLOW_FOCUS_ACTIONS', 'OPEN_COMPUTER_USE_WINDOWS_ALLOW_APP_LAUNCH']) assert.equal(OCU_FORCED_ENV[k], '0');
+});
+
+test('ocu: hash mismatch and missing exe fail before any call', async () => {
+  const { backend, client } = ocuBackend({ expectedSha256: '0'.repeat(64) });
+  const r = await backend.run(['list-apps']);
+  assert.equal(r.backendError, 'BACKEND_HASH_MISMATCH'); assert.equal(client.calls.length, 0);
+  const none = new OpenComputerUseBackend({ exe: join(tmpdir(), 'no-such-ocu.exe') });
+  assert.equal((await none.verify()).code, 'BACKEND_NOT_CONFIGURED');
+});
+
+test('ocu: type_text, press_key, drag, coordinates and non-accessibility clicks are refused', () => {
+  for (const n of ['type_text', 'press_key', 'drag', 'open_app']) assert.match(checkOcuCall(n, { app: 'a' }), /not_allowed/);
+  assert.match(checkOcuCall('click', { app: 'a', x: 1, y: 2 }), /argument_not_allowed/);
+  for (const m of ['auto', 'app_post', 'global', 'sky_click', undefined]) assert.ok(checkOcuCall('click', { app: 'a', element_index: '2', click_method: m }), String(m));
+  assert.equal(checkOcuCall('click', { app: 'a', element_index: '2', click_method: 'accessibility' }), null);
+  assert.ok(!OCU_ALLOWED_TOOLS.some((t) => ['type_text', 'press_key', 'drag'].includes(t)));
+});
+
+test('ocu: list-apps and list-windows map to agent-desktop envelopes; windows need an app', async () => {
+  const { backend } = ocuBackend();
+  assert.equal(envOf(await backend.run(['status'])).data.backend, 'open-computer-use');
+  const apps = envOf(await backend.run(['list-apps', '--timeout-ms', '1000'])).data.apps;
+  assert.deepEqual(apps[1], { name: 'Taskbar', exe: 'explorer', running: true, pid: 4420, title: 'Taskbar at 0,1392 5120x48' });
+  assert.equal(envOf(await backend.run(['list-windows'])).error.code, 'APP_REQUIRED');
+  const w = envOf(await backend.run(['list-windows', '--app', 'fixture'])).data.windows[0];
+  assert.deepEqual([w.id, w.hwnd, w.pid, w.class], [String(HWND), HWND, PID, 'FixtureWnd']);
+  assert.equal(envOf(await backend.run(['list-apps', '--bogus'])).error.code, 'UNSUPPORTED');
+});
+
+test('ocu: tree parsing nests by tabs, keeps actions/frames and joins multi-line names', () => {
+  const { tree, nodes, header } = parseOcuTree(OCU_TREE, 'sX');
+  assert.deepEqual(header, { exe: 'fixture', pid: 4242, window: 'Fixture' });
+  assert.equal(tree.role, 'window'); assert.equal(tree.children.length, 5);
+  assert.deepEqual(nodes.get(2), { ref: '@sX:e2', ref_id: '@sX:e2', index: 2, frame: { x: 10, y: 40, width: 80, height: 24 }, actions: ['Invoke', 'ScrollIntoView'], role: 'button', name: 'Save' });
+  assert.equal(nodes.get(1).id, 'nameBox'); assert.deepEqual(nodes.get(1).actions, []);
+  assert.equal(nodes.get(4).children[0].name, 'Blue');
+  assert.equal(nodes.get(6).name, 'Usage 4957K / 90%'); assert.deepEqual(nodes.get(6).actions, ['Invoke']);
+});
+
+test('ocu: writes map to accessibility calls only and need the matching action', async () => {
+  const { backend, client } = ocuBackend();
+  const sid = envOf(await backend.run(['snapshot', '--window-id', String(HWND), '--max-depth', '6', '--compact', '-i', '--app', 'fixture'])).data.snapshot_id;
+  assert.deepEqual(client.calls.at(-1), { name: 'get_app_state', args: { app: 'fixture', window_id: HWND, include_screenshot: false, max_tree_depth: 6, max_tree_nodes: 1000 } });
+  const run = (argv, stdin = null) => backend.run(argv, { stdin }).then(envOf);
+  const t = ['--timeout-ms', '1000'];
+  assert.equal((await run(['click', ...t, '--', `@${sid}:e2`])).ok, true);
+  assert.deepEqual(client.calls.at(-1), { name: 'click', args: { app: 'fixture', element_index: '2', click_method: 'accessibility' } });
+  assert.equal((await run(['set-value', ...t, '--stdin', '--', `@${sid}:e1`], 'hello')).ok, true);
+  assert.deepEqual(client.calls.at(-1).args, { app: 'fixture', element_index: '1', value: 'hello' });
+  assert.equal((await run(['toggle', ...t, '--', `@${sid}:e3`])).ok, true);
+  assert.deepEqual(client.calls.at(-1), { name: 'perform_secondary_action', args: { app: 'fixture', element_index: '3', action: 'Toggle' } });
+  assert.equal((await run(['scroll', ...t, '--direction', 'up', '--amount', '20', '--', `@${sid}:e4`])).ok, true);
+  assert.deepEqual(client.calls.at(-1).args, { app: 'fixture', element_index: '4', direction: 'up', pages: 3 });
+  const n = client.calls.length;
+  assert.equal((await run(['click', ...t, '--', `@${sid}:e1`])).error.code, 'UNSUPPORTED'); // no Invoke
+  assert.equal((await run(['expand', ...t, '--', `@${sid}:e2`])).error.code, 'UNSUPPORTED');
+  assert.equal((await run(['select', ...t, '--', `@${sid}:e5`, 'Red'])).error.code, 'SELECT_VALUE_MISMATCH');
+  assert.equal((await run(['click', ...t, '--', `@${sid}:e99`])).error.code, 'REF_UNKNOWN');
+  assert.equal(client.calls.length, n);
+  assert.equal((await run(['select', ...t, '--', `@${sid}:e5`, 'Blue'])).ok, true);
+});
+
+test('ocu: an older snapshot or a screenshot makes element refs stale', async () => {
+  const { backend, client, dir } = ocuBackend();
+  const snap = () => backend.run(['snapshot', '--window-id', String(HWND), '--app', 'fixture']).then((r) => envOf(r).data.snapshot_id);
+  const first = await snap(); const second = await snap();
+  const n = client.calls.length;
+  assert.equal(envOf(await backend.run(['click', '--', `@${first}:e2`])).error.code, 'SNAPSHOT_STALE');
+  assert.equal(client.calls.length, n);
+  const out = join(dir, 'shot.png');
+  assert.equal(envOf(await backend.run(['screenshot', '--window-id', String(HWND), '--app', 'fixture', out])).ok, true);
+  assert.equal(readFileSync(out, 'utf8'), 'PNG');
+  assert.equal(envOf(await backend.run(['click', '--', `@${second}:e2`])).error.code, 'SNAPSHOT_STALE');
+});
+
+test('ocu: a timed-out call kills the child and invalidates its snapshots', async () => {
+  const { backend, client } = ocuBackend();
+  const sid = envOf(await backend.run(['snapshot', '--window-id', String(HWND), '--app', 'fixture'])).data.snapshot_id;
+  client.hang = true;
+  const r = await backend.run(['click', '--', `@${sid}:e2`], { timeoutMs: 30 });
+  assert.equal(r.timedOut, true); assert.equal(client.kills, 1); assert.equal(backend.snapshots.size, 0);
+  client.hang = false;
+  assert.equal(envOf(await backend.run(['click', '--', `@${sid}:e2`])).error.code, 'SNAPSHOT_STALE');
+});
+
+test('ocu: guard end to end with the OCU backend snapshots via app and invokes an allowlisted ref', async () => {
+  const { backend, client } = ocuBackend();
+  const { g } = guardWith({ backend });
+  const s = await g.handle('snapshot', { ...snapArgs, window_id: String(HWND), app: 'fixture' });
+  assert.equal(s.status, 'OK', JSON.stringify(s));
+  assert.ok(client.calls.some((c) => c.name === 'list_windows' && c.args.app === 'fixture'));
+  const r = await g.handle('invoke', act({ snapshot_id: s.snapshot_id, ref: `@${s.snapshot_id}:e2` }));
+  assert.equal(r.status, 'OK', JSON.stringify(r));
+  assert.deepEqual(client.calls.at(-1).args, { app: 'fixture', element_index: '2', click_method: 'accessibility' });
+  assert.equal((await g.handle('status', {})).backend_pin.name, 'open-computer-use');
+  const noApp = await g.handle('snapshot', { ...snapArgs, window_id: String(HWND), agent_id: 'a1' });
+  assert.equal(noApp.code, 'WINDOW_ID_UNKNOWN');
+});
+
+test('createFromEnv selects the backend kind and rejects unknown kinds', () => {
+  assert.ok(createFromEnv({ AGENTHUB_CUA_BACKEND_KIND: 'open-computer-use', AGENTHUB_CUA_OCU_EXE: 'x.exe' }).backend instanceof OpenComputerUseBackend);
+  assert.equal(createFromEnv({}).backend.pin.name, 'agent-desktop');
+  // registry env passthrough can deliver empty strings: they must fall back to the defaults, never skip the hash pin
+  const empty = createFromEnv({ AGENTHUB_CUA_BACKEND_KIND: 'open-computer-use', AGENTHUB_CUA_OCU_SHA256: '' }).backend;
+  assert.equal(empty.expectedSha256, PINNED_OCU_BACKEND.exeSha256);
+  assert.equal(createFromEnv({ AGENTHUB_CUA_BACKEND_KIND: '' }).backend.pin.name, 'agent-desktop');
+  assert.throws(() => createFromEnv({ AGENTHUB_CUA_BACKEND_KIND: 'windows-mcp' }), /unknown AGENTHUB_CUA_BACKEND_KIND/);
 });

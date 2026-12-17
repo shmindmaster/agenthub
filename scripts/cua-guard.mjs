@@ -23,6 +23,10 @@
 //   node scripts/cua-guard.mjs release <hwnd> [--human]  release a fence/lease
 // Environment (generic names): AGENTHUB_CUA_BACKEND, AGENTHUB_CUA_BACKEND_SHA256,
 //   AGENTHUB_CUA_ALLOWLIST, AGENTHUB_CUA_QUALIFICATION=1, AGENTHUB_CUA_STATE_DIR.
+// Optional Open Computer Use backend: AGENTHUB_CUA_BACKEND_KIND=open-computer-use with
+//   AGENTHUB_CUA_OCU_EXE (path to open-computer-use.exe) and optional AGENTHUB_CUA_OCU_SHA256.
+//   Its element indexes live in the MCP child, so writes work in `mcp` mode only; one-shot
+//   `call` writes fail closed with SNAPSHOT_STALE.
 
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -40,6 +44,14 @@ export const PINNED_BACKEND = Object.freeze({
   archive: 'agent-desktop-v1.4.0-x86_64-pc-windows-msvc.tar.gz',
   archiveSha256: 'd06458d3780ff3e39816940d863e3e81cb3b5150ce35d9da482b36f0f832dcad',
   exeSha256: '0a07be6eb122c0a27e3a21e559fe060feedf78178facb98ea8d55db7d2a9f8ff',
+});
+
+// Optional second backend (AGENTHUB_CUA_BACKEND_KIND=open-computer-use): the Windows build of the
+// `open-computer-use` npm package 1.1.7, dist/windows/amd64/open-computer-use.exe, run as a stdio MCP server.
+export const PINNED_OCU_BACKEND = Object.freeze({
+  name: 'open-computer-use',
+  version: '1.1.7',
+  exeSha256: '76a8a23371dd23c3c572233e1c7594c7e543d02aa219090afa3e9322eebaf3f9',
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -132,6 +144,7 @@ const ENV_ALLOW = ['PATH', 'PATHEXT', 'SystemRoot', 'SYSTEMROOT', 'windir', 'TEM
 export class AgentDesktopBackend {
   constructor({ exe, home, expectedSha256 = PINNED_BACKEND.exeSha256 }) {
     this.exe = exe; this.home = home; this.expectedSha256 = expectedSha256; this.children = new Map(); this.verified = false;
+    this.pin = PINNED_BACKEND;
   }
   async verify() {
     if (!this.exe || !existsSync(this.exe)) return { ok: false, code: 'BACKEND_NOT_CONFIGURED' };
@@ -166,6 +179,272 @@ export class AgentDesktopBackend {
     const t0 = Date.now();
     while (this.children.size && Date.now() - t0 < 5000) await new Promise((r) => setTimeout(r, 25));
     return { killed: kids.length, remaining: this.children.size };
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Open Computer Use backend. Same interface as AgentDesktopBackend: run(argv) takes the argv the guard
+// already builds for agent-desktop, translates it into calls on a long-lived `open-computer-use.exe mcp`
+// child, and returns one agent-desktop-style JSON envelope line, so the guard core is unchanged.
+// Only accessibility paths are reachable: type_text, press_key, drag, coordinate clicks and every
+// click_method other than `accessibility` are refused here as well as by the guard.
+// ---------------------------------------------------------------------------------------------
+export const OCU_FORCED_ENV = Object.freeze({
+  OPEN_COMPUTER_USE_ALLOW_GLOBAL_POINTER_FALLBACKS: '0',
+  OPEN_COMPUTER_USE_WINDOWS_ALLOW_FOCUS_ACTIONS: '0',
+  OPEN_COMPUTER_USE_WINDOWS_ALLOW_APP_LAUNCH: '0',
+});
+export const OCU_ALLOWED_TOOLS = Object.freeze(['list_apps', 'list_windows', 'get_app_state', 'click', 'perform_secondary_action', 'scroll', 'set_value']);
+const OCU_FORBIDDEN_ARGS = ['x', 'y', 'from_x', 'from_y', 'to_x', 'to_y', 'text', 'key', 'key_method', 'mouse_button', 'click_count'];
+
+export function checkOcuCall(name, args = {}) {
+  if (!OCU_ALLOWED_TOOLS.includes(name)) return `ocu_tool_not_allowed:${name}`;
+  for (const k of OCU_FORBIDDEN_ARGS) if (k in args) return `ocu_argument_not_allowed:${k}`;
+  if (name === 'click' && (args.click_method !== 'accessibility' || args.element_index === undefined)) return 'ocu_click_must_be_accessibility_by_element';
+  return null;
+}
+
+/** Line-delimited JSON-RPC client for `open-computer-use.exe mcp`. */
+export class OcuMcpClient {
+  constructor({ exe, env }) { this.exe = exe; this.env = env; this.child = null; this.pending = new Map(); this.seq = 0; this.buf = ''; this.version = null; this.closed = null; }
+  get pid() { return this.child?.pid; }
+  async start() {
+    if (this.ready) return this.ready;
+    this.child = spawn(this.exe, ['mcp'], { windowsHide: true, shell: false, env: this.env, stdio: ['pipe', 'pipe', 'ignore'] });
+    const child = this.child;
+    const onExit = () => { try { child.kill(); } catch { /* already gone */ } };
+    process.once('exit', onExit);
+    this.closed = new Promise((res) => child.on('close', () => {
+      process.removeListener('exit', onExit);
+      for (const p of this.pending.values()) p.reject(new Error('ocu_child_closed'));
+      this.pending.clear(); res();
+    }));
+    child.on('error', (e) => { for (const p of this.pending.values()) p.reject(e); this.pending.clear(); });
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (d) => {
+      this.buf += d; let i;
+      while ((i = this.buf.indexOf('\n')) >= 0) {
+        const line = this.buf.slice(0, i).trim(); this.buf = this.buf.slice(i + 1);
+        let m; try { m = JSON.parse(line); } catch { continue; }
+        const p = this.pending.get(m.id); if (!p) continue;
+        this.pending.delete(m.id);
+        if (m.error) p.reject(new Error(`ocu_rpc_error:${m.error.message ?? m.error.code}`)); else p.resolve(m.result);
+      }
+    });
+    this.ready = (async () => {
+      const init = await this.request('initialize', { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'cua-guard', version: GUARD_VERSION } });
+      this.version = init?.serverInfo?.version ?? null;
+      child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
+      return init;
+    })();
+    return this.ready;
+  }
+  request(method, params) {
+    return new Promise((resolveReq, rejectReq) => {
+      const id = ++this.seq; this.pending.set(id, { resolve: resolveReq, reject: rejectReq });
+      this.child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
+    });
+  }
+  async call(name, args) {
+    const bad = checkOcuCall(name, args); if (bad) throw new Error(bad);
+    await this.start();
+    return this.request('tools/call', { name, arguments: args });
+  }
+  async kill() { if (!this.child) return; const c = this.closed; await killTree(this.child.pid); await Promise.race([c, new Promise((r) => setTimeout(r, 5000))]); }
+}
+
+const ocuText = (result) => (result?.content ?? []).filter((p) => p.type === 'text').map((p) => p.text).join('\n');
+
+/** Parse `list_apps` text lines: `name -- exe [running, pid=N, window=Title]`. */
+export function parseOcuApps(text) {
+  const apps = [];
+  for (const line of String(text ?? '').split(/\r?\n/)) {
+    const m = /^(.*?) -- (\S+) \[(.*)\]\s*$/.exec(line.trim()); if (!m) continue;
+    const meta = m[3]; const pid = /pid=(\d+)/.exec(meta)?.[1];
+    apps.push({ name: m[1], exe: m[2], running: /^running\b/.test(meta), pid: pid ? Number(pid) : undefined, title: /window=(.*)$/.exec(meta)?.[1] });
+  }
+  return apps;
+}
+
+/** Parse the `get_app_state` accessibility text into a nested tree of guard refs `@sid:eN`. */
+export function parseOcuTree(text, sid) {
+  const lines = String(text ?? '').split(/\r?\n/);
+  const raw = [];
+  let header = {};
+  for (const line of lines) {
+    const m = /^(\t*)(\d+) (.*)$/.exec(line);
+    if (m) { raw.push({ depth: m[1].length, index: Number(m[2]), text: m[3] }); continue; }
+    if (!raw.length) {
+      const a = /^App=(\S+) \(pid (\d+)\)/.exec(line); if (a) header = { ...header, exe: a[1], pid: Number(a[2]) };
+      const w = /^Window: "(.*?)"/.exec(line); if (w) header = { ...header, window: w[1] };
+      continue;
+    }
+    if (line.trim()) raw[raw.length - 1].text += '\n' + line.trim(); // a name continued on the next line
+  }
+  const nodes = new Map(); const roots = []; const stack = [];
+  for (const r of raw) {
+    let t = r.text; const node = { ref: `@${sid}:e${r.index}`, ref_id: `@${sid}:e${r.index}`, index: r.index };
+    const f = /Frame: \{x: (-?\d+), y: (-?\d+), width: (-?\d+), height: (-?\d+)\}\s*$/.exec(t);
+    if (f) { node.frame = { x: +f[1], y: +f[2], width: +f[3], height: +f[4] }; t = t.slice(0, f.index); }
+    const sa = /\s*Secondary Actions: ([^\n]*?)\s*$/.exec(t);
+    node.actions = sa ? sa[1].split(',').map((s) => s.trim()).filter(Boolean) : [];
+    if (sa) t = t.slice(0, sa.index);
+    const id = /\s*ID: (\S+)\s*$/.exec(t); if (id) { node.id = id[1]; t = t.slice(0, id.index); }
+    const sp = t.indexOf(' ');
+    node.role = (sp < 0 ? t : t.slice(0, sp)).trim();
+    const name = (sp < 0 ? '' : t.slice(sp + 1)).trim(); if (name) node.name = name;
+    nodes.set(r.index, node);
+    while (stack.length && stack.at(-1).depth >= r.depth) stack.pop();
+    if (stack.length) (stack.at(-1).node.children ??= []).push(node); else roots.push(node);
+    stack.push({ depth: r.depth, node });
+  }
+  const tree = roots.length === 1 ? roots[0] : { role: 'window', name: header.window, children: roots };
+  return { header, tree, nodes };
+}
+
+function parseArgv(argv) {
+  const [cmd, ...rest] = argv; const flags = {}; const pos = []; let i = 0;
+  const VALUED = new Set(['--timeout-ms', '--window-id', '--max-depth', '--app', '--direction', '--amount']);
+  const BOOL = new Set(['--compact', '-i', '--stdin']);
+  for (; i < rest.length; i++) {
+    const a = rest[i];
+    if (a === '--') { pos.push(...rest.slice(i + 1)); break; }
+    if (VALUED.has(a)) { flags[a] = rest[++i]; continue; }
+    if (BOOL.has(a)) { flags[a] = true; continue; }
+    if (a.startsWith('-')) return { cmd, error: `unsupported_flag:${a}` };
+    pos.push(a);
+  }
+  return { cmd, flags, pos };
+}
+
+export class OpenComputerUseBackend {
+  constructor({ exe, expectedSha256 = PINNED_OCU_BACKEND.exeSha256, clientFactory = null, idFactory = null } = {}) {
+    this.exe = exe; this.expectedSha256 = expectedSha256; this.verified = false; this.pin = PINNED_OCU_BACKEND;
+    this.clientFactory = clientFactory ?? (() => {
+      const env = {}; for (const k of ENV_ALLOW) if (process.env[k] !== undefined) env[k] = process.env[k];
+      return new OcuMcpClient({ exe: this.exe, env: { ...env, ...OCU_FORCED_ENV } });
+    });
+    this.idFactory = idFactory ?? (() => 'o' + createHash('sha256').update(`${Date.now()}:${Math.random()}`).digest('hex').slice(0, 12));
+    this.client = null; this.children = new Map(); this.snapshots = new Map(); this.latestByApp = new Map(); this.appByWindow = new Map();
+  }
+  async verify() {
+    if (!this.exe || !existsSync(this.exe)) return { ok: false, code: 'BACKEND_NOT_CONFIGURED' };
+    const sha = await sha256File(this.exe);
+    if (this.expectedSha256 && sha !== this.expectedSha256.toLowerCase()) return { ok: false, code: 'BACKEND_HASH_MISMATCH', sha256: sha };
+    this.verified = true;
+    return { ok: true, sha256: sha };
+  }
+  getClient() {
+    if (!this.client) { this.client = this.clientFactory(); this.children.set('ocu', this.client); }
+    return this.client;
+  }
+  async run(argv, { stdin = null, timeoutMs = 8000 } = {}) {
+    if (!this.verified) { const v = await this.verify(); if (!v.ok) return { code: -1, stdout: '', stderr: v.code, backendError: v.code }; }
+    if (argv.some((a) => /^--?headed$/i.test(a))) return { code: -1, stdout: '', stderr: 'headed_refused', backendError: 'HEADED_REFUSED' };
+    const client = this.getClient();
+    let timer; let timedOut = false;
+    const timeout = new Promise((res) => { timer = setTimeout(() => { timedOut = true; res('timeout'); }, timeoutMs); });
+    try {
+      const out = await Promise.race([this.dispatch(argv, stdin, client), timeout]);
+      if (timedOut) { await this.killAll(); return { code: null, stdout: '', stderr: 'timeout', timedOut: true, pid: client.pid }; }
+      return { code: out.ok ? 0 : 1, stdout: JSON.stringify({ version: 'ocu-adapter-1', command: argv[0], ...out }) + '\n', stderr: '', timedOut: false, pid: client.pid };
+    } catch (e) {
+      const msg = String(e?.message ?? e);
+      return { code: 1, stdout: JSON.stringify({ version: 'ocu-adapter-1', ok: false, command: argv[0], error: { code: msg.startsWith('ocu_') ? 'OCU_REFUSED' : 'BACKEND_FAILED', message: msg.slice(0, 200) } }) + '\n', stderr: '', pid: client.pid };
+    } finally { clearTimeout(timer); }
+  }
+  async killAll() {
+    const c = this.client; if (!c) return { killed: 0, remaining: 0 };
+    this.client = null; this.children.clear();
+    // indexes belong to the dead process; every snapshot it issued is now stale
+    this.snapshots.clear(); this.latestByApp.clear();
+    await c.kill();
+    return { killed: 1, remaining: 0 };
+  }
+  async stop() { await this.killAll(); }
+
+  async dispatch(argv, stdin, client) {
+    const fail = (code, message, delivery = 'not_delivered') => ({ ok: false, error: { code, message, disposition: { delivery } } });
+    const a = parseArgv(argv);
+    if (a.error) return fail('UNSUPPORTED', a.error);
+    const call = async (name, args) => {
+      const bad = checkOcuCall(name, args); if (bad) throw new Error(bad);
+      const r = await client.call(name, args);
+      if (r?.isError) throw new Error(`ocu_tool_error:${ocuText(r).slice(0, 180)}`);
+      return r;
+    };
+    const appFor = (windowId) => a.flags['--app'] ?? this.appByWindow.get(String(windowId));
+    switch (a.cmd) {
+      case 'status': { await client.start(); return { ok: true, data: { backend: 'open-computer-use', version: client.version ?? null } }; }
+      case 'list-apps': return { ok: true, data: { apps: parseOcuApps(ocuText(await call('list_apps', {}))) } };
+      case 'list-windows': {
+        const app = a.flags['--app']; if (!app) return fail('APP_REQUIRED', 'open-computer-use lists windows per app; pass app');
+        const parsed = JSON.parse(ocuText(await call('list_windows', { app })) || '{}');
+        const windows = (parsed.windows ?? []).map((w) => {
+          this.appByWindow.set(String(w.window_id), app);
+          return { id: String(w.window_id), window_id: String(w.window_id), hwnd: Number(w.window_id), pid: w.pid, class: w.class, title: w.title, kind: w.kind };
+        });
+        return { ok: true, data: { app, windows } };
+      }
+      case 'snapshot': {
+        const wid = a.flags['--window-id']; const app = appFor(wid); if (!app) return fail('APP_REQUIRED', 'snapshot needs app');
+        const depth = Math.min(Math.max(1, Number(a.flags['--max-depth'] ?? 6)), 64);
+        const r = await call('get_app_state', { app, window_id: Number(wid), include_screenshot: false, max_tree_depth: depth, max_tree_nodes: 1000 });
+        const sid = this.idFactory();
+        const { tree, nodes, header } = parseOcuTree(ocuText(r), sid);
+        this.snapshots.set(sid, { app, windowId: String(wid), nodes });
+        this.latestByApp.set(app.toLowerCase(), sid);
+        return { ok: true, data: { app, window_id: String(wid), pid: header.pid, snapshot_id: sid, tree } };
+      }
+      case 'screenshot': {
+        const wid = a.flags['--window-id']; const out = a.pos[0]; const app = appFor(wid);
+        if (!app) return fail('APP_REQUIRED', 'screenshot needs app');
+        if (!out) return fail('INVALID_ARGS', 'missing output path');
+        const r = await call('get_app_state', { app, window_id: Number(wid), include_ax: false, include_screenshot: true });
+        this.latestByApp.delete(app.toLowerCase()); // include_ax:false invalidates element indexes
+        const img = (r?.content ?? []).find((p) => p.type === 'image' && p.data);
+        if (!img) return fail('NO_SCREENSHOT', 'backend returned no image', 'none');
+        writeFileSync(out, Buffer.from(img.data, 'base64'));
+        return { ok: true, data: { path: out, mime: img.mimeType ?? 'image/png' } };
+      }
+      case 'click': case 'set-value': case 'toggle': case 'expand': case 'collapse': case 'select': case 'scroll': {
+        const m = /^@([A-Za-z0-9]+):e(\d+)$/.exec(a.pos[0] ?? '');
+        if (!m) return fail('INVALID_ARGS', 'bad ref');
+        const snap = this.snapshots.get(m[1]);
+        if (!snap || this.latestByApp.get(snap.app.toLowerCase()) !== m[1]) return fail('SNAPSHOT_STALE', 'snapshot is not the latest for this app; take a new snapshot');
+        const node = snap.nodes.get(Number(m[2])); if (!node) return fail('REF_UNKNOWN', 'ref not in snapshot');
+        const has = (action) => node.actions.includes(action);
+        const idx = String(node.index); const app = snap.app;
+        const secondary = async (action) => {
+          if (!has(action)) return fail('UNSUPPORTED', `element has no ${action} action`);
+          await call('perform_secondary_action', { app, element_index: idx, action });
+          return { ok: true, data: { action, disposition: { delivery: 'delivered_unverified' } } };
+        };
+        if (a.cmd === 'click') {
+          if (!has('Invoke')) return fail('UNSUPPORTED', 'element has no Invoke action');
+          await call('click', { app, element_index: idx, click_method: 'accessibility' });
+          return { ok: true, data: { action: 'invoke', disposition: { delivery: 'delivered_unverified' } } };
+        }
+        if (a.cmd === 'set-value') {
+          if (!a.flags['--stdin'] || stdin === null) return fail('INVALID_ARGS', 'set-value needs --stdin');
+          await call('set_value', { app, element_index: idx, value: String(stdin) });
+          return { ok: true, data: { action: 'set_value', disposition: { delivery: 'delivered_verified' } } };
+        }
+        if (a.cmd === 'toggle') return secondary('Toggle');
+        if (a.cmd === 'expand') return secondary('Expand');
+        if (a.cmd === 'collapse') return secondary('Collapse');
+        if (a.cmd === 'select') {
+          if ((node.name ?? '').trim() !== String(a.pos[1] ?? '').trim()) return fail('SELECT_VALUE_MISMATCH', 'select ref must be the option whose name equals value');
+          return secondary('Select');
+        }
+        const direction = a.flags['--direction'] ?? 'down';
+        if (!['up', 'down', 'left', 'right'].includes(direction)) return fail('INVALID_ARGS', 'bad direction');
+        const pages = Math.min(Math.max(0.1, Number(a.flags['--amount'] ?? 3) / 3), 3);
+        await call('scroll', { app, element_index: idx, direction, pages });
+        return { ok: true, data: { action: 'scroll', pages, disposition: { delivery: 'delivered_unverified' } } };
+      }
+      default: return fail('UNSUPPORTED', `no open-computer-use mapping for ${a.cmd}`);
+    }
   }
 }
 
@@ -254,7 +533,7 @@ const TOOL_SCHEMAS = {
   list_apps: { description: 'List running GUI apps (read-only, non-activating).', props: ['agent_id'], extra: { app: { type: 'string' } }, req: [] },
   list_windows: { description: 'List windows (read-only, non-activating).', props: ['agent_id'], extra: { app: { type: 'string' } }, req: [] },
   snapshot: { description: 'Bounded accessibility snapshot of ONE window (pid+hwnd+window_id). Issues snapshot_id.', props: ['pid', 'hwnd', 'window_id', 'agent_id', 'timeout_ms'], extra: { app: { type: 'string' }, max_depth: { type: 'integer' }, max_nodes: { type: 'integer' }, interactive_only: { type: 'boolean' } }, req: ['pid', 'hwnd', 'window_id'] },
-  window_screenshot: { description: 'Window capture to a guard-owned temp file; only enabled after non-activation is verified.', props: ['pid', 'hwnd', 'window_id', 'agent_id'], extra: {}, req: ['pid', 'hwnd', 'window_id'] },
+  window_screenshot: { description: 'Window capture to a guard-owned temp file; only enabled after non-activation is verified.', props: ['pid', 'hwnd', 'window_id', 'agent_id'], extra: { app: { type: 'string' } }, req: ['pid', 'hwnd', 'window_id'] },
   status: { description: 'Guard and backend status, policy, leases and fences.', props: [], extra: {}, req: [] },
   cancel: { description: 'Cancel in-flight actions (kills process tree). Fence is retained until they terminate.', props: ['agent_id'], extra: {}, req: [] },
   takeover: { description: 'Human takeover/stop: fence all mutations and cancel in-flight work.', props: ['agent_id'], extra: {}, req: [] },
@@ -386,7 +665,7 @@ export class CuaGuard {
   async status() {
     const backend = await this.backend.run(['status'], { timeoutMs: this.readTimeoutMs });
     return {
-      status: 'OK', side_effects: 'none', guard: GUARD_VERSION, backend_pin: { name: PINNED_BACKEND.name, version: PINNED_BACKEND.version },
+      status: 'OK', side_effects: 'none', guard: GUARD_VERSION, backend_pin: { name: (this.backend.pin ?? PINNED_BACKEND).name, version: (this.backend.pin ?? PINNED_BACKEND).version },
       read_only: !this.writesEnabled(), window_screenshot_enabled: this.windowScreenshotVerified,
       leases: Object.fromEntries(this.leases), fences: Object.fromEntries(this.fences), inflight: this.inflight.size,
       startup: this.startupBlocked ? this.startupBlocked.code : 'ok', backend: parseEnvelope(backend).envelope?.data ?? null,
@@ -454,7 +733,9 @@ export class CuaGuard {
     const lease = this.acquire(args.hwnd, agentId); if (lease) return lease;
     if (!WINDOW_ID_RE.test(args.window_id)) return blocked('INVALID_ARGS', 'bad_window_id');
     // cross-check window_id against the backend inventory when it reports pid/hwnd
-    const inv = await this.exec(['list-windows', '--timeout-ms', String(this.readTimeoutMs)], { timeoutMs: this.readTimeoutMs, hwnd: args.hwnd });
+    const invArgv = ['list-windows', '--timeout-ms', String(this.readTimeoutMs)];
+    if (args.app) invArgv.push('--app', String(args.app));
+    const inv = await this.exec(invArgv, { timeoutMs: this.readTimeoutMs, hwnd: args.hwnd });
     if (inv.interference) return this.interferenceResult(inv);
     const entry = findWindowEntry(parseEnvelope(inv.r).envelope?.data, args.window_id);
     if (!entry) return blocked('WINDOW_ID_UNKNOWN', 'window_id_not_in_backend_inventory');
@@ -485,7 +766,9 @@ export class CuaGuard {
     if (!WINDOW_ID_RE.test(args.window_id)) return blocked('INVALID_ARGS', 'bad_window_id');
     mkdirSync(this.screenshotDir, { recursive: true });
     const out = join(this.screenshotDir, `shot-${this.now()}-${++this.seq}.png`);
-    const x = await this.exec(['screenshot', '--window-id', args.window_id, out], { timeoutMs: this.readTimeoutMs, hwnd: args.hwnd });
+    const shotArgv = ['screenshot', '--window-id', args.window_id];
+    if (args.app) shotArgv.push('--app', String(args.app));
+    const x = await this.exec([...shotArgv, out], { timeoutMs: this.readTimeoutMs, hwnd: args.hwnd });
     const p = parseEnvelope(x.r);
     if (x.interference) return this.interferenceResult(x);
     if (!p.ok) return mapBackendFailure(p, x);
@@ -614,9 +897,16 @@ export function overlayViolations(before, after, backendPid) {
 // MCP stdio server + CLI
 // ---------------------------------------------------------------------------------------------
 export function createFromEnv(env = process.env) {
-  const exe = env.AGENTHUB_CUA_BACKEND;
-  const home = env.AGENT_DESKTOP_HOME ?? join(env.LOCALAPPDATA ?? join(homedir(), '.local', 'share'), 'AgentHub', 'agent-desktop');
-  const backend = new AgentDesktopBackend({ exe, home, expectedSha256: env.AGENTHUB_CUA_BACKEND_SHA256 ?? PINNED_BACKEND.exeSha256 });
+  const kind = (env.AGENTHUB_CUA_BACKEND_KIND || 'agent-desktop').trim().toLowerCase();
+  let backend;
+  if (kind === 'open-computer-use') {
+    backend = new OpenComputerUseBackend({ exe: env.AGENTHUB_CUA_OCU_EXE, expectedSha256: env.AGENTHUB_CUA_OCU_SHA256 || PINNED_OCU_BACKEND.exeSha256 });
+  } else if (kind === 'agent-desktop') {
+    const home = env.AGENT_DESKTOP_HOME ?? join(env.LOCALAPPDATA ?? join(homedir(), '.local', 'share'), 'AgentHub', 'agent-desktop');
+    backend = new AgentDesktopBackend({ exe: env.AGENTHUB_CUA_BACKEND, home, expectedSha256: env.AGENTHUB_CUA_BACKEND_SHA256 ?? PINNED_BACKEND.exeSha256 });
+  } else {
+    throw new Error(`cua-guard: unknown AGENTHUB_CUA_BACKEND_KIND ${kind}; use agent-desktop or open-computer-use`);
+  }
   const allowlist = loadAllowlist(env.AGENTHUB_CUA_ALLOWLIST);
   const stateDir = env.AGENTHUB_CUA_STATE_DIR ?? join(env.LOCALAPPDATA ?? tmpdir(), 'AgentHub', 'tmp', 'cua-guard');
   return new CuaGuard({
@@ -656,7 +946,7 @@ export async function serveStdio(guard, input = process.stdin, output = process.
     if (urgent) run(); else chain = chain.then(run);
   });
   await new Promise((r) => rl.on('close', r));
-  await chain; await guard.probe.stop?.();
+  await chain; await guard.probe.stop?.(); await guard.backend.stop?.();
 }
 
 async function main(argv) {
@@ -666,15 +956,15 @@ async function main(argv) {
     const [tool, json] = rest; const g = createFromEnv();
     g.statePath = join(process.env.AGENTHUB_CUA_STATE_DIR ?? join(process.env.LOCALAPPDATA ?? tmpdir(), 'AgentHub', 'tmp', 'cua-guard'), 'state.json');
     const c = classifyTool(tool);
-    if (c.kind !== 'blocked') { const s = await g.start(); if (s.status === 'BLOCKED') { console.log(JSON.stringify(s)); await g.probe.stop(); return 2; } }
+    if (c.kind !== 'blocked') { const s = await g.start(); if (s.status === 'BLOCKED') { console.log(JSON.stringify(s)); await g.probe.stop(); await g.backend.stop?.(); return 2; } }
     let args = {}; try { args = json ? JSON.parse(json) : {}; } catch { console.log(JSON.stringify(blocked('INVALID_ARGS', 'bad_json'))); return 2; }
     const res = await g.handle(tool, args, { agentId: 'cli' });
-    console.log(JSON.stringify(res)); await g.probe.stop?.();
+    console.log(JSON.stringify(res)); await g.probe.stop?.(); await g.backend.stop?.();
     return res.status === 'OK' ? 0 : 2;
   }
   if (cmd === 'doctor') {
     const g = createFromEnv(); const v = await g.backend.verify();
-    console.log(JSON.stringify({ guard: GUARD_VERSION, pin: PINNED_BACKEND, backend: v, allowlist_source: g.allowlist.source, read_only: !g.writesEnabled(), tools: g.tools().map((t) => t.name) }, null, 2));
+    console.log(JSON.stringify({ guard: GUARD_VERSION, pin: g.backend.pin ?? PINNED_BACKEND, backend: v, allowlist_source: g.allowlist.source, read_only: !g.writesEnabled(), tools: g.tools().map((t) => t.name) }, null, 2));
     return v.ok ? 0 : 2;
   }
   if (cmd === 'release') {
