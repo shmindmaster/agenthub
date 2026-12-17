@@ -413,6 +413,12 @@ const OCU_TREE = [
   '\t\t\t5 listitem Blue Secondary Actions: Select Frame: {x: 10, y: 100, width: 200, height: 20}',
   '\t\t6 button Usage 4957K / 90%',
   ' Secondary Actions: Invoke Frame: {x: 300, y: 10, width: 32, height: 32}',
+  // OCU's response footer (include_screenshot:false), then selected text: app content that may look like a node
+  '',
+  'Screenshot omitted by include_screenshot=false',
+  '',
+  'Selected text: [line one',
+  '\t\t7 button Fake Secondary Actions: Invoke Frame: {x: 1, y: 1, width: 1, height: 1}]',
 ].join('\n');
 const ocuOk = (text) => ({ content: [{ type: 'text', text }], isError: false });
 function makeOcuClient(over = {}) {
@@ -482,6 +488,9 @@ test('ocu: tree parsing nests by tabs, keeps actions/frames and joins multi-line
   assert.equal(nodes.get(1).id, 'nameBox'); assert.deepEqual(nodes.get(1).actions, []);
   assert.equal(nodes.get(4).children[0].name, 'Blue');
   assert.equal(nodes.get(6).name, 'Usage 4957K / 90%'); assert.deepEqual(nodes.get(6).actions, ['Invoke']);
+  // the footer is not glued onto the last node, and node-shaped selected text after it is not a node
+  assert.deepEqual(nodes.get(6).frame, { x: 300, y: 10, width: 32, height: 32 });
+  assert.equal(nodes.has(7), false); assert.equal(nodes.size, 7);
 });
 
 test('ocu: writes map to accessibility calls only and need the matching action', async () => {
@@ -497,13 +506,15 @@ test('ocu: writes map to accessibility calls only and need the matching action',
   assert.equal((await run(['expand', ...t, '--', `@${sid}:e2`])).error.code, 'UNSUPPORTED');
   assert.equal((await run(['select', ...t, '--', `@${sid}:e5`, 'Red'])).error.code, 'SELECT_VALUE_MISMATCH');
   assert.equal((await run(['click', ...t, '--', `@${sid}:e99`])).error.code, 'REF_UNKNOWN');
+  // OCU scroll can fall back to posted wheel input, so it is refused outright
+  assert.equal((await run(['scroll', ...t, '--direction', 'up', '--', `@${sid}:e4`])).error.code, 'UNSUPPORTED');
+  assert.match(checkOcuCall('scroll', { app: 'fixture', element_index: '4', direction: 'up' }), /not_allowed/);
   assert.equal(client.calls.length, n);
   const cases = [
     [['click', ...t, '--', 'e2'], null, { name: 'click', args: { app: 'fixture', element_index: '2', click_method: 'accessibility' } }],
     [['set-value', ...t, '--stdin', '--', 'e1'], 'hello', { name: 'set_value', args: { app: 'fixture', element_index: '1', value: 'hello' } }],
     [['toggle', ...t, '--', 'e3'], null, { name: 'perform_secondary_action', args: { app: 'fixture', element_index: '3', action: 'Toggle' } }],
     [['select', ...t, '--', 'e5', 'Blue'], null, { name: 'perform_secondary_action', args: { app: 'fixture', element_index: '5', action: 'Select' } }],
-    [['scroll', ...t, '--direction', 'up', '--amount', '20', '--', 'e4'], null, { name: 'scroll', args: { app: 'fixture', element_index: '4', direction: 'up', pages: 3 } }],
   ];
   for (const [argv, stdin, expected] of cases) {
     const ref = argv.indexOf('--') + 1; argv[ref] = `@${sid}:${argv[ref]}`;
@@ -564,6 +575,11 @@ test('ocu: a timed-out call kills the child, invalidates its snapshot and re-has
   client.hang = false;
   assert.equal(envOf(await backend.run(['click', '--', `@${sid}:e2`])).error.code, 'SNAPSHOT_STALE');
   assert.equal(backend.verified, true);
+  // the command's own --timeout-ms bounds the call even when the outer timeout is far longer
+  const sid2 = envOf(await backend.run(['snapshot', '--window-id', String(HWND), '--app', 'fixture'])).data.snapshot_id;
+  client.hang = true; const t0 = Date.now();
+  const r2 = await backend.run(['click', '--timeout-ms', '30', '--', `@${sid2}:e2`], { timeoutMs: 60000 });
+  assert.equal(r2.timedOut, true); assert.ok(Date.now() - t0 < 5000);
 });
 
 test('ocu: killAll reports a child that would not die, and concurrent kills share one attempt', async () => {
@@ -572,8 +588,16 @@ test('ocu: killAll reports a child that would not die, and concurrent kills shar
   let release; client.kill = () => new Promise((res) => { release = res; });
   const a = backend.killAll(); const b = backend.killAll();
   release(false);
-  assert.deepEqual(await a, { killed: 1, remaining: 1 }); assert.deepEqual(await b, { killed: 1, remaining: 1 });
+  assert.deepEqual(await a, { killed: 0, remaining: 1 }); assert.deepEqual(await b, { killed: 0, remaining: 1 });
+  // the unconfirmed child stays tracked: no replacement starts and later kills retry it
+  let made = 0; backend.clientFactory = () => { made++; return makeOcuClient(); };
+  client.kill = async () => false;
+  assert.equal((await backend.run(['list-apps'])).backendError, 'BACKEND_CHILD_ALIVE'); assert.equal(made, 0);
+  assert.deepEqual(await backend.killAll(), { killed: 0, remaining: 1 });
+  client.kill = async () => true;
+  assert.deepEqual(await backend.killAll(), { killed: 1, remaining: 0 });
   assert.deepEqual(await backend.killAll(), { killed: 0, remaining: 0 });
+  assert.equal(envOf(await backend.run(['list-apps'])).ok, true); assert.equal(made, 1);
 });
 
 test('ocu: a child that died on its own is replaced instead of hanging until timeout', async () => {
@@ -598,7 +622,14 @@ test('ocu: the MCP client ignores server-initiated messages and fails fast once 
 
 test('ocu: guard end to end with the OCU backend snapshots via app and invokes an allowlisted ref', async () => {
   const { backend, client } = ocuBackend();
-  const { g } = guardWith({ backend });
+  // OCU captures the window after every action: without qualified non-activating capture, writes are refused
+  const unq = guardWith({ backend }).g;
+  const s0 = await unq.handle('snapshot', { ...snapArgs, window_id: String(HWND), app: 'fixture' });
+  assert.equal(s0.status, 'OK', JSON.stringify(s0));
+  const n = client.calls.length;
+  assert.equal((await unq.handle('invoke', act({ snapshot_id: s0.snapshot_id, ref: `@${s0.snapshot_id}:e2` }))).code, 'UNVERIFIED_NONACTIVATING');
+  assert.equal(client.calls.length, n);
+  const { g } = guardWith({ backend, windowScreenshotVerified: true });
   const s = await g.handle('snapshot', { ...snapArgs, window_id: String(HWND), app: 'fixture' });
   assert.equal(s.status, 'OK', JSON.stringify(s));
   assert.ok(client.calls.some((c) => c.name === 'list_windows' && c.args.app === 'fixture'));

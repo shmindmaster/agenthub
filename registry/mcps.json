@@ -520,12 +520,12 @@
       "protocol": {
         "revision": "2024-11-05",
         "verifiedOn": "2026-12-17",
-        "verification": "stdio initialize against scripts/cua-guard.mjs mcp verified by node --test scripts/cua-guard.test.mjs (47/47 passing): returned protocolVersion 2024-11-05, serverInfo cua-guard 1.0.0, read-only default tools/list, and pre-execution BLOCKED/FOREGROUND_REQUIRED enforcement. 2026-12-17: optional open-computer-use 1.1.7 backend (AGENTHUB_CUA_BACKEND_KIND=open-computer-use) ran list_windows and a bounded Taskbar snapshot live on Windows 11 through the guard with foreground, cursor and clipboard unchanged and no overlay windows."
+        "verification": "stdio initialize against scripts/cua-guard.mjs mcp verified by node --test scripts/cua-guard.test.mjs (47/47 passing after the Copilot review fixes): returned protocolVersion 2024-11-05, serverInfo cua-guard 1.0.0, read-only default tools/list, and pre-execution BLOCKED/FOREGROUND_REQUIRED enforcement. 2026-12-17: optional open-computer-use 1.1.7 backend (AGENTHUB_CUA_BACKEND_KIND=open-computer-use) ran list_windows and a bounded Taskbar snapshot live on Windows 11 through the guard with foreground, cursor and clipboard unchanged and no overlay windows."
       },
       "localProcessPolicy": {
         "instancing": "one-process-per-plugin-connection",
         "declaredByHostCount": 0,
-        "note": "Opt-in on-demand stdio guard wrapping pinned agent-desktop v1.4.0 by default, or the pinned open-computer-use 1.1.7 Windows binary when AGENTHUB_CUA_BACKEND_KIND=open-computer-use (AGENTHUB_CUA_OCU_EXE; SHA-256 checked; spawned with global pointer, focus and app-launch fallbacks forced off; only accessibility tools reachable). Not persisted as a session-start server. Public default is read-only; writes fail closed unless an overlay allowlist qualifies exact exe + version + window class + action tuples."
+        "note": "Opt-in on-demand stdio guard wrapping pinned agent-desktop v1.4.0 by default, or the pinned open-computer-use 1.1.7 Windows binary when AGENTHUB_CUA_BACKEND_KIND=open-computer-use (AGENTHUB_CUA_OCU_EXE; SHA-256 checked; spawned with global pointer, focus and app-launch fallbacks forced off; only accessibility tools reachable, scroll excluded because it can fall back to posted wheel input; writes also need qualified non-activating window capture because OCU captures after every action). Not persisted as a session-start server. Public default is read-only; writes fail closed unless an overlay allowlist qualifies exact exe + version + window class + action tuples."
       },
       "nonintrusive": {
         "presentation": "visible-in-place-window",

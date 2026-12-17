@@ -194,7 +194,9 @@ export const OCU_FORCED_ENV = Object.freeze({
   OPEN_COMPUTER_USE_WINDOWS_ALLOW_FOCUS_ACTIONS: '0',
   OPEN_COMPUTER_USE_WINDOWS_ALLOW_APP_LAUNCH: '0',
 });
-export const OCU_ALLOWED_TOOLS = Object.freeze(['list_apps', 'list_windows', 'get_app_state', 'click', 'perform_secondary_action', 'scroll', 'set_value']);
+// 'scroll' is excluded: OCU 1.1.7 falls back to posted wheel messages when UIA scrolling is unavailable,
+// even with global pointer fallbacks off, which breaks the guard's accessibility-only scroll contract.
+export const OCU_ALLOWED_TOOLS = Object.freeze(['list_apps', 'list_windows', 'get_app_state', 'click', 'perform_secondary_action', 'set_value']);
 const OCU_FORBIDDEN_ARGS = ['x', 'y', 'from_x', 'from_y', 'to_x', 'to_y', 'text', 'key', 'key_method', 'mouse_button', 'click_count'];
 
 export function checkOcuCall(name, args = {}) {
@@ -282,7 +284,14 @@ export function parseOcuApps(text) {
 
 /** Parse the `get_app_state` accessibility text into a nested tree of guard refs `@sid:eN`. */
 export function parseOcuTree(text, sid) {
-  const lines = String(text ?? '').split(/\r?\n/);
+  // OCU appends response metadata after the tree, separated by a blank line: the screenshot-omitted /
+  // unavailable notice, then optionally the selected text or focused-element summary. That text is not part
+  // of any node (and selected text is app content that could hold node-shaped lines), so cut it off at the
+  // first such footer. A name that forges the footer only truncates the tree, which fails closed.
+  let body = String(text ?? '');
+  const foot = /\r?\n\r?\n(?:Screenshot omitted by include_screenshot=false|Screenshot unavailable\.)/.exec(body);
+  if (foot) body = body.slice(0, foot.index);
+  const lines = body.split(/\r?\n/);
   const raw = [];
   let header = {};
   for (const line of lines) {
@@ -347,6 +356,11 @@ export class OpenComputerUseBackend {
     // notepad.exe). So exactly one snapshot is live at a time: any new snapshot, screenshot or write
     // retires it, and a ref is accepted only from that live snapshot.
     this.client = null; this.children = new Map(); this.live = null; this.killing = null;
+    // A child whose termination was not confirmed stays here until it is; no replacement starts meanwhile.
+    this.zombie = null;
+    // OCU builds a fresh observation after every action, and that observation captures the window. The guard
+    // admits writes from this backend only on hosts where non-activating window capture is qualified.
+    this.capturesOnWrite = true;
   }
   async verify() {
     if (!this.exe || !existsSync(this.exe)) return { ok: false, code: 'BACKEND_NOT_CONFIGURED' };
@@ -358,6 +372,10 @@ export class OpenComputerUseBackend {
   async run(argv, { stdin = null, timeoutMs = 8000 } = {}) {
     if (argv.some((a) => /^--?headed$/i.test(a))) return { code: -1, stdout: '', stderr: 'headed_refused', backendError: 'HEADED_REFUSED' };
     if (this.killing) await this.killing;
+    if (this.zombie) {
+      const k = await this.killAll();
+      if (k.remaining) return { code: -1, stdout: '', stderr: 'backend_child_alive', backendError: 'BACKEND_CHILD_ALIVE' };
+    }
     if (!this.client || this.client.dead) {
       // (re)spawn: the old child's indexes are gone, and the binary is hashed again before it runs
       this.client = null; this.children.clear(); this.live = null; this.verified = false;
@@ -365,8 +383,12 @@ export class OpenComputerUseBackend {
     if (!this.verified) { const v = await this.verify(); if (!v.ok) return { code: -1, stdout: '', stderr: v.code, backendError: v.code }; }
     if (!this.client) { this.client = this.clientFactory(); this.children.set('ocu', this.client); }
     const client = this.client;
+    // the command's own deadline (--timeout-ms, set by the guard from the caller's timeout_ms) bounds the
+    // call as well as the outer timeout
+    const ti = argv.indexOf('--timeout-ms'); const own = ti >= 0 ? Number(argv[ti + 1]) : NaN;
+    const deadline = Number.isFinite(own) && own > 0 ? Math.min(own, timeoutMs) : timeoutMs;
     let timer; let timedOut = false;
-    const timeout = new Promise((res) => { timer = setTimeout(() => { timedOut = true; res('timeout'); }, timeoutMs); });
+    const timeout = new Promise((res) => { timer = setTimeout(() => { timedOut = true; res('timeout'); }, deadline); });
     try {
       const out = await Promise.race([this.dispatch(argv, stdin, client), timeout]);
       if (timedOut) { await this.killAll(); return { code: null, stdout: '', stderr: 'timeout', timedOut: true, pid: client.pid }; }
@@ -378,10 +400,15 @@ export class OpenComputerUseBackend {
   }
   async killAll() {
     if (this.killing) return this.killing;
-    const c = this.client; if (!c) return { killed: 0, remaining: 0 };
+    const c = this.client ?? this.zombie; if (!c) return { killed: 0, remaining: 0 };
     this.client = null; this.children.clear(); this.live = null; this.verified = false;
     this.killing = (async () => {
-      try { const closed = await c.kill(); return { killed: 1, remaining: closed === false ? 1 : 0 }; } finally { this.killing = null; }
+      try {
+        const closed = await c.kill();
+        if (closed === false) { this.zombie = c; return { killed: 0, remaining: 1 }; } // retried on the next killAll/run
+        if (this.zombie === c) this.zombie = null;
+        return { killed: 1, remaining: 0 };
+      } finally { this.killing = null; }
     })();
     return this.killing;
   }
@@ -459,11 +486,8 @@ export class OpenComputerUseBackend {
           if ((node.name ?? '').trim() !== String(a.pos[1] ?? '').trim()) return fail('SELECT_VALUE_MISMATCH', 'select ref must be the option whose name equals value');
           return secondary('Select');
         }
-        const direction = a.flags['--direction'] ?? 'down';
-        if (!['up', 'down', 'left', 'right'].includes(direction)) return fail('INVALID_ARGS', 'bad direction');
-        const pages = Math.min(Math.max(0.1, Number(a.flags['--amount'] ?? 3) / 3), 3);
-        await call('scroll', { app, element_index: idx, direction, pages });
-        return { ok: true, data: { action: 'scroll', pages, disposition: { delivery: 'delivered_unverified' } } };
+        // scroll: OCU falls back to posted wheel input when UIA scrolling is unavailable, so it is not offered
+        return fail('UNSUPPORTED', 'open-computer-use scroll can fall back to posted wheel input; not offered behind the guard');
       }
       default: return fail('UNSUPPORTED', `no open-computer-use mapping for ${a.cmd}`);
     }
@@ -799,6 +823,7 @@ export class CuaGuard {
 
   async writeTool(tool, args, agentId) {
     if (!this.writesEnabled()) return blocked('WRITE_NOT_ALLOWLISTED', 'public_default_is_read_only');
+    if (this.backend.capturesOnWrite && !this.windowScreenshotVerified) return blocked('UNVERIFIED_NONACTIVATING', 'backend_captures_window_after_each_write_and_capture_is_not_verified_nonactivating_for_this_host');
     const f = this.fenceFor(args.hwnd); if (f) return blocked(f.human ? 'HUMAN_FENCE' : 'FENCED', f.reason);
     const snap = this.snapshots.get(String(args.snapshot_id));
     if (!snap) return blocked('SNAPSHOT_UNKNOWN', 'snapshot_id_not_issued_by_guard');
