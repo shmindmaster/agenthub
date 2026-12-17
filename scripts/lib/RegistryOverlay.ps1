@@ -16,7 +16,8 @@ them over the public document:
                          onDemandLocalMcpIds into lifecyclePolicy.onDemandLocalMcpIds,
                          and maintainerSharedSkills.skills rows are merged by name
   inference-providers.json
-                         the overlay may replace provider, models and legacyProviderIds
+                         the overlay may replace provider, models, legacyProviderIds and hostOverrides
+                         (per-host provider id, display name and model list)
 
 With no overlay (a stranger's clone, CI, AGENTHUB_OVERLAY=off) the public document
 is returned unchanged. A listed property in an overlay row replaces the public
@@ -30,7 +31,7 @@ $script:AgentHubRegistryOverlayRules = @{
     'mobile-scope.json'        = @{ Append = @{ Property = 'products'; Key = @('productId') }; SupportedVersions = @(1) }
     'mcps.json'                = @{ Merge = @{ Property = 'mcpServers'; Key = @('id') }; SupportedVersions = @(1, 2, 3, 4, 5, 6) }
     'native-connectors.json'   = @{ Merge = @{ Property = 'managedMarketplaces'; Key = @('hostId', 'name') }; SupportedVersions = @(1) }
-    'inference-providers.json' = @{ Replace = @('provider', 'models', 'legacyProviderIds'); SupportedVersions = @(1) }
+    'inference-providers.json' = @{ Replace = @('provider', 'models', 'legacyProviderIds', 'hostOverrides'); SupportedVersions = @(1) }
 }
 
 function Get-AgentHubRegistryOverlayPath {
