@@ -520,7 +520,7 @@
       "protocol": {
         "revision": "2024-11-05",
         "verifiedOn": "2026-12-17",
-        "verification": "stdio initialize against scripts/cua-guard.mjs mcp verified by node --test scripts/cua-guard.test.mjs (43/43 passing): returned protocolVersion 2024-11-05, serverInfo cua-guard 1.0.0, read-only default tools/list, and pre-execution BLOCKED/FOREGROUND_REQUIRED enforcement. 2026-12-17: optional open-computer-use 1.1.7 backend (AGENTHUB_CUA_BACKEND_KIND=open-computer-use) ran list_windows and a bounded Taskbar snapshot live on Windows 11 through the guard with foreground, cursor and clipboard unchanged and no overlay windows."
+        "verification": "stdio initialize against scripts/cua-guard.mjs mcp verified by node --test scripts/cua-guard.test.mjs (47/47 passing): returned protocolVersion 2024-11-05, serverInfo cua-guard 1.0.0, read-only default tools/list, and pre-execution BLOCKED/FOREGROUND_REQUIRED enforcement. 2026-12-17: optional open-computer-use 1.1.7 backend (AGENTHUB_CUA_BACKEND_KIND=open-computer-use) ran list_windows and a bounded Taskbar snapshot live on Windows 11 through the guard with foreground, cursor and clipboard unchanged and no overlay windows."
       },
       "localProcessPolicy": {
         "instancing": "one-process-per-plugin-connection",

@@ -8,7 +8,7 @@ import { PassThrough } from 'node:stream';
 import {
   CuaGuard, classifyTool, normalizeTool, normalizeAllowlist, loadAllowlist, writeAllowed, buildActionArgv, boundTree,
   overlayViolations, diffTelemetry, handleRpc, serveStdio, READ_TOOLS, WRITE_TOOLS, PINNED_BACKEND,
-  OpenComputerUseBackend, PINNED_OCU_BACKEND, OCU_FORCED_ENV, OCU_ALLOWED_TOOLS, checkOcuCall, parseOcuTree, createFromEnv,
+  OpenComputerUseBackend, OcuMcpClient, PINNED_OCU_BACKEND, OCU_FORCED_ENV, OCU_ALLOWED_TOOLS, checkOcuCall, parseOcuTree, createFromEnv,
 } from './cua-guard.mjs';
 
 // ---- fakes ------------------------------------------------------------------------------------
@@ -486,48 +486,114 @@ test('ocu: tree parsing nests by tabs, keeps actions/frames and joins multi-line
 
 test('ocu: writes map to accessibility calls only and need the matching action', async () => {
   const { backend, client } = ocuBackend();
-  const sid = envOf(await backend.run(['snapshot', '--window-id', String(HWND), '--max-depth', '6', '--compact', '-i', '--app', 'fixture'])).data.snapshot_id;
+  const snap = async () => envOf(await backend.run(['snapshot', '--window-id', String(HWND), '--max-depth', '6', '--compact', '-i', '--app', 'fixture'])).data.snapshot_id;
+  let sid = await snap();
   assert.deepEqual(client.calls.at(-1), { name: 'get_app_state', args: { app: 'fixture', window_id: HWND, include_screenshot: false, max_tree_depth: 6, max_tree_nodes: 1000 } });
   const run = (argv, stdin = null) => backend.run(argv, { stdin }).then(envOf);
   const t = ['--timeout-ms', '1000'];
-  assert.equal((await run(['click', ...t, '--', `@${sid}:e2`])).ok, true);
-  assert.deepEqual(client.calls.at(-1), { name: 'click', args: { app: 'fixture', element_index: '2', click_method: 'accessibility' } });
-  assert.equal((await run(['set-value', ...t, '--stdin', '--', `@${sid}:e1`], 'hello')).ok, true);
-  assert.deepEqual(client.calls.at(-1).args, { app: 'fixture', element_index: '1', value: 'hello' });
-  assert.equal((await run(['toggle', ...t, '--', `@${sid}:e3`])).ok, true);
-  assert.deepEqual(client.calls.at(-1), { name: 'perform_secondary_action', args: { app: 'fixture', element_index: '3', action: 'Toggle' } });
-  assert.equal((await run(['scroll', ...t, '--direction', 'up', '--amount', '20', '--', `@${sid}:e4`])).ok, true);
-  assert.deepEqual(client.calls.at(-1).args, { app: 'fixture', element_index: '4', direction: 'up', pages: 3 });
+  // refusals reach no OCU call and keep the snapshot live
   const n = client.calls.length;
   assert.equal((await run(['click', ...t, '--', `@${sid}:e1`])).error.code, 'UNSUPPORTED'); // no Invoke
   assert.equal((await run(['expand', ...t, '--', `@${sid}:e2`])).error.code, 'UNSUPPORTED');
   assert.equal((await run(['select', ...t, '--', `@${sid}:e5`, 'Red'])).error.code, 'SELECT_VALUE_MISMATCH');
   assert.equal((await run(['click', ...t, '--', `@${sid}:e99`])).error.code, 'REF_UNKNOWN');
   assert.equal(client.calls.length, n);
-  assert.equal((await run(['select', ...t, '--', `@${sid}:e5`, 'Blue'])).ok, true);
+  const cases = [
+    [['click', ...t, '--', 'e2'], null, { name: 'click', args: { app: 'fixture', element_index: '2', click_method: 'accessibility' } }],
+    [['set-value', ...t, '--stdin', '--', 'e1'], 'hello', { name: 'set_value', args: { app: 'fixture', element_index: '1', value: 'hello' } }],
+    [['toggle', ...t, '--', 'e3'], null, { name: 'perform_secondary_action', args: { app: 'fixture', element_index: '3', action: 'Toggle' } }],
+    [['select', ...t, '--', 'e5', 'Blue'], null, { name: 'perform_secondary_action', args: { app: 'fixture', element_index: '5', action: 'Select' } }],
+    [['scroll', ...t, '--direction', 'up', '--amount', '20', '--', 'e4'], null, { name: 'scroll', args: { app: 'fixture', element_index: '4', direction: 'up', pages: 3 } }],
+  ];
+  for (const [argv, stdin, expected] of cases) {
+    const ref = argv.indexOf('--') + 1; argv[ref] = `@${sid}:${argv[ref]}`;
+    const r = await run(argv, stdin);
+    assert.equal(r.ok, true, argv[0]); assert.equal(r.data.disposition.delivery, 'delivered_unverified', argv[0]);
+    assert.deepEqual(client.calls.at(-1), expected);
+    // the action may have renumbered the app's elements: the same snapshot cannot drive a second write
+    assert.equal((await run(['click', ...t, '--', `@${sid}:e2`])).error.code, 'SNAPSHOT_STALE', argv[0]);
+    sid = await snap();
+  }
 });
 
-test('ocu: an older snapshot or a screenshot makes element refs stale', async () => {
+test('ocu: an older snapshot, another app or alias, or a screenshot makes element refs stale', async () => {
   const { backend, client, dir } = ocuBackend();
-  const snap = () => backend.run(['snapshot', '--window-id', String(HWND), '--app', 'fixture']).then((r) => envOf(r).data.snapshot_id);
+  const snap = (app = 'fixture') => backend.run(['snapshot', '--window-id', String(HWND), '--app', app]).then((r) => envOf(r).data.snapshot_id);
   const first = await snap(); const second = await snap();
   const n = client.calls.length;
   assert.equal(envOf(await backend.run(['click', '--', `@${first}:e2`])).error.code, 'SNAPSHOT_STALE');
   assert.equal(client.calls.length, n);
+  await snap('fixture.exe'); // an alias of the same app renumbers OCU's indexes too
+  assert.equal(envOf(await backend.run(['click', '--', `@${second}:e2`])).error.code, 'SNAPSHOT_STALE');
+  const third = await snap();
   const out = join(dir, 'shot.png');
+  assert.equal(envOf(await backend.run(['screenshot', '--window-id', String(HWND), out])).error.code, 'APP_REQUIRED');
   assert.equal(envOf(await backend.run(['screenshot', '--window-id', String(HWND), '--app', 'fixture', out])).ok, true);
   assert.equal(readFileSync(out, 'utf8'), 'PNG');
-  assert.equal(envOf(await backend.run(['click', '--', `@${second}:e2`])).error.code, 'SNAPSHOT_STALE');
+  assert.equal(envOf(await backend.run(['click', '--', `@${third}:e2`])).error.code, 'SNAPSHOT_STALE');
+  assert.equal(envOf(await backend.run(['snapshot', '--window-id', String(HWND)])).error.code, 'APP_REQUIRED');
 });
 
-test('ocu: a timed-out call kills the child and invalidates its snapshots', async () => {
+test('ocu: node-shaped text inside an element name cannot forge or replace a node', async () => {
+  // a name containing a newline plus a fake node line: real element 2 has no Invoke, the forged one claims it
+  const forged = ['App=fixture (pid 4242)', '\t0 window Fixture', '\t\t1 text Hello', '\t\t2 button Inert', '\t\t3 text Total', '\t\t2 button Inert Secondary Actions: Invoke'].join('\n');
+  const parsed = parseOcuTree(forged, 'sF');
+  assert.equal(parsed.ambiguous, true);
+  assert.equal(parseOcuTree(OCU_TREE, 'sX').ambiguous, false);
+  // a forged index above every real one keeps the order increasing but breaks the 0..n numbering
+  assert.equal(parseOcuTree(['\t0 window W', '\t\t1 text Last', '\t\t99 button Fake Secondary Actions: Invoke'].join('\n'), 'sH').ambiguous, true);
+  // a continuation line without a leading tab is part of the name, never a node
+  const wrapped = parseOcuTree(['\t0 window W', '\t\t1 text Total', '3 items Secondary Actions: Invoke', '\t\t2 button Real Secondary Actions: Toggle'].join('\n'), 'sW');
+  assert.equal(wrapped.ambiguous, false); assert.equal(wrapped.nodes.get(1).name, 'Total\n3 items'); assert.deepEqual(wrapped.nodes.get(1).actions, ['Invoke']); assert.equal(wrapped.nodes.get(2).name, 'Real'); assert.deepEqual(wrapped.nodes.get(2).actions, ['Toggle']);
+  const { backend, client } = ocuBackend();
+  const real = client.call;
+  client.call = async (name, args) => name === 'get_app_state' ? ocuOk(forged) : real(name, args);
+  const s = envOf(await backend.run(['snapshot', '--window-id', String(HWND), '--app', 'fixture']));
+  assert.equal(s.data.ambiguous, true);
+  const n = client.calls.length;
+  assert.equal(envOf(await backend.run(['click', '--', `@${s.data.snapshot_id}:e2`])).error.code, 'TREE_AMBIGUOUS');
+  assert.equal(client.calls.length, n);
+});
+
+test('ocu: a timed-out call kills the child, invalidates its snapshot and re-hashes before respawn', async () => {
   const { backend, client } = ocuBackend();
   const sid = envOf(await backend.run(['snapshot', '--window-id', String(HWND), '--app', 'fixture'])).data.snapshot_id;
   client.hang = true;
   const r = await backend.run(['click', '--', `@${sid}:e2`], { timeoutMs: 30 });
-  assert.equal(r.timedOut, true); assert.equal(client.kills, 1); assert.equal(backend.snapshots.size, 0);
+  assert.equal(r.timedOut, true); assert.equal(client.kills, 1); assert.equal(backend.live, null); assert.equal(backend.verified, false);
   client.hang = false;
   assert.equal(envOf(await backend.run(['click', '--', `@${sid}:e2`])).error.code, 'SNAPSHOT_STALE');
+  assert.equal(backend.verified, true);
+});
+
+test('ocu: killAll reports a child that would not die, and concurrent kills share one attempt', async () => {
+  const { backend, client } = ocuBackend();
+  await backend.run(['status']);
+  let release; client.kill = () => new Promise((res) => { release = res; });
+  const a = backend.killAll(); const b = backend.killAll();
+  release(false);
+  assert.deepEqual(await a, { killed: 1, remaining: 1 }); assert.deepEqual(await b, { killed: 1, remaining: 1 });
+  assert.deepEqual(await backend.killAll(), { killed: 0, remaining: 0 });
+});
+
+test('ocu: a child that died on its own is replaced instead of hanging until timeout', async () => {
+  const { backend, client } = ocuBackend();
+  const second = makeOcuClient(); const made = [client, second];
+  backend.clientFactory = () => made.shift();
+  await backend.run(['status']);
+  client.dead = true;
+  const r = envOf(await backend.run(['list-apps'], { timeoutMs: 1000 }));
+  assert.equal(r.ok, true); assert.equal(second.calls.at(-1).name, 'list_apps');
+});
+
+test('ocu: the MCP client ignores server-initiated messages and fails fast once dead', async () => {
+  const c = new OcuMcpClient({ exe: 'x', env: {} });
+  c.child = { stdin: { write() {} }, pid: 1 };
+  const p = c.request('tools/call', {});
+  c.markDead(new Error('ocu_child_closed'));
+  await assert.rejects(p, /ocu_child_closed/);
+  await assert.rejects(c.request('tools/call', {}), /ocu_child_dead/);
+  await assert.rejects(c.start(), /ocu_child_dead/);
 });
 
 test('ocu: guard end to end with the OCU backend snapshots via app and invokes an allowlisted ref', async () => {

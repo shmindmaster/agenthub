@@ -206,9 +206,15 @@ export function checkOcuCall(name, args = {}) {
 
 /** Line-delimited JSON-RPC client for `open-computer-use.exe mcp`. */
 export class OcuMcpClient {
-  constructor({ exe, env }) { this.exe = exe; this.env = env; this.child = null; this.pending = new Map(); this.seq = 0; this.buf = ''; this.version = null; this.closed = null; }
+  constructor({ exe, env }) { this.exe = exe; this.env = env; this.child = null; this.pending = new Map(); this.seq = 0; this.buf = ''; this.version = null; this.closed = null; this.dead = false; }
   get pid() { return this.child?.pid; }
+  markDead(err) {
+    this.dead = true;
+    for (const p of this.pending.values()) p.reject(err);
+    this.pending.clear();
+  }
   async start() {
+    if (this.dead) throw new Error('ocu_child_dead');
     if (this.ready) return this.ready;
     this.child = spawn(this.exe, ['mcp'], { windowsHide: true, shell: false, env: this.env, stdio: ['pipe', 'pipe', 'ignore'] });
     const child = this.child;
@@ -216,16 +222,17 @@ export class OcuMcpClient {
     process.once('exit', onExit);
     this.closed = new Promise((res) => child.on('close', () => {
       process.removeListener('exit', onExit);
-      for (const p of this.pending.values()) p.reject(new Error('ocu_child_closed'));
-      this.pending.clear(); res();
+      this.markDead(new Error('ocu_child_closed')); res(true);
     }));
-    child.on('error', (e) => { for (const p of this.pending.values()) p.reject(e); this.pending.clear(); });
+    child.on('error', (e) => this.markDead(e));
+    child.stdin.on('error', (e) => this.markDead(e));
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (d) => {
       this.buf += d; let i;
       while ((i = this.buf.indexOf('\n')) >= 0) {
         const line = this.buf.slice(0, i).trim(); this.buf = this.buf.slice(i + 1);
         let m; try { m = JSON.parse(line); } catch { continue; }
+        if (m.method !== undefined) continue; // server-initiated request/notification, never a response
         const p = this.pending.get(m.id); if (!p) continue;
         this.pending.delete(m.id);
         if (m.error) p.reject(new Error(`ocu_rpc_error:${m.error.message ?? m.error.code}`)); else p.resolve(m.result);
@@ -241,6 +248,7 @@ export class OcuMcpClient {
   }
   request(method, params) {
     return new Promise((resolveReq, rejectReq) => {
+      if (this.dead) { rejectReq(new Error('ocu_child_dead')); return; }
       const id = ++this.seq; this.pending.set(id, { resolve: resolveReq, reject: rejectReq });
       this.child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
     });
@@ -250,7 +258,13 @@ export class OcuMcpClient {
     await this.start();
     return this.request('tools/call', { name, arguments: args });
   }
-  async kill() { if (!this.child) return; const c = this.closed; await killTree(this.child.pid); await Promise.race([c, new Promise((r) => setTimeout(r, 5000))]); }
+  /** Kill the child tree; resolves true once the child has closed, false if it was still alive after 5s. */
+  async kill() {
+    if (!this.child) return true;
+    this.dead = true;
+    const c = this.closed; await killTree(this.child.pid);
+    return Promise.race([c, new Promise((res) => setTimeout(() => res(false), 5000))]);
+  }
 }
 
 const ocuText = (result) => (result?.content ?? []).filter((p) => p.type === 'text').map((p) => p.text).join('\n');
@@ -272,7 +286,7 @@ export function parseOcuTree(text, sid) {
   const raw = [];
   let header = {};
   for (const line of lines) {
-    const m = /^(\t*)(\d+) (.*)$/.exec(line);
+    const m = /^(\t+)(\d+) (.*)$/.exec(line);
     if (m) { raw.push({ depth: m[1].length, index: Number(m[2]), text: m[3] }); continue; }
     if (!raw.length) {
       const a = /^App=(\S+) \(pid (\d+)\)/.exec(line); if (a) header = { ...header, exe: a[1], pid: Number(a[2]) };
@@ -281,6 +295,10 @@ export function parseOcuTree(text, sid) {
     }
     if (line.trim()) raw[raw.length - 1].text += '\n' + line.trim(); // a name continued on the next line
   }
+  // OCU numbers elements 0, 1, 2, ... in tree order with no gaps (also under a node cap). Any other
+  // sequence means a name contained text shaped like a node line (app content can do that), so the tree
+  // cannot be trusted for element targeting: callers refuse writes from an ambiguous snapshot.
+  const ambiguous = raw.some((r, k) => r.index !== k);
   const nodes = new Map(); const roots = []; const stack = [];
   for (const r of raw) {
     let t = r.text; const node = { ref: `@${sid}:e${r.index}`, ref_id: `@${sid}:e${r.index}`, index: r.index };
@@ -299,7 +317,7 @@ export function parseOcuTree(text, sid) {
     stack.push({ depth: r.depth, node });
   }
   const tree = roots.length === 1 ? roots[0] : { role: 'window', name: header.window, children: roots };
-  return { header, tree, nodes };
+  return { header, tree, nodes, ambiguous };
 }
 
 function parseArgv(argv) {
@@ -325,7 +343,10 @@ export class OpenComputerUseBackend {
       return new OcuMcpClient({ exe: this.exe, env: { ...env, ...OCU_FORCED_ENV } });
     });
     this.idFactory = idFactory ?? (() => 'o' + createHash('sha256').update(`${Date.now()}:${Math.random()}`).digest('hex').slice(0, 12));
-    this.client = null; this.children = new Map(); this.snapshots = new Map(); this.latestByApp = new Map(); this.appByWindow = new Map();
+    // OCU element indexes refer to the latest observation of an app, and app names can alias (notepad vs
+    // notepad.exe). So exactly one snapshot is live at a time: any new snapshot, screenshot or write
+    // retires it, and a ref is accepted only from that live snapshot.
+    this.client = null; this.children = new Map(); this.live = null; this.killing = null;
   }
   async verify() {
     if (!this.exe || !existsSync(this.exe)) return { ok: false, code: 'BACKEND_NOT_CONFIGURED' };
@@ -334,14 +355,16 @@ export class OpenComputerUseBackend {
     this.verified = true;
     return { ok: true, sha256: sha };
   }
-  getClient() {
-    if (!this.client) { this.client = this.clientFactory(); this.children.set('ocu', this.client); }
-    return this.client;
-  }
   async run(argv, { stdin = null, timeoutMs = 8000 } = {}) {
-    if (!this.verified) { const v = await this.verify(); if (!v.ok) return { code: -1, stdout: '', stderr: v.code, backendError: v.code }; }
     if (argv.some((a) => /^--?headed$/i.test(a))) return { code: -1, stdout: '', stderr: 'headed_refused', backendError: 'HEADED_REFUSED' };
-    const client = this.getClient();
+    if (this.killing) await this.killing;
+    if (!this.client || this.client.dead) {
+      // (re)spawn: the old child's indexes are gone, and the binary is hashed again before it runs
+      this.client = null; this.children.clear(); this.live = null; this.verified = false;
+    }
+    if (!this.verified) { const v = await this.verify(); if (!v.ok) return { code: -1, stdout: '', stderr: v.code, backendError: v.code }; }
+    if (!this.client) { this.client = this.clientFactory(); this.children.set('ocu', this.client); }
+    const client = this.client;
     let timer; let timedOut = false;
     const timeout = new Promise((res) => { timer = setTimeout(() => { timedOut = true; res('timeout'); }, timeoutMs); });
     try {
@@ -354,12 +377,13 @@ export class OpenComputerUseBackend {
     } finally { clearTimeout(timer); }
   }
   async killAll() {
+    if (this.killing) return this.killing;
     const c = this.client; if (!c) return { killed: 0, remaining: 0 };
-    this.client = null; this.children.clear();
-    // indexes belong to the dead process; every snapshot it issued is now stale
-    this.snapshots.clear(); this.latestByApp.clear();
-    await c.kill();
-    return { killed: 1, remaining: 0 };
+    this.client = null; this.children.clear(); this.live = null; this.verified = false;
+    this.killing = (async () => {
+      try { const closed = await c.kill(); return { killed: 1, remaining: closed === false ? 1 : 0 }; } finally { this.killing = null; }
+    })();
+    return this.killing;
   }
   async stop() { await this.killAll(); }
 
@@ -369,39 +393,36 @@ export class OpenComputerUseBackend {
     if (a.error) return fail('UNSUPPORTED', a.error);
     const call = async (name, args) => {
       const bad = checkOcuCall(name, args); if (bad) throw new Error(bad);
+      if (!['list_apps', 'list_windows', 'get_app_state'].includes(name)) this.live = null; // an action may renumber elements: one write per snapshot
       const r = await client.call(name, args);
       if (r?.isError) throw new Error(`ocu_tool_error:${ocuText(r).slice(0, 180)}`);
       return r;
     };
-    const appFor = (windowId) => a.flags['--app'] ?? this.appByWindow.get(String(windowId));
     switch (a.cmd) {
       case 'status': { await client.start(); return { ok: true, data: { backend: 'open-computer-use', version: client.version ?? null } }; }
       case 'list-apps': return { ok: true, data: { apps: parseOcuApps(ocuText(await call('list_apps', {}))) } };
       case 'list-windows': {
         const app = a.flags['--app']; if (!app) return fail('APP_REQUIRED', 'open-computer-use lists windows per app; pass app');
         const parsed = JSON.parse(ocuText(await call('list_windows', { app })) || '{}');
-        const windows = (parsed.windows ?? []).map((w) => {
-          this.appByWindow.set(String(w.window_id), app);
-          return { id: String(w.window_id), window_id: String(w.window_id), hwnd: Number(w.window_id), pid: w.pid, class: w.class, title: w.title, kind: w.kind };
-        });
+        const windows = (parsed.windows ?? []).map((w) => ({ id: String(w.window_id), window_id: String(w.window_id), hwnd: Number(w.window_id), pid: w.pid, class: w.class, title: w.title, kind: w.kind }));
         return { ok: true, data: { app, windows } };
       }
       case 'snapshot': {
-        const wid = a.flags['--window-id']; const app = appFor(wid); if (!app) return fail('APP_REQUIRED', 'snapshot needs app');
+        const wid = a.flags['--window-id']; const app = a.flags['--app']; if (!app) return fail('APP_REQUIRED', 'snapshot needs app');
         const depth = Math.min(Math.max(1, Number(a.flags['--max-depth'] ?? 6)), 64);
+        this.live = null;
         const r = await call('get_app_state', { app, window_id: Number(wid), include_screenshot: false, max_tree_depth: depth, max_tree_nodes: 1000 });
         const sid = this.idFactory();
-        const { tree, nodes, header } = parseOcuTree(ocuText(r), sid);
-        this.snapshots.set(sid, { app, windowId: String(wid), nodes });
-        this.latestByApp.set(app.toLowerCase(), sid);
-        return { ok: true, data: { app, window_id: String(wid), pid: header.pid, snapshot_id: sid, tree } };
+        const { tree, nodes, header, ambiguous } = parseOcuTree(ocuText(r), sid);
+        this.live = { sid, app, nodes, ambiguous };
+        return { ok: true, data: { app, window_id: String(wid), pid: header.pid, snapshot_id: sid, tree, ...(ambiguous ? { ambiguous: true } : {}) } };
       }
       case 'screenshot': {
-        const wid = a.flags['--window-id']; const out = a.pos[0]; const app = appFor(wid);
+        const wid = a.flags['--window-id']; const out = a.pos[0]; const app = a.flags['--app'];
         if (!app) return fail('APP_REQUIRED', 'screenshot needs app');
         if (!out) return fail('INVALID_ARGS', 'missing output path');
+        this.live = null; // include_ax:false invalidates element indexes
         const r = await call('get_app_state', { app, window_id: Number(wid), include_ax: false, include_screenshot: true });
-        this.latestByApp.delete(app.toLowerCase()); // include_ax:false invalidates element indexes
         const img = (r?.content ?? []).find((p) => p.type === 'image' && p.data);
         if (!img) return fail('NO_SCREENSHOT', 'backend returned no image', 'none');
         writeFileSync(out, Buffer.from(img.data, 'base64'));
@@ -410,8 +431,9 @@ export class OpenComputerUseBackend {
       case 'click': case 'set-value': case 'toggle': case 'expand': case 'collapse': case 'select': case 'scroll': {
         const m = /^@([A-Za-z0-9]+):e(\d+)$/.exec(a.pos[0] ?? '');
         if (!m) return fail('INVALID_ARGS', 'bad ref');
-        const snap = this.snapshots.get(m[1]);
-        if (!snap || this.latestByApp.get(snap.app.toLowerCase()) !== m[1]) return fail('SNAPSHOT_STALE', 'snapshot is not the latest for this app; take a new snapshot');
+        const snap = this.live;
+        if (!snap || snap.sid !== m[1]) return fail('SNAPSHOT_STALE', 'refs come only from the latest snapshot, and each write retires it; take a new snapshot');
+        if (snap.ambiguous) return fail('TREE_AMBIGUOUS', 'snapshot tree had repeated or out-of-order element indexes; writes refused');
         const node = snap.nodes.get(Number(m[2])); if (!node) return fail('REF_UNKNOWN', 'ref not in snapshot');
         const has = (action) => node.actions.includes(action);
         const idx = String(node.index); const app = snap.app;
@@ -428,7 +450,7 @@ export class OpenComputerUseBackend {
         if (a.cmd === 'set-value') {
           if (!a.flags['--stdin'] || stdin === null) return fail('INVALID_ARGS', 'set-value needs --stdin');
           await call('set_value', { app, element_index: idx, value: String(stdin) });
-          return { ok: true, data: { action: 'set_value', disposition: { delivery: 'delivered_verified' } } };
+          return { ok: true, data: { action: 'set_value', disposition: { delivery: 'delivered_unverified' } } };
         }
         if (a.cmd === 'toggle') return secondary('Toggle');
         if (a.cmd === 'expand') return secondary('Expand');
