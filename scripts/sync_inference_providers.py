@@ -30,7 +30,7 @@ from urllib.parse import urlsplit
 sys.path.append(str(Path(__file__).resolve().parent / "lib"))
 from agenthub_overlay import overlay_file  # noqa: E402
 
-OVERLAY_KEYS = ("provider", "models", "legacyProviderIds")
+OVERLAY_KEYS = ("provider", "models", "legacyProviderIds", "hostOverrides")
 MANAGED_BEGIN = "# BEGIN agenthub-daytona managed block"
 MANAGED_END = "# END agenthub-daytona managed block"
 
@@ -269,6 +269,34 @@ def is_placeholder_spec(spec: dict[str, Any]) -> bool:
 def legacy_provider_ids(spec: dict[str, Any]) -> set[str]:
     """Provider ids earlier rollouts wrote, which a sync removes."""
     return {"daytona-fast", "daytona-flagship", "daytona-specialist", *spec.get("legacyProviderIds", [])}
+
+
+def host_scope(spec: dict[str, Any], host: str) -> tuple[dict[str, Any], list[dict[str, Any]], set[str]]:
+    """The provider, models and ids to prune for one host, after the overlay's hostOverrides.<host>.
+
+    An override may rename the provider entry (providerId, displayName) and list which catalog
+    models the host shows, in order. Without one the host gets the shared provider and every model.
+    A renamed entry also prunes the shared provider id, so the host never shows two gateway entries.
+    """
+    override = (spec.get("hostOverrides") or {}).get(host) or {}
+    prov = dict(spec["provider"])
+    if override.get("providerId"):
+        prov["id"] = override["providerId"]
+    if override.get("displayName"):
+        prov["displayName"] = override["displayName"]
+    models = spec["models"]
+    if "models" in override:
+        by_id = {m["id"]: m for m in models}
+        unknown = [mid for mid in override["models"] if mid not in by_id]
+        if unknown:
+            raise RuntimeError(f"hostOverrides.{host}.models names models not in the catalog: {unknown}")
+        if not override["models"]:
+            raise RuntimeError(f"hostOverrides.{host}.models must list at least one model")
+        models = [by_id[mid] for mid in override["models"]]
+    prune = legacy_provider_ids(spec)
+    if prov["id"] != spec["provider"]["id"]:
+        prune.add(spec["provider"]["id"])
+    return prov, models, prune
 
 
 def utc_iso() -> str:
@@ -979,10 +1007,10 @@ def sync_cline(spec: dict[str, Any], user_home: Path, _roaming: Path, _repo: Pat
     return {"host": "cline", "status": "applied", "previous": state, "path": str(path)}
 
 
-def build_zcode_model_rules(spec: dict[str, Any]) -> list[dict[str, Any]]:
+def build_zcode_model_rules(provider_id: str, models: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [
         {
-            "providerId": spec["provider"]["id"],
+            "providerId": provider_id,
             "modelId": m["id"],
             "config": {
                 "enabled": True,
@@ -1006,7 +1034,7 @@ def build_zcode_model_rules(spec: dict[str, Any]) -> list[dict[str, Any]]:
                 },
             },
         }
-        for m in spec["models"]
+        for m in models
     ]
 
 
@@ -1019,9 +1047,8 @@ def sync_zcode(spec: dict[str, Any], user_home: Path, _roaming: Path, _repo: Pat
     order = list(cfg.get("providerOrder") or [])
     rules_wrap = cfg.setdefault("providerConfigRules", {})
     rules = list(rules_wrap.get("providerRules") or [])
-    prov = spec["provider"]
-    legacy = legacy_provider_ids(spec)
-    model_ids = [m["id"] for m in spec["models"]]
+    prov, models, legacy = host_scope(spec, "zcode")
+    model_ids = [m["id"] for m in models]
     want_rule = {
         "providerId": prov["id"],
         "providerName": prov["displayName"],
@@ -1045,7 +1072,7 @@ def sync_zcode(spec: dict[str, Any], user_home: Path, _roaming: Path, _repo: Pat
 
     model_wrap = cfg.setdefault("modelConfigRules", {})
     model_rules = list(model_wrap.get("providerModelRules") or [])
-    want_model_rules = build_zcode_model_rules(spec)
+    want_model_rules = build_zcode_model_rules(prov["id"], models)
     other_model_rules = [
         r for r in model_rules
         if not (isinstance(r, dict) and r.get("providerId") in {prov["id"], *legacy})
