@@ -15,8 +15,11 @@ account. Clone the repository and run from its root:
 node --version
 node scripts/agenthub-cli.mjs --version
 node scripts/agenthub-cli.mjs doctor --help
-node --test test/doctor
+npm test
 ```
+
+`npm test` runs the doctor tests (`node --test test/doctor/*.test.mjs`), the same
+command CI runs. To run one file, use `node --test test/doctor/<name>.test.mjs`.
 
 Inside a clone, use `node scripts/agenthub-cli.mjs` rather than `npx @shmindmaster/agenthub`:
 npx resolves the clone's own package and fails with `agenthub: not found`.
