@@ -587,6 +587,36 @@
           "disabled": true
         }
       }
+    },
+    {
+      "id": "windows-mcp-vm",
+      "name": "Windows-MCP in a dedicated Windows VM (primary full CUA)",
+      "scope": "owner-configured",
+      "scopeNote": "Fleet sync skips owner-configured entries. The VM, its endpoint and the per-host pluginOnly reasons live in the private overlay.",
+      "transport": "http",
+      "activationMode": "shared-remote",
+      "startupEnabled": false,
+      "url": "http://127.0.0.1:18000/mcp",
+      "headers": {
+        "Authorization": "Bearer ${env:WINDOWS_MCP_VM_TOKEN}"
+      },
+      "credentialPolicy": "bearer-env-var-only; WINDOWS_MCP_VM_TOKEN is read from the user environment at connect time and is never written to a config, package or registry file. The server side reads the same token from the cloud secret store on the VM.",
+      "protocol": {
+        "revision": "2025-06-18",
+        "verifiedOn": "2026-12-17",
+        "verification": "Authenticated POST initialize through the private port-forward returned HTTP 200, protocolVersion 2025-06-18 and serverInfo windows-mcp; tools/list returned 21 tools (App, Click, Clipboard, ControlStatus, DisplayInventory, FileSystem, MultiEdit, MultiSelect, Move, Notification, PowerShell, Process, Registry, Scrape, Screenshot, Scroll, Shortcut, Snapshot, Type, Wait, WaitFor). The same request without the bearer returned 401. OpenCode (opencode run --standalone) took a VM Screenshot and launched Notepad; Claude Code reports Connected."
+      },
+      "owner": {
+        "type": "registry",
+        "id": "mcp-registry"
+      },
+      "hosts": [
+        "claude",
+        "opencode"
+      ],
+      "hostScopeNote": "Opt-in. Claude Code and OpenCode hold a direct remote entry that is disabled or idle until the operator starts the VM and its tunnel. Other MCP-capable hosts may add the same remote entry with an environment-referenced bearer header.",
+      "notes": "CursorTouch Windows-MCP (https://github.com/CursorTouch/Windows-MCP, pinned 0.9.1, Python 3.14 via uv) running streamable HTTP on 127.0.0.1:8000 inside a dedicated Windows VM whose local user signs in automatically, so the server has a real interactive desktop. Full desktop control is allowed there (mouse, keyboard, clipboard, focus, dialogs, shortcuts, drag-and-drop, PowerShell) because it is not the owner's desktop. The VM has no inbound ports and no RDP; agents reach it through a private port-forward to 127.0.0.1:18000 opened on demand. One VM session per agent that needs concurrent GUI work: a single desktop has one foreground, one pointer and one clipboard. This entry never targets the owner's workstation; the local background lane is cua-guard.",
+      "registryOwnershipNote": "Registry-owned portable contract. Machine-specific VM identity, account, region, start/stop helper and pluginOnly reasons live in the private overlay row with the same id."
     }
   ],
   "nonintrusivePolicies": {
