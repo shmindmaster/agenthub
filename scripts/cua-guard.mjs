@@ -605,7 +605,6 @@ export class CuaGuard {
     Object.assign(this, { backend, probe, allowlist, qualification, now, readTimeoutMs, actionTimeoutMs, maxDepth, maxNodes, leaseTtlMs, humanIdleMs, telemetryPath, statePath, controller });
     // An identity set at launch owns leases; a tool argument can then never act as another controller.
     // Without one (programmatic use) the per-call agent_id is the controller, as before.
-    this.humanLane = controller == null;
     this.store = lockDir ? new LeaseStore(lockDir, { now: () => this.now() }) : null;
     this.screenshotDir = screenshotDir ?? join(process.env.LOCALAPPDATA ?? tmpdir(), 'AgentHub', 'tmp', 'cua-guard');
     this.windowScreenshotVerified = windowScreenshotVerified ?? allowlist?.capabilities?.windowScreenshotVerified === true;
@@ -695,6 +694,7 @@ export class CuaGuard {
   }
 
   // --- leases / fences -------------------------------------------------------------------------
+  get humanLane() { return this.controller == null; } // true: the human CLI lane (may fence everything)
   agent(args, ctx) { return String(this.controller ?? args?.agent_id ?? ctx?.agentId ?? 'default'); }
   fenceFor(hwnd) { return this.fences.get('*') ?? this.fences.get(String(hwnd)); }
   acquire(hwnd, agentId) {
@@ -1076,6 +1076,9 @@ async function main(argv) {
   if (cmd === 'mcp') { const g = createFromEnv(); await serveStdio(g); return 0; }
   if (cmd === 'call') {
     const [tool, json] = rest; const g = createFromEnv();
+    // One-shot CLI commands are the human lane unless the operator pinned an identity: takeover fences
+    // everything and release can lift a human fence.
+    if (!process.env.AGENTHUB_CUA_AGENT) g.controller = null;
     g.statePath = join(process.env.AGENTHUB_CUA_STATE_DIR ?? join(process.env.LOCALAPPDATA ?? tmpdir(), 'AgentHub', 'tmp', 'cua-guard'), 'state.json');
     const c = classifyTool(tool);
     if (c.kind !== 'blocked') { const s = await g.start(); if (s.status === 'BLOCKED') { console.log(JSON.stringify(s)); await g.probe.stop(); await g.backend.stop?.(); return 2; } }
@@ -1090,7 +1093,9 @@ async function main(argv) {
     return v.ok ? 0 : 2;
   }
   if (cmd === 'release') {
-    const g = createFromEnv(); g.statePath = join(process.env.AGENTHUB_CUA_STATE_DIR ?? join(process.env.LOCALAPPDATA ?? tmpdir(), 'AgentHub', 'tmp', 'cua-guard'), 'state.json');
+    const g = createFromEnv();
+    if (!process.env.AGENTHUB_CUA_AGENT) g.controller = null; // human lane
+    g.statePath = join(process.env.AGENTHUB_CUA_STATE_DIR ?? join(process.env.LOCALAPPDATA ?? tmpdir(), 'AgentHub', 'tmp', 'cua-guard'), 'state.json');
     const res = await g.handle('release', { hwnd: Number(rest[0]), confirm_human_released: rest.includes('--human') }, { agentId: 'cli' });
     console.log(JSON.stringify(res)); return res.status === 'OK' ? 0 : 2;
   }
