@@ -916,221 +916,9 @@ export function classifyBrowseCli(argv, ctx) {
 
 /* ------------------------------------------------------------------ lease store (file backed) */
 
-const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+import { LeaseStore, defaultLockDir, defaultControllerId, LEASE_CODES } from './lease-store.mjs';
 
-function pidAlive(pid) {
-  if (!pid) return false;
-  try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
-}
-
-export function defaultLockDir(env = process.env) {
-  if (env.AGENTHUB_LOCK_DIR) return env.AGENTHUB_LOCK_DIR;
-  if (process.platform === 'win32') return path.join(env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'AgentHub', 'locks', 'browser');
-  return path.join(env.XDG_STATE_HOME || path.join(os.homedir(), '.local', 'state'), 'agenthub', 'locks', 'browser');
-}
-
-export class LeaseStore {
-  constructor(root = defaultLockDir()) {
-    this.root = root;
-    fs.mkdirSync(root, { recursive: true });
-  }
-
-  dir(profile) {
-    const d = path.join(this.root, encodeURIComponent(profile));
-    fs.mkdirSync(d, { recursive: true });
-    return d;
-  }
-
-  file(profile, key) { return path.join(this.dir(profile), `${encodeURIComponent(key)}.json`); }
-
-  withMutex(profile, fn) {
-    const m = path.join(this.dir(profile), '.mutex');
-    const deadline = Date.now() + 10000;
-    for (;;) {
-      try { fs.mkdirSync(m); break; } catch (e) {
-        if (e.code !== 'EEXIST') throw e;
-        try { if (Date.now() - fs.statSync(m).mtimeMs > 8000) fs.rmdirSync(m); } catch { /* raced */ }
-        if (Date.now() > deadline) throw new Error('lease mutex timeout');
-        sleepSync(5);
-      }
-    }
-    try { return fn(); } finally { try { fs.rmdirSync(m); } catch { /* gone */ } }
-  }
-
-  read(profile, key) {
-    try { return JSON.parse(fs.readFileSync(this.file(profile, key), 'utf8')); } catch { return null; }
-  }
-
-  write(profile, key, rec) {
-    const f = this.file(profile, key);
-    const tmp = `${f}.${process.pid}.${crypto.randomBytes(2).toString('hex')}.tmp`;
-    rec.updatedAt = new Date().toISOString();
-    fs.writeFileSync(tmp, JSON.stringify(rec, null, 1));
-    fs.renameSync(tmp, f);
-  }
-
-  remove(profile, key) { try { fs.unlinkSync(this.file(profile, key)); } catch { /* absent */ } }
-
-  prune(rec) {
-    for (const [id, op] of Object.entries(rec.inflight ?? {})) if (!pidAlive(op.pid)) delete rec.inflight[id];
-    return rec;
-  }
-
-  get(profile, key) {
-    return this.withMutex(profile, () => { const r = this.read(profile, key); return r ? this.prune(r) : null; });
-  }
-
-  list(profile) {
-    return this.withMutex(profile, () => fs.readdirSync(this.dir(profile))
-      .filter((n) => n.endsWith('.json'))
-      .map((n) => { try { return this.prune(JSON.parse(fs.readFileSync(path.join(this.dir(profile), n), 'utf8'))); } catch { return null; } })
-      .filter(Boolean));
-  }
-
-  register(profile, key, agent, meta = {}) {
-    return this.withMutex(profile, () => {
-      const cur = this.read(profile, key);
-      if (cur && cur.fence === 'human') return { ok: false, blocked: blocked(CODES.HUMAN, `${key} is human-owned until explicitly released`) };
-      if (cur && cur.owner !== agent) {
-        return { ok: false, blocked: blocked(CODES.OWNED_BY_OTHER, `${key} is owned by another controller`, { owner: cur.owner }) };
-      }
-      const rec = cur ?? { key, owner: agent, pid: process.pid, createdAt: new Date().toISOString(), inflight: {}, state: 'active', fence: null };
-      Object.assign(rec, meta);
-      this.write(profile, key, rec);
-      return { ok: true, record: rec };
-    });
-  }
-
-  admit(profile, specs, agent, opId, { exclusive = false } = {}) {
-    return this.withMutex(profile, () => {
-      const recs = [];
-      for (const { key, required } of specs) {
-        const raw = this.read(profile, key);
-        const rec = raw ? this.prune(raw) : null;
-        if (!rec) {
-          if (required) return { ok: false, blocked: blocked(CODES.NOT_OWNED, `${key} is not owned by this controller (open it through the guard first)`, { key }) };
-          continue;
-        }
-        if (rec.fence === 'human') return { ok: false, blocked: blocked(CODES.HUMAN, `${key} is human-owned; agent actions, retries and reconnects are fenced until released`, { key, releasePending: !!rec.releaseRequested }) };
-        if (rec.owner !== agent) return { ok: false, blocked: blocked(CODES.OWNED_BY_OTHER, `${key} is owned by another controller`, { key, owner: rec.owner }) };
-        if (rec.state === 'cancelling') return { ok: false, blocked: blocked(CODES.CANCELLING, `${key} is being cancelled and cleaned up`, { key }) };
-        if (rec.exclusive && rec.exclusive !== opId) return { ok: false, blocked: blocked(CODES.HANDOFF, `${key} is waiting on a human handoff`, { key }) };
-        if (exclusive && Object.keys(rec.inflight).length) return { ok: false, blocked: blocked(CODES.HANDOFF, `${key} has in-flight actions; handoff must be exclusive`, { key }) };
-        recs.push([key, rec]);
-      }
-      for (const [key, rec] of recs) {
-        rec.inflight[opId] = { pid: process.pid, agent, startedAt: new Date().toISOString() };
-        if (exclusive) rec.exclusive = opId;
-        this.write(profile, key, rec);
-      }
-      return { ok: true, keys: recs.map(([k]) => k) };
-    });
-  }
-
-  finish(profile, keys, opId) {
-    return this.withMutex(profile, () => {
-      for (const key of keys) {
-        const rec = this.read(profile, key);
-        if (!rec) continue;
-        delete rec.inflight?.[opId];
-        if (rec.exclusive === opId) delete rec.exclusive;
-        this.prune(rec);
-        if (rec.fence === 'human' && rec.releaseRequested && !Object.keys(rec.inflight).length) {
-          rec.fence = null;
-          delete rec.releaseRequested;
-          if (rec.owner === null) { this.remove(profile, key); continue; }
-        }
-        this.write(profile, key, rec);
-      }
-    });
-  }
-
-  fence(profile, key, by = 'human') {
-    return this.withMutex(profile, () => {
-      const rec = this.read(profile, key) ?? { key, owner: null, createdAt: new Date().toISOString(), inflight: {}, state: 'active' };
-      this.prune(rec);
-      rec.fence = 'human';
-      rec.fencedBy = by;
-      rec.fencedAt = new Date().toISOString();
-      delete rec.releaseRequested;
-      this.write(profile, key, rec);
-      return { ok: true, inflight: Object.keys(rec.inflight).length };
-    });
-  }
-
-  release(profile, key, { force = false } = {}) {
-    return this.withMutex(profile, () => {
-      const rec = this.read(profile, key);
-      if (!rec) return { ok: true, released: true, note: 'no record' };
-      this.prune(rec);
-      const live = Object.keys(rec.inflight).length;
-      if (live && !force) {
-        rec.releaseRequested = true;
-        this.write(profile, key, rec);
-        return { ok: true, released: false, pendingInflight: live };
-      }
-      rec.fence = null;
-      delete rec.releaseRequested;
-      if (rec.owner === null) { this.remove(profile, key); return { ok: true, released: true }; }
-      this.write(profile, key, rec);
-      return { ok: true, released: true };
-    });
-  }
-
-  beginCancel(profile, agent) {
-    return this.withMutex(profile, () => {
-      const out = [];
-      for (const n of fs.readdirSync(this.dir(profile)).filter((x) => x.endsWith('.json'))) {
-        const rec = (() => { try { return JSON.parse(fs.readFileSync(path.join(this.dir(profile), n), 'utf8')); } catch { return null; } })();
-        if (!rec || rec.owner !== agent) continue;
-        this.prune(rec);
-        if (rec.state !== 'cancelling') rec.state = 'cancelling';
-        this.write(profile, rec.key, rec);
-        out.push(rec);
-      }
-      return out;
-    });
-  }
-
-  abandon(profile, key, opIds) {
-    return this.withMutex(profile, () => {
-      const rec = this.read(profile, key);
-      if (!rec) return;
-      rec.abandoned = [...(rec.abandoned ?? []), ...opIds];
-      for (const id of opIds) delete rec.inflight[id];
-      this.write(profile, key, rec);
-    });
-  }
-
-  retire(profile, key) {
-    return this.withMutex(profile, () => {
-      const rec = this.read(profile, key);
-      if (!rec) return;
-      if (rec.fence === 'human') { rec.owner = null; rec.state = 'active'; this.write(profile, key, rec); } else this.remove(profile, key);
-    });
-  }
-
-  async acquireCreate(profile, agent, queueMs) {
-    const m = path.join(this.dir(profile), '.create');
-    const deadline = Date.now() + queueMs;
-    for (;;) {
-      try {
-        fs.mkdirSync(m);
-        fs.writeFileSync(path.join(m, 'owner.json'), JSON.stringify({ agent, pid: process.pid }));
-        return { ok: true, release: () => { try { fs.rmSync(m, { recursive: true, force: true }); } catch { /* gone */ } } };
-      } catch (e) {
-        if (e.code !== 'EEXIST') throw e;
-        try {
-          const o = JSON.parse(fs.readFileSync(path.join(m, 'owner.json'), 'utf8'));
-          if (!pidAlive(o.pid)) fs.rmSync(m, { recursive: true, force: true });
-        } catch { /* mid-write */ }
-        if (Date.now() >= deadline) return { ok: false, blocked: blocked(CODES.LEASE_TIMEOUT, 'another agent is creating a tab/window on this account; queue timed out') };
-        await sleep(15);
-      }
-    }
-  }
-}
+export { LeaseStore, defaultLockDir };
 
 /* ------------------------------------------------------------------ guard core */
 
@@ -1220,9 +1008,22 @@ export class Guard {
         if (!reserve.ok) { createLock.release(); return reserve; }
       }
     }
-    const adm = p.keys.length ? this.store.admit(this.profile, p.keys, this.agent, opId, { exclusive: !!p.exclusive }) : { ok: true, keys: [] };
+    const adm = p.keys.length ? this.store.admit(this.profile, p.keys, this.agent, opId, { exclusive: !!p.exclusive, readonly: p.op === 'read' }) : { ok: true, keys: [], observed: [], epochs: {} };
     if (!adm.ok) { createLock?.release(); return adm; }
-    return { ok: true, opId, keys: adm.keys, createLock };
+    return { ok: true, opId, keys: adm.keys, observed: adm.observed, epochs: adm.epochs, createLock };
+  }
+
+  // Re-check every admitted key under the store mutex immediately before backend dispatch. A human
+  // takeover, cancel or reassignment that happened since admit() makes the held epoch stale.
+  verified(adm) {
+    if (!adm?.ok) return adm?.blocked;
+    const map = { [LEASE_CODES.HUMAN]: CODES.HUMAN, [LEASE_CODES.CANCELLING]: CODES.CANCELLING, [LEASE_CODES.NOT_OWNED]: CODES.NOT_OWNED };
+    for (const key of adm.keys ?? []) {
+      const v = this.store.verify(this.profile, key, adm.epochs?.[key]);
+      if (v.ok) continue;
+      return blocked(map[v.code] ?? CODES.FENCED_INFLIGHT, `${key}: ownership changed after admission (${v.code}); the action was not sent`, { key });
+    }
+    return null;
   }
 
   complete(p, adm, result, { failed = false } = {}) {
@@ -1281,6 +1082,8 @@ export class Guard {
     }
     const adm = await this.admit(p);
     if (!adm.ok) return { blocked: adm.blocked };
+    const stale = this.verified(adm);
+    if (stale) { this.complete(p, adm, null, { failed: true }); return { blocked: stale }; }
     let result;
     try {
       result = await send(p.tool, p.forwardArgs, p);
@@ -1523,6 +1326,8 @@ export function runProxy({
     }
     const adm = await guard.admit(p);
     if (!adm.ok) return respondBlocked(msg.id, adm.blocked);
+    const stale = guard.verified(adm);
+    if (stale) { guard.complete(p, adm, null, { failed: true }); return respondBlocked(msg.id, stale); }
     pending.set(JSON.stringify(msg.id), { kind: 'call', plan: p, adm, clientId: msg.id });
     const forward = { ...msg, params: { ...msg.params, arguments: p.forwardArgs } };
     if (!toBackend(forward)) {
@@ -1610,7 +1415,7 @@ export async function runCli(argv, { env = process.env, out = (s) => process.std
   const controller = opts.controller ?? env.AGENTHUB_BROWSER_CONTROLLER;
   const selector = opts.profile ?? env.AGENTHUB_BROWSER_PROFILE;
   const grants = parseGrants(opts.grant, env.AGENTHUB_BROWSER_GRANTS);
-  const agent = opts.agent ?? env.AGENTHUB_BROWSER_AGENT ?? `agent-${process.ppid}`;
+  const agent = opts.agent ?? defaultControllerId('browser', { ...env, AGENTHUB_AGENT: env.AGENTHUB_BROWSER_AGENT });
   const store = new LeaseStore(opts['lock-dir'] ?? defaultLockDir(env));
   const loaded = loadRouting({ env, routingPath: opts.routing });
   const resolved = loaded.ok ? resolveBinding({ routing: loaded.routing, controller, selector }) : { ok: false, blocked: blocked(CODES.UNBOUND, loaded.error) };
@@ -1715,6 +1520,8 @@ export async function runCli(argv, { env = process.env, out = (s) => process.std
     }
     const adm = await guard.admit(p);
     if (!adm.ok) { print(adm.blocked); return 3; }
+    const stale = guard.verified(adm);
+    if (stale) { guard.complete(p, adm, null, { failed: true }); print(stale); return 3; }
     const res = await send(p.tool, p.forwardArgs, p);
     guard.complete(p, adm, res.out, { failed: res.isError });
     if (res.out) out(res.out);

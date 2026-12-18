@@ -40,6 +40,7 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = [IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
 $testsDir = Join-Path $repoRoot 'tests'
 $packagesDir = Join-Path $repoRoot 'packages'
+$scriptsDir = Join-Path $repoRoot 'scripts'
 $hostExe = (Get-Process -Id $PID).Path
 $hostMajor = [int]$PSVersionTable.PSVersion.Major
 
@@ -76,14 +77,20 @@ $nodeTestFiles = @(
         Sort-Object FullName |
         ForEach-Object FullName
 )
-$allFiles = @($testFiles + $validatorFiles + $nodeTestFiles)
+# Guard and tool tests live beside their scripts; discover them so they cannot silently stop running.
+$scriptTestFiles = @(
+    Get-ChildItem -LiteralPath $scriptsDir -File -Filter '*.test.mjs' -ErrorAction SilentlyContinue |
+        Sort-Object Name |
+        ForEach-Object FullName
+)
+$allFiles = @($testFiles + $validatorFiles + $nodeTestFiles + $scriptTestFiles)
 
 if ($allFiles.Count -eq 0) {
-    Write-Host 'FAIL: Run-AllTests.ps1 discovered zero test files under tests/Test-*.ps1, packages/*/tests/validate-*.ps1, or packages/**/*.test.mjs. A runner that ran nothing is not a passing test suite.' -ForegroundColor Red
+    Write-Host 'FAIL: Run-AllTests.ps1 discovered zero test files under tests/Test-*.ps1, packages/*/tests/validate-*.ps1, packages/**/*.test.mjs, or scripts/*.test.mjs. A runner that ran nothing is not a passing test suite.' -ForegroundColor Red
     exit 1
 }
 
-Write-Host "Discovered $($testFiles.Count) test file(s), $($validatorFiles.Count) package validator(s), and $($nodeTestFiles.Count) Node test file(s)."
+Write-Host "Discovered $($testFiles.Count) test file(s), $($validatorFiles.Count) package validator(s), $($nodeTestFiles.Count) package Node test file(s), and $($scriptTestFiles.Count) scripts Node test file(s)."
 Write-Host ''
 
 $platform = if ($IsLinux) { 'linux' } elseif ($IsMacOS) { 'macos' } else { 'windows' }

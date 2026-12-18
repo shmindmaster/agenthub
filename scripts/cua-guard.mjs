@@ -30,13 +30,14 @@
 
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync, appendFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, appendFileSync } from 'node:fs';
+import { LeaseStore, defaultControllerId, pidAlive } from './lease-store.mjs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
-export const GUARD_VERSION = '1.0.0';
+export const GUARD_VERSION = '1.1.0';
 // Pinned public vendor artifact: agent-desktop v1.4.0, x86_64-pc-windows-msvc, extracted agent-desktop.exe.
 export const PINNED_BACKEND = Object.freeze({
   name: 'agent-desktop',
@@ -599,11 +600,17 @@ export class CuaGuard {
     backend, probe, allowlist = { apps: [], capabilities: {} }, qualification = false, now = () => Date.now(),
     readTimeoutMs = 10000, actionTimeoutMs = 8000, maxDepth = 6, maxNodes = 500, leaseTtlMs = 120000, humanIdleMs = 1500,
     telemetryPath = null, statePath = null, screenshotDir = null, windowScreenshotVerified = undefined,
+    lockDir = statePath ? `${statePath}.locks` : null, controller = null,
   }) {
-    Object.assign(this, { backend, probe, allowlist, qualification, now, readTimeoutMs, actionTimeoutMs, maxDepth, maxNodes, leaseTtlMs, humanIdleMs, telemetryPath, statePath });
+    Object.assign(this, { backend, probe, allowlist, qualification, now, readTimeoutMs, actionTimeoutMs, maxDepth, maxNodes, leaseTtlMs, humanIdleMs, telemetryPath, statePath, controller });
+    // An identity set at launch owns leases; a tool argument can then never act as another controller.
+    // Without one (programmatic use) the per-call agent_id is the controller, as before.
+    this.humanLane = controller == null;
+    this.store = lockDir ? new LeaseStore(lockDir, { now: () => this.now() }) : null;
     this.screenshotDir = screenshotDir ?? join(process.env.LOCALAPPDATA ?? tmpdir(), 'AgentHub', 'tmp', 'cua-guard');
     this.windowScreenshotVerified = windowScreenshotVerified ?? allowlist?.capabilities?.windowScreenshotVerified === true;
     this.snapshots = new Map(); this.leases = new Map(); this.fences = new Map(); this.inflight = new Map(); this.seq = 0;
+    this.inTx = false;
     this.startupBlocked = null; this.started = false;
   }
 
@@ -619,19 +626,50 @@ export class CuaGuard {
   }
 
   // --- state ---------------------------------------------------------------------------------
-  loadState() {
-    if (!this.statePath || !existsSync(this.statePath)) return;
-    try {
-      const s = JSON.parse(readFileSync(this.statePath, 'utf8'));
-      this.snapshots = new Map(Object.entries(s.snapshots ?? {})); this.leases = new Map(Object.entries(s.leases ?? {})); this.fences = new Map(Object.entries(s.fences ?? {}));
-    } catch { /* corrupt state => start clean but fenced below */ this.fences.set('*', { reason: 'STATE_CORRUPT', human: false, at: this.now() }); }
+  // Guards that share a lock directory agree on ownership through the file-backed LeaseStore.
+  // Every decision runs inside tx(): state is re-read under one cross-process mutex, the decision
+  // is applied, and the result is written back before the mutex is released. No lock is held while
+  // a backend action runs. Without a lock directory state stays in this process only.
+  static PROFILE = 'desktop';
+  tx(fn) {
+    if (!this.store) return fn();
+    if (this.inTx) return fn(); // already inside this process's transaction: re-entrant, no second lock
+    this.inTx = true;
+    try { return this.store.withMutex(CuaGuard.PROFILE, () => { this.pull(); const out = fn(); this.push(); return out; }); } finally { this.inTx = false; }
   }
-  saveState() {
-    if (!this.statePath) return;
-    mkdirSync(dirname(this.statePath), { recursive: true });
-    const tmp = `${this.statePath}.${process.pid}.tmp`;
-    writeFileSync(tmp, JSON.stringify({ snapshots: Object.fromEntries(this.snapshots), leases: Object.fromEntries(this.leases), fences: Object.fromEntries(this.fences) }));
-    renameSync(tmp, this.statePath);
+  rawAll() {
+    const dir = this.store.dir(CuaGuard.PROFILE);
+    let names = []; try { names = readdirSync(dir); } catch { return []; }
+    return names.filter((n) => n.endsWith('.json')).map((n) => { try { return JSON.parse(readFileSync(join(dir, n), 'utf8')); } catch { return null; } }).filter(Boolean);
+  }
+  pull() {
+    const leases = new Map(); const fences = new Map(); const snapshots = new Map(); const t = this.now();
+    for (const rec of this.rawAll()) {
+      const k = String(rec.key);
+      const fence = rec.fence ? { reason: rec.fenceReason ?? rec.fence, human: rec.fence === 'human', at: Date.parse(rec.fencedAt) || t, epoch: rec.epoch ?? 0 } : null;
+      if (k === 'scope:*') { if (fence) fences.set('*', fence); continue; }
+      if (k.startsWith('window:')) {
+        const h = k.slice(7);
+        if (fence) fences.set(h, fence);
+        if (rec.owner != null) leases.set(h, { agentId: rec.owner, expiresAt: rec.expiresAt, held: !!rec.held, heldUntil: rec.heldUntil, pid: rec.ownerPid, epoch: rec.epoch ?? 0 });
+      } else if (k.startsWith('snapshot:') && rec.meta) snapshots.set(k.slice(9), rec.meta);
+    }
+    this.leases = leases; this.fences = fences; this.snapshots = snapshots;
+  }
+  push() {
+    const seen = new Set(); const put = (key, rec) => { seen.add(key); this.store.write(CuaGuard.PROFILE, key, rec); };
+    for (const [h, l] of this.leases) {
+      const f = this.fences.get(h); const key = `window:${h}`;
+      put(key, { key, owner: l.agentId, ownerPid: l.pid ?? process.pid, createdAt: new Date(this.now()).toISOString(), inflight: {}, state: 'active', epoch: l.epoch ?? 0, expiresAt: l.expiresAt, held: !!l.held, heldUntil: l.heldUntil,
+        fence: f ? (f.human ? 'human' : 'agent') : null, fenceReason: f?.reason ?? null, fencedAt: f ? new Date(f.at).toISOString() : null });
+    }
+    for (const [k, f] of this.fences) if (k === '*' || !this.leases.has(k)) {
+      const key = k === '*' ? 'scope:*' : `window:${k}`;
+      put(key, { key, owner: null, createdAt: new Date(this.now()).toISOString(), inflight: {}, state: 'active', epoch: f.epoch ?? 0,
+        fence: f.human ? 'human' : 'agent', fenceReason: f.reason, fencedAt: new Date(f.at).toISOString() });
+    }
+    for (const [sid, m] of this.snapshots) put(`snapshot:${sid}`, { key: `snapshot:${sid}`, owner: m.agentId ?? null, createdAt: new Date(this.now()).toISOString(), inflight: {}, state: 'active', epoch: 0, fence: null, meta: m });
+    for (const rec of this.rawAll()) if (!seen.has(String(rec.key))) this.store.remove(CuaGuard.PROFILE, rec.key);
   }
   log(entry) {
     if (!this.telemetryPath) return;
@@ -657,21 +695,43 @@ export class CuaGuard {
   }
 
   // --- leases / fences -------------------------------------------------------------------------
-  agent(args, ctx) { return String(args?.agent_id ?? ctx?.agentId ?? 'default'); }
+  agent(args, ctx) { return String(this.controller ?? args?.agent_id ?? ctx?.agentId ?? 'default'); }
   fenceFor(hwnd) { return this.fences.get('*') ?? this.fences.get(String(hwnd)); }
   acquire(hwnd, agentId) {
     const key = String(hwnd); const l = this.leases.get(key); const t = this.now();
-    if (l && l.agentId !== agentId && (l.held || l.expiresAt > t)) return blocked('LEASE_CONFLICT', 'window_owned_by_another_controller', { owner: l.agentId });
-    this.leases.set(key, { agentId, expiresAt: t + this.leaseTtlMs, held: l?.held ?? false });
+    const ownerGone = !!l && !!l.pid && !pidAlive(l.pid) && (!l.held || (l.heldUntil ?? 0) <= t);
+    if (l && !ownerGone && l.agentId !== agentId && ((l.held && (l.heldUntil ?? 0) > t) || l.expiresAt > t)) return blocked('LEASE_CONFLICT', 'window_owned_by_another_controller', { owner: l.agentId });
+    this.leases.set(key, { agentId, expiresAt: t + this.leaseTtlMs, held: l?.held ?? false, pid: process.pid, epoch: l ? l.epoch : (this.fences.get(key)?.epoch ?? 0) + 1 });
     return null;
   }
-  fence(hwnd, reason, human = false) { this.fences.set(hwnd === '*' ? '*' : String(hwnd), { reason, human, at: this.now() }); }
+  fence(hwnd, reason, human = false) {
+    return this.tx(() => { const k = hwnd === '*' ? '*' : String(hwnd); const prev = this.fences.get(k)?.epoch ?? this.leases.get(k)?.epoch ?? 0; this.fences.set(k, { reason, human, at: this.now(), epoch: prev + 1 }); return null; });
+  }
+  // Last gate before a backend mutation: the lease must still be this controller's, from the same
+  // ownership generation, and nothing may fence the window.
+  verify(hwnd, agentId, epoch) {
+    return this.tx(() => {
+      const f = this.fenceFor(hwnd); if (f) return blocked(f.human ? 'HUMAN_FENCE' : 'FENCED', f.reason);
+      const l = this.leases.get(String(hwnd));
+      if (!l || l.agentId !== agentId) return blocked('LEASE_CONFLICT', 'window_owned_by_another_controller', { owner: l?.agentId ?? null });
+      if ((l.epoch ?? 0) !== epoch) return blocked('FENCED', 'ownership_generation_changed_since_admission');
+      return null;
+    });
+  }
 
   async takeover(agentId, reason = 'HUMAN_TAKEOVER') {
-    this.fence('*', reason, true);
+    // The human (CLI) lane fences everything. An agent can only stop itself: its own windows, so one
+    // controller can never fence another controller's work.
+    let scope = 'all';
+    this.tx(() => {
+      if (!this.humanLane) {
+        scope = 'own';
+        const star = this.fences.get('*'); if (star && !star.human) this.fences.delete('*'); // an agent never lifts a human fence
+        for (const [h, l] of this.leases) if (l.agentId === agentId) this.fence(h, reason, true);
+      } else this.fence('*', reason, true);
+    });
     const c = await this.cancelInflight();
-    this.saveState();
-    return { status: 'OK', code: 'FENCED', fence: reason, ...c, side_effects: 'none' };
+    return { status: 'OK', code: 'FENCED', fence: reason, scope, ...c, side_effects: 'none' };
   }
   async cancelInflight() {
     const ids = [...this.inflight.keys()];
@@ -684,7 +744,6 @@ export class CuaGuard {
 
   // --- main entry ------------------------------------------------------------------------------
   async handle(tool, args = {}, ctx = {}) {
-    this.loadState();
     const c = classifyTool(tool);
     if (c.kind === 'blocked') return this.finish(blocked('FOREGROUND_REQUIRED', c.reason, { tool: c.tool }), c.tool);
     if (this.startupBlocked) return this.finish({ ...this.startupBlocked }, c.tool);
@@ -706,26 +765,32 @@ export class CuaGuard {
     }
     return this.finish(res, c.tool);
   }
-  finish(res, tool) { this.saveState(); this.log({ ev: 'call', tool, status: res.status, code: res.code }); return res; }
+  finish(res, tool) { this.log({ ev: 'call', tool, status: res.status, code: res.code }); return res; }
 
   async status() {
     const backend = await this.backend.run(['status'], { timeoutMs: this.readTimeoutMs });
     return {
       status: 'OK', side_effects: 'none', guard: GUARD_VERSION, backend_pin: { name: (this.backend.pin ?? PINNED_BACKEND).name, version: (this.backend.pin ?? PINNED_BACKEND).version },
       read_only: !this.writesEnabled(), window_screenshot_enabled: this.windowScreenshotVerified,
-      leases: Object.fromEntries(this.leases), fences: Object.fromEntries(this.fences), inflight: this.inflight.size,
+      ...this.tx(() => ({ leases: Object.fromEntries(this.leases), fences: Object.fromEntries(this.fences) })), identity_source: this.controller ? 'launch' : 'call_argument', shared_state: !!this.store, inflight: this.inflight.size,
       startup: this.startupBlocked ? this.startupBlocked.code : 'ok', backend: parseEnvelope(backend).envelope?.data ?? null,
     };
   }
   async cancel(agentId) {
-    this.fence('*', 'CANCELLED', false);
+    // A cancel fences every window while admitted work may still be mutating (fence is the safe direction).
+    this.tx(() => { for (const [, l] of this.leases) if (l.agentId === agentId) l.held = true; this.fence('*', 'CANCELLED', false); });
     const c = await this.cancelInflight();
     // in-flight work has terminated: lease/fence from cancel (not human takeover) can now be dropped
-    for (const [k, l] of this.leases) if (l.agentId === agentId || c.hwnds.includes(Number(k))) this.leases.delete(k);
-    const f = this.fences.get('*'); if (f && f.reason === 'CANCELLED') this.fences.delete('*');
+    this.tx(() => {
+      for (const [k, l] of this.leases) if (l.agentId === agentId || c.hwnds.includes(Number(k))) this.leases.delete(k);
+      const f = this.fences.get('*'); if (f && f.reason === 'CANCELLED' && !f.human) this.fences.delete('*');
+    });
     return { status: 'CANCELLED', code: 'CANCELLED', ...c, side_effects: 'none' };
   }
   release(args, agentId) {
+    return this.tx(() => this.releaseTx(args, agentId));
+  }
+  releaseTx(args, agentId) {
     const key = String(args.hwnd); const f = this.fences.get(key) ?? this.fences.get('*');
     if (this.inflight.size) return blocked('INFLIGHT_ACTIVE', 'cannot_release_while_actions_in_flight');
     if (f?.human && args.confirm_human_released !== true) return blocked('HUMAN_FENCE', 'human_fence_requires_confirm_human_released');
@@ -774,9 +839,10 @@ export class CuaGuard {
   }
 
   async snapshotTool(args, agentId) {
-    const f = this.fenceFor(args.hwnd); if (f) return blocked(f.human ? 'HUMAN_FENCE' : 'FENCED', f.reason);
+    const f = this.tx(() => this.fenceFor(args.hwnd)); if (f) return blocked(f.human ? 'HUMAN_FENCE' : 'FENCED', f.reason);
     const idn = await this.identity(args); if (idn.err) return idn.err;
-    const lease = this.acquire(args.hwnd, agentId); if (lease) return lease;
+    const lease = this.tx(() => this.acquire(args.hwnd, agentId)); if (lease) return lease;
+    const gate = this.verify(args.hwnd, agentId, this.tx(() => this.leases.get(String(args.hwnd))?.epoch ?? 0)); if (gate) return gate;
     if (!WINDOW_ID_RE.test(args.window_id)) return blocked('INVALID_ARGS', 'bad_window_id');
     // cross-check window_id against the backend inventory when it reports pid/hwnd
     const invArgv = ['list-windows', '--timeout-ms', String(this.readTimeoutMs)];
@@ -800,15 +866,15 @@ export class CuaGuard {
     const data = p.envelope.data; const sid = data?.snapshot_id;
     if (!sid) return { status: 'FAIL', code: 'NO_SNAPSHOT_ID', side_effects: 'none' };
     const { tree, nodes, truncated } = boundTree(data.tree, maxNodes);
-    this.snapshots.set(String(sid), { pid: Number(args.pid), hwnd: Number(args.hwnd), windowId: args.window_id, className: idn.d.class, exe: idn.d.exe, version: idn.d.version, agentId, at: this.now() });
+    this.tx(() => this.snapshots.set(String(sid), { pid: Number(args.pid), hwnd: Number(args.hwnd), windowId: args.window_id, className: idn.d.class, exe: idn.d.exe, version: idn.d.version, agentId, at: this.now(), epoch: this.leases.get(String(args.hwnd))?.epoch ?? 0 }));
     return { status: 'OK', side_effects: 'none', snapshot_id: sid, data: { ...data, tree, bounded: { nodes, truncated, max_nodes: maxNodes, max_depth: depth } }, telemetry: x.tel };
   }
 
   async screenshotTool(args, agentId) {
     if (!this.windowScreenshotVerified) return blocked('UNVERIFIED_NONACTIVATING', 'window_screenshot_not_verified_nonactivating_for_this_host');
-    const f = this.fenceFor(args.hwnd); if (f) return blocked(f.human ? 'HUMAN_FENCE' : 'FENCED', f.reason);
+    const f = this.tx(() => this.fenceFor(args.hwnd)); if (f) return blocked(f.human ? 'HUMAN_FENCE' : 'FENCED', f.reason);
     const idn = await this.identity(args); if (idn.err) return idn.err;
-    const lease = this.acquire(args.hwnd, agentId); if (lease) return lease;
+    const lease = this.tx(() => this.acquire(args.hwnd, agentId)); if (lease) return lease;
     if (!WINDOW_ID_RE.test(args.window_id)) return blocked('INVALID_ARGS', 'bad_window_id');
     mkdirSync(this.screenshotDir, { recursive: true });
     const out = join(this.screenshotDir, `shot-${this.now()}-${++this.seq}.png`);
@@ -824,8 +890,8 @@ export class CuaGuard {
   async writeTool(tool, args, agentId) {
     if (!this.writesEnabled()) return blocked('WRITE_NOT_ALLOWLISTED', 'public_default_is_read_only');
     if (this.backend.capturesOnWrite && !this.windowScreenshotVerified) return blocked('UNVERIFIED_NONACTIVATING', 'backend_captures_window_after_each_write_and_capture_is_not_verified_nonactivating_for_this_host');
-    const f = this.fenceFor(args.hwnd); if (f) return blocked(f.human ? 'HUMAN_FENCE' : 'FENCED', f.reason);
-    const snap = this.snapshots.get(String(args.snapshot_id));
+    const f = this.tx(() => this.fenceFor(args.hwnd)); if (f) return blocked(f.human ? 'HUMAN_FENCE' : 'FENCED', f.reason);
+    const snap = this.tx(() => this.snapshots.get(String(args.snapshot_id)));
     if (!snap) return blocked('SNAPSHOT_UNKNOWN', 'snapshot_id_not_issued_by_guard');
     if (snap.pid !== Number(args.pid) || snap.hwnd !== Number(args.hwnd)) return blocked('SNAPSHOT_MISMATCH', 'snapshot_pid_hwnd_differ');
     const m = REF_RE.exec(args.ref);
@@ -833,9 +899,16 @@ export class CuaGuard {
     const idn = await this.identity(args); if (idn.err) return idn.err;
     if (idn.d.class !== snap.className || String(idn.d.exe).toLowerCase() !== String(snap.exe).toLowerCase()) return blocked('WINDOW_IDENTITY_CHANGED', 'window_class_or_exe_differs_from_snapshot');
     if (!writeAllowed(this.allowlist, idn.d, tool, { qualification: this.qualification })) return blocked('WRITE_NOT_ALLOWLISTED', 'app_version_action_not_permitted', { exe: idn.d.exe, version: idn.d.version, action: tool });
-    const lease = this.acquire(args.hwnd, agentId); if (lease) return lease;
-    const l = this.leases.get(String(args.hwnd));
-    if (snap.agentId !== agentId) return blocked('LEASE_CONFLICT', 'snapshot_owned_by_another_controller', { owner: snap.agentId });
+    let epoch = 0;
+    const admitted = this.tx(() => {
+      if (snap.epoch !== undefined && snap.epoch !== (this.leases.get(String(args.hwnd))?.epoch ?? 0)) return blocked('FENCED', 'snapshot_predates_the_current_owner_of_this_window');
+      const lease = this.acquire(args.hwnd, agentId); if (lease) return lease;
+      const l = this.leases.get(String(args.hwnd));
+      if (snap.agentId !== agentId) return blocked('LEASE_CONFLICT', 'snapshot_owned_by_another_controller', { owner: snap.agentId });
+      l.held = true; l.heldUntil = this.now() + this.actionTimeoutMs + 60000; epoch = l.epoch ?? 0; // ownership is retained until this admitted action terminates, at most
+      return null;
+    });
+    if (admitted) return admitted;
     // human-takeover fence: human is actively typing/pointing in the target app
     const now = await this.probe.snap();
     if (now?.fg && Number(now.fg.pid) === Number(args.pid) && Number(now.idleMs) < this.humanIdleMs) {
@@ -845,9 +918,9 @@ export class CuaGuard {
     const timeout = clampTimeout(args.timeout_ms, this.actionTimeoutMs);
     const argv = buildActionArgv(tool, args, timeout);
     const stdin = tool === 'set_value' ? String(args.value) : null;
-    if (l) l.held = true; // ownership is retained until this admitted action terminates
+    const gate = this.verify(args.hwnd, agentId, epoch); if (gate) { this.tx(() => { const l = this.leases.get(String(args.hwnd)); if (l) l.held = false; }); return gate; }
     let x;
-    try { x = await this.exec(argv, { stdin, timeoutMs: this.actionTimeoutMs + 1000, hwnd: args.hwnd }); } finally { if (l && !this.fences.has(String(args.hwnd)) && !this.fences.has('*')) l.held = false; }
+    try { x = await this.exec(argv, { stdin, timeoutMs: this.actionTimeoutMs + 1000, hwnd: args.hwnd }); } finally { this.tx(() => { const l = this.leases.get(String(args.hwnd)); if (l && !this.fences.has(String(args.hwnd)) && !this.fences.has('*')) l.held = false; }); }
     if (x.r.timedOut) { this.fence(args.hwnd, 'ACTION_TIMEOUT'); return { status: 'TIMEOUT', code: 'ACTION_TIMEOUT', side_effects: 'unknown', telemetry: x.tel, note: 'process tree killed; window fenced' }; }
     const post = await this.identity(args);
     const p = parseEnvelope(x.r);
@@ -959,6 +1032,8 @@ export function createFromEnv(env = process.env) {
   return new CuaGuard({
     backend, probe: new Win32Probe(), allowlist, qualification: env.AGENTHUB_CUA_QUALIFICATION === '1',
     telemetryPath: join(stateDir, 'telemetry.jsonl'), screenshotDir: stateDir,
+    lockDir: join(env.AGENTHUB_LOCK_DIR ?? join(env.LOCALAPPDATA ?? tmpdir(), 'AgentHub', 'locks'), 'cua'),
+    controller: env.AGENTHUB_CUA_AGENT?.trim() || defaultControllerId('cua', env),
   });
 }
 

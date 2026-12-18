@@ -6,7 +6,7 @@
       "id": "zcode",
       "fleetRole": "retained",
       "name": "Z.ai ZCode",
-      "version": "4.2.0.11320",
+      "version": "4.2.1.11467",
       "versionProbe": "file-version",
       "versionProbeNote": "Read Windows desktop executable metadata without launching the app.",
       "executable": "{userHome}/AppData/Local/Programs/ZCode/ZCode.exe",
@@ -25,7 +25,11 @@
           }
         }
       },
-      "supportedCapabilities": ["skills", "mcp", "plugins"],
+      "supportedCapabilities": [
+        "skills",
+        "mcp",
+        "plugins"
+      ],
       "status": "active",
       "versionObserved": "Windows desktop executable reports 3.19.1.10833 and bundled CLI 0.18.0.",
       "notes": "Standalone ZCode is a retained fleet agent with its own user profile, native marketplace deployment and Doctor readback. Plugin deployment uses the native plugins command. The Windows dispatcher uses the bundled CLI with the saved provider profile. See docs/runbooks/zcode.md for verified surfaces."
@@ -34,7 +38,7 @@
       "id": "autoclaw",
       "fleetRole": "inventory-only",
       "name": "Z.ai AutoClaw Desktop",
-      "version": "2.6.1.534",
+      "version": "2.8.3.627",
       "versionProbe": "file-version",
       "versionProbeNote": "Read Windows executable metadata. AutoClaw Desktop is a GUI app and must not be launched for a version probe.",
       "executable": "{userHome}/AppData/Local/Programs/AutoClaw/AutoClaw2/AutoClaw2.exe",
@@ -68,7 +72,10 @@
       "nativePaths": {
         "vendorExecutable": "{userHome}/AppData/Local/Programs/Grok Bot/Grok Bot.exe"
       },
-      "supportedCapabilities": ["mcp", "plugins"],
+      "supportedCapabilities": [
+        "mcp",
+        "plugins"
+      ],
       "status": "inventory-only",
       "versionObserved": "2026-12-01: PE FileVersion 1.6.0 (was 1.2.3). Release currency and account connector discovery are separate checks.",
       "notes": "Distinct from Grok Build. Docs: https://docs.grok.com/grok-bot/mcp and /computer-and-apps. Install routes are account-side only: Connect apps > Add a custom connector (Remote HTTPS or Command on the cloud computer), asking a Bot in chat, or tinkabot; private skills are saved from chat; no CLI, API, config file or plugin-package import exists, and custom connectors have no deep link. 2026-12-01 local check: settings.json lists 0 mcpBoxServers, a local-exec daemon runs on this PC, and localToolPermission is always (local tool calls are not prompted). No verified AgentHub deployment or dispatch route."
@@ -86,7 +93,10 @@
       "nativePaths": {
         "dataDir": "{userHome}/AppData/Local/Packages/ManusAI.Manus_vajzd2mq3s8wj"
       },
-      "supportedCapabilities": ["skills", "mcp"],
+      "supportedCapabilities": [
+        "skills",
+        "mcp"
+      ],
       "status": "inventory-only",
       "versionObserved": "Version 2.1.5.0 is recorded for the Microsoft Store package. Release currency and application discovery are separate checks.",
       "notes": "The vendor documents account connectors and custom MCP at https://www.manus.im/features/connectors and SKILL.md imports at https://www.manus.im/features/agent-skills. No verified AgentHub deployment or dispatch route."
@@ -460,7 +470,7 @@
         "headless"
       ],
       "status": "active",
-      "notes": "Cline 3.0.71 (observed 2026-10-14). Primary config is ~/.cline (CLI/SDK/Kanban and modern IDE shared config per docs.cline.bot/getting-started/config). Native plugins are CLI/SDK/Kanban-only; custom agents.yaml schema remains discovery-required. CLI rules use ~/.cline/data/settings/rules; ~/.cline/rules is also mirrored. Fleet MCP (shared-remote): context7, descript, exa, firecrawl, github, linear, notion \u2014 same set as the registry allowlist; chrome-devtools-mcp is retired and must not be registered; use Playwright for browser work (brave-search was retired on 2026-09-13). VS Code Insiders extension globalStorage MCP was migrated 2026-08-05 off OneDrive node_modules paths onto those remote HTTP registrations. Documents/Cline under OneDrive was removed the same day (Known Folder redirect). Skills deploy once to ~/.agents/skills; ~/.cline/skills is a junction to that library (owner-authorized 2026-09-02). Local launcher mitigation keeps TEMP/TMP on %LOCALAPPDATA%/Temp to avoid Bun/OpenTUI Windows error 126 regressions tied to nonstandard temp roots."
+      "notes": "Cline 3.0.71 (observed 2026-10-14). Primary config is ~/.cline (CLI/SDK/Kanban and modern IDE shared config per docs.cline.bot/getting-started/config). Native plugins are CLI/SDK/Kanban-only; custom agents.yaml schema remains discovery-required. CLI rules use ~/.cline/data/settings/rules; ~/.cline/rules is also mirrored. Fleet MCP (shared-remote): context7, descript, exa, firecrawl, github, linear, notion — same set as the registry allowlist; chrome-devtools-mcp is retired and must not be registered; use Playwright for browser work (brave-search was retired on 2026-09-13). VS Code Insiders extension globalStorage MCP was migrated 2026-08-05 off OneDrive node_modules paths onto those remote HTTP registrations. Documents/Cline under OneDrive was removed the same day (Known Folder redirect). Skills deploy once to ~/.agents/skills; ~/.cline/skills is a junction to that library (owner-authorized 2026-09-02). Local launcher mitigation keeps TEMP/TMP on %LOCALAPPDATA%/Temp to avoid Bun/OpenTUI Windows error 126 regressions tied to nonstandard temp roots."
     },
     {
       "id": "cursor",
